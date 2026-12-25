@@ -1,0 +1,4 @@
+# Byte-exact storage. Scientific records, fixtures and evidence are hashed by their raw
+# bytes (for example mmp-source-inventory and the CRLF fixtures), so no end-of-line conversion
+# is applied to any file in the repository. Changing this rule requires re-hashing the records.
+* -text

@@ -1,0 +1,62 @@
+{
+  "schema": "averyn.distribution-policy/1",
+  "description": "Policy for the files a Averyn Lattice distribution may contain. Enforced by scripts/validation/verify_distribution_privacy.mjs over the frontend build (dist/) before any distribution. A file that is not listed in distributionAllowed is refused even if it contains no private text. Private patterns are general (any Windows profile, any POSIX home, local project folder names listed here), not limited to the current user name.",
+  "distributionAllowed": [
+    "^index\\.html$",
+    "^sw\\.js$",
+    "^manifest\\.webmanifest$",
+    "^icons/[^/]+$",
+    "^assets/[^/]+$"
+  ],
+  "derivedFiles": {
+    
+  },
+  "privatePatterns": [
+    {
+      "id": "windows_profile_path",
+      "category": "Ruta de perfil de usuario de Windows (con unidad)",
+      "regex": "[A-Za-z]:[\\\\/]+Users[\\\\/]+[^\\\\/\"'\\s<>|*?:]+"
+    },
+    {
+      "id": "windows_profile_fragment",
+      "category": "Fragmento de ruta de perfil sin unidad (Users\\nombre\\AppData, Downloads, etc.)",
+      "regex": "(?<![A-Za-z0-9_])Users[\\\\/]+[A-Za-z][A-Za-z0-9._-]+[\\\\/]+(?:AppData|Downloads|Desktop|Documents|OneDrive)"
+    },
+    {
+      "id": "posix_home_path",
+      "category": "Ruta de directorio personal POSIX o macOS",
+      "regex": "(?<![A-Za-z0-9_])/(?:home|Users)/(?!runner/|user/|example/)[A-Za-z0-9._-]+/"
+    },
+    {
+      "id": "personal_cloud_folder",
+      "category": "Carpeta personal sincronizada en la nube",
+      "regex": "OneDrive[\\\\/]+(?:Documents|Documentos|Desktop|Escritorio)"
+    },
+    {
+      "id": "build_private_path",
+      "category": "Ruta privada de compilación (caché de Cargo o rustup, worktrees locales)",
+      "regex": "\\.cargo[\\\\/]+(?:registry|git)|\\.rustup[\\\\/]+|claude[\\\\/]+worktrees"
+    },
+    {
+      "id": "log_user_at_host",
+      "category": "Usuario y equipo en la cabecera de un registro de cálculo (User:   nombre@equipo)",
+      "regex": "User:\\s+[A-Za-z0-9._-]+@[A-Za-z0-9._-]+"
+    },
+    {
+      "id": "private_owner_names",
+      "category": "Nombre de usuario o de equipo del propietario (no es una ruta, por eso no lo cubren los patrones anteriores)",
+      "regex": "[Ss][Ii][Rr][Cc][Aa][Ll][Cc][Hh]|[Aa]ndres@|[Aa]ndres mornreal"
+    },
+    {
+      "id": "local_project_folder",
+      "category": "Nombre de carpeta de proyecto local del investigador (solo en contexto de ruta; el nombre del producto no cuenta)",
+      "regex": "[\\\\/](?:Materials Modeling Platform|Lenguaje nuevo|Proyectos doctorado|TopicTalesBiomedica|Divulgacion andres)[\\\\/]"
+    }
+  ],
+  "allowedMatchPatterns": [
+    "^(?:[A-Za-z]:)?[\\\\/]*Users[\\\\/]+Public(?:[\\\\/]|$)",
+    "^%USERPROFILE%",
+    "^/home/(?:runner|user|example)/"
+  ],
+  "scannedExtensions": [".html", ".htm", ".js", ".mjs", ".cjs", ".ts", ".json", ".map", ".css", ".svg", ".txt", ".md", ".xml", ".webmanifest", ".csv", ".py"]
+}

@@ -1,0 +1,6 @@
+4
+Lattice="3.6 0 0 0 3.6 0 0 0 3.6" Properties=species:S:1:pos:R:3 pbc="T T T" source="ASE EMT Cu conventional fcc; atom 1 displaced +0.1 Angstrom for nonzero-force bridge validation"
+Cu 0.1 0 0
+Cu 0 1.8 1.8
+Cu 1.8 0 1.8
+Cu 1.8 1.8 0

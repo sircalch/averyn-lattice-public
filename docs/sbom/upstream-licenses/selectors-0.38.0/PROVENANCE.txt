@@ -1,0 +1,9 @@
+selectors 0.38.0 (MPL-2.0, "The Servo Project Developers")
+Paquete de crates.io y repositorio https://github.com/servo/stylo en el commit
+572ecba2d1600e7c3d490586692a209faf703baa (el indicado por .cargo_vcs_info.json) NO
+contienen archivo de licencia, y los 16 archivos .rs del paquete no llevan cabecera MPL.
+La licencia declarada es MPL-2.0 (Cargo.toml). El archivo LICENSE de esta carpeta es el
+texto estandar de MPL-2.0 copiado del crate hermano cssparser 0.37.0 (mismo proyecto Servo,
+mismo SHA-256 que cssparser-macros 0.7.1). Es el texto de la licencia declarada, no una
+atribucion de copyright inventada: no hay linea de copyright que recuperar en esa fuente.
+Accion upstream recomendada: avisar a servo/stylo de que falta el archivo.

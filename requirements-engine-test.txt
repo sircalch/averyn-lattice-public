@@ -1,0 +1,5 @@
+# CI-only scientific dependencies for the engine protocol and ASE oracle tests.
+# These are not runtime dependencies of the browser application.
+ase==3.29.0
+numpy==2.5.2
+scipy==1.18.1

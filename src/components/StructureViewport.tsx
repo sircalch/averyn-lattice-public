@@ -1,0 +1,173 @@
+import { Fragment, lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { elementColor } from "../core/elements";
+import { projectStructure } from "../core/viewportProjection";
+import type { StructureData } from "../core/structure";
+
+const InstancedStructureViewport = lazy(() => import("./InstancedStructureViewport").then((module) => ({ default: module.InstancedStructureViewport })));
+
+interface Props {
+  readonly structure: StructureData;
+  readonly selectedId: string | undefined;
+  readonly onSelect: (id: string) => void;
+  readonly language: "es" | "en";
+}
+
+const labels = {
+  es: { rotateLeft: "Girar a la izquierda", rotateRight: "Girar a la derecha", pan: "Mover vista", reset: "Ajustar y centrar", zoom: "Zoom", view: "Vista 3D de la estructura", rotateHint: "Arrastra para rotar · selecciona un átomo · usa la lista con teclado", panHint: "Arrastra para desplazar · selecciona un átomo · usa la lista con teclado", representation: "Representación", spaceFilling: "Esferas", ballAndStick: "Bolas y varillas", wireframe: "Alambre", renderer: "Renderizador", instanced: "3D instanciado (WebGL)", svg: "SVG compatible" },
+  en: { rotateLeft: "Rotate left", rotateRight: "Rotate right", pan: "Pan view", reset: "Fit and center", zoom: "Zoom", view: "3D structure view", rotateHint: "Drag to rotate · select an atom · use the list for keyboard navigation", panHint: "Drag to pan · select an atom · use the list for keyboard navigation", representation: "Representation", spaceFilling: "Space filling", ballAndStick: "Ball and stick", wireframe: "Wireframe", renderer: "Renderer", instanced: "Instanced 3D (WebGL)", svg: "Compatible SVG" },
+} as const;
+
+export function StructureViewport({ structure, selectedId, onSelect, language }: Props) {
+  const [yaw, setYaw] = useState(0.72);
+  const [pitch, setPitch] = useState(-0.48);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [panMode, setPanMode] = useState(false);
+  const [representation, setRepresentation] = useState<"space-filling" | "ball-and-stick" | "wireframe">("space-filling");
+  const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
+  const drag = useRef<{ x: number; y: number; moved: boolean; mode: "rotate" | "pan" } | undefined>(undefined);
+  const suppressAtomClick = useRef(false);
+  const text = labels[language];
+  const projection = useMemo(
+    () => rendererMode === "svg" ? projectStructure(structure, 760, 470, yaw, pitch, zoom, pan.x, pan.y, representation) : undefined,
+    [rendererMode, structure, yaw, pitch, zoom, pan, representation],
+  );
+  const disableInstancedRenderer = useCallback(() => setRendererMode("svg"), []);
+
+  const rotateByPointer = (dx: number, dy: number) => {
+    setYaw((value) => value + dx * 0.008);
+    setPitch((value) => Math.max(-1.45, Math.min(1.45, value + dy * 0.008)));
+  };
+  const panByPointer = (dx: number, dy: number, width: number, height: number) => {
+    setPan((value) => ({ x: value.x + dx * (width > 0 ? 760 / width : 1), y: value.y + dy * (height > 0 ? 470 / height : 1) }));
+  };
+
+  const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
+    suppressAtomClick.current = false;
+    drag.current = { x: event.clientX, y: event.clientY, moved: false, mode: panMode ? "pan" : "rotate" };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    if (!drag.current || event.buttons === 0) return;
+    const dx = event.clientX - drag.current.x;
+    const dy = event.clientY - drag.current.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) drag.current.moved = true;
+    if (drag.current.mode === "pan") {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const scaleX = rect.width > 0 ? 760 / rect.width : 1;
+      const scaleY = rect.height > 0 ? 470 / rect.height : 1;
+      setPan((value) => ({ x: value.x + dx * scaleX, y: value.y + dy * scaleY }));
+    } else {
+      setYaw((value) => value + dx * 0.008);
+      setPitch((value) => Math.max(-1.45, Math.min(1.45, value + dy * 0.008)));
+    }
+    drag.current.x = event.clientX;
+    drag.current.y = event.clientY;
+  };
+  const onAtomKeyDown = (event: KeyboardEvent<SVGCircleElement>, id: string) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onSelect(id);
+    }
+  };
+  const reset = () => {
+    setYaw(0.72);
+    setPitch(-0.48);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  return (
+    <section className="viewport-card" aria-label={text.view}>
+      <div className="viewport-toolbar">
+        <div className="viewport-button-group">
+          <button type="button" aria-label={text.rotateLeft} onClick={() => setYaw((value) => value - 0.18)}>↶</button>
+          <button type="button" aria-label={text.rotateRight} onClick={() => setYaw((value) => value + 0.18)}>↷</button>
+          <button type="button" aria-label={text.pan} aria-pressed={panMode} className={panMode ? "active" : ""} onClick={() => setPanMode((value) => !value)}>{text.pan}</button>
+          <button type="button" aria-label={text.reset} onClick={reset}>{language === "es" ? "Ajustar" : "Fit"}</button>
+        </div>
+        <label className="zoom-control">
+          <span>{text.zoom}</span>
+          <input aria-label={text.zoom} type="range" min="0.5" max="2.5" step="0.1" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
+        </label>
+        <label className="representation-control"><span>{text.representation}</span><select aria-label={text.representation} value={representation} onChange={(event) => setRepresentation(event.target.value as typeof representation)}><option value="space-filling">{text.spaceFilling}</option><option value="ball-and-stick">{text.ballAndStick}</option><option value="wireframe">{text.wireframe}</option></select></label>
+        <label className="representation-control"><span>{text.renderer}</span><select aria-label={text.renderer} value={rendererMode} onChange={(event) => setRendererMode(event.target.value as typeof rendererMode)}><option value="instanced">{text.instanced}</option><option value="svg">{text.svg}</option></select></label>
+      </div>
+      {rendererMode === "instanced" ? (
+        <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando renderizador 3D…" : "Preparing 3D renderer…"}</div>}>
+        <InstancedStructureViewport
+          structure={structure}
+          selectedId={selectedId}
+          representation={representation}
+          yaw={yaw}
+          pitch={pitch}
+          zoom={zoom}
+          pan={pan}
+          panMode={panMode}
+          language={language}
+          onSelect={onSelect}
+          onRotate={rotateByPointer}
+          onPan={panByPointer}
+          onUnavailable={disableInstancedRenderer}
+        />
+        </Suspense>
+      ) : <svg
+        className={`structure-svg${panMode ? " pan-active" : ""}`}
+        viewBox="0 0 760 470"
+        role="group"
+        aria-label={text.view}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={() => { suppressAtomClick.current = drag.current?.moved ?? false; drag.current = undefined; }}
+        onPointerCancel={() => { drag.current = undefined; suppressAtomClick.current = false; }}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <defs>
+          <radialGradient id="atom-shading" cx="32%" cy="27%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
+            <stop offset="42%" stopColor="#ffffff" stopOpacity="0.1" />
+            <stop offset="100%" stopColor="#14202a" stopOpacity="0.42" />
+          </radialGradient>
+        </defs>
+        {projection?.cellEdges.map((edge) => (
+          <line key={edge.id} x1={edge.x1} y1={edge.y1} x2={edge.x2} y2={edge.y2} className="cell-edge" />
+        ))}
+        {projection?.connectionEdges.map((edge) => (
+          <g key={edge.id} aria-hidden="true">
+            {Array.from({ length: edge.bondOrder && edge.bondOrder < 4 ? edge.bondOrder : 1 }, (_, index) => {
+              const dx = edge.x2 - edge.x1;
+              const dy = edge.y2 - edge.y1;
+              const length = Math.hypot(dx, dy) || 1;
+              const lineCount = edge.bondOrder && edge.bondOrder < 4 ? edge.bondOrder : 1;
+              const offset = (index - (lineCount - 1) / 2) * 3;
+              const ox = -dy / length * offset;
+              const oy = dx / length * offset;
+              const className = edge.bondOrder === undefined ? "declared-connection-edge" : edge.bondOrder === 4 ? "aromatic-bond-edge" : "molecular-bond-edge";
+              return <line key={`${edge.id}-${index}`} x1={edge.x1 + ox} y1={edge.y1 + oy} x2={edge.x2 + ox} y2={edge.y2 + oy} className={className} />;
+            })}
+          </g>
+        ))}
+        {projection?.atoms.map((atom) => (
+          <Fragment key={atom.id}>
+            <circle
+              key={`${atom.id}-hit`}
+              cx={atom.x}
+              cy={atom.y}
+              r={atom.radius + 4}
+              className={`atom-mark atom-hit-area${atom.id === selectedId ? " selected" : ""}${representation === "wireframe" ? " wireframe" : ""}`}
+              role="button"
+              tabIndex={0}
+              aria-label={`${atom.label}, ${atom.element}`}
+              aria-pressed={atom.id === selectedId}
+              onClick={() => { if (suppressAtomClick.current) { suppressAtomClick.current = false; return; } onSelect(atom.id); }}
+              onKeyDown={(event) => onAtomKeyDown(event, atom.id)}
+            />
+            <circle key={`${atom.id}-sphere`} cx={atom.x} cy={atom.y} r={atom.radius} fill={elementColor(atom.element)} className={`atom-sphere${representation === "wireframe" ? " wireframe" : ""}`} aria-hidden="true" />
+            {representation !== "wireframe" && <circle key={`${atom.id}-shading`} cx={atom.x} cy={atom.y} r={atom.radius} fill="url(#atom-shading)" className="atom-shading" aria-hidden="true" />}
+          </Fragment>
+        ))}
+      </svg>}
+      <div className="viewport-caption"><span className="atom-legend"><i />{language === "es" ? "Átomo" : "Atom"}</span>{structure.connections?.length ? <span className="connection-legend">{structure.connections.some((edge) => edge.bondOrder !== undefined) ? (language === "es" ? "Órdenes de enlace CTfile explícitos; no validados" : "Explicit CTfile bond orders; not validated") : (language === "es" ? "Conectividad PDB · tipo no especificado" : "PDB connectivity · type unspecified")}</span> : null}<span id="structure-viewport-hint">{panMode ? text.panHint : text.rotateHint}</span></div>
+    </section>
+  );
+}

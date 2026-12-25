@@ -1,0 +1,10 @@
+8
+Lattice="5.64056 0 0 0 5.64056 0 0 0 5.64056" Properties=species:S:1:pos:R:3 pbc="T T T" source="COD 9008678 revision 291735" note="F-centering-expanded conventional cell; attribution in docs/SCIENTIFIC_VALIDATION.md"
+Na 0 0 0
+Na 0 2.82028 2.82028
+Na 2.82028 0 2.82028
+Na 2.82028 2.82028 0
+Cl 2.82028 2.82028 2.82028
+Cl 2.82028 0 0
+Cl 0 2.82028 0
+Cl 0 0 2.82028

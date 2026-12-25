@@ -1,0 +1,4 @@
+2
+Lattice="3.6 0 0 0 3.6 0 0 0 3.6" Properties=species:S:1:pos:R:3 pbc="T T T" source="Mixed Cu/Al periodic cell; composition must be rejected by the single-metal EOS workflow"
+Cu 0 0 0
+Al 1.8 1.8 1.8

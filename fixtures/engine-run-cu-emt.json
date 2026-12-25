@@ -1,0 +1,150 @@
+{
+  "schema": "averyn.materials-engine-run/2",
+  "run_id": "f48c246b-f1a0-466c-ab6c-c149a859f142",
+  "started_at_utc": "2026-11-04T06:25:51.200Z",
+  "finished_at_utc": "2026-11-04T06:25:53.391Z",
+  "request": {
+    "operation": "experimental.emt_structure_static",
+    "structure": {
+      "name": "fcc-cu.extxyz",
+      "filename": "fcc-cu.extxyz",
+      "format": "extxyz",
+      "source": {
+        "filename": "fcc-cu.extxyz",
+        "byte_length": 150,
+        "sha256": "52542f95b4423249fabe887330d96a37a0ee4e6f005f3dc318daf939fe644d6f",
+        "hash_basis": "retained-source-bytes"
+      },
+      "sites": [
+        {
+          "id": "0",
+          "element": "Cu",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "cell": {
+        "vectors": [
+          [
+            0,
+            1.8,
+            1.8
+          ],
+          [
+            1.8,
+            0,
+            1.8
+          ],
+          [
+            1.8,
+            1.8,
+            0
+          ]
+        ],
+        "volume": 11.664000000000001
+      },
+      "pbc": [
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "engine_response": {
+    "protocol": "averyn.engine-host/1",
+    "request_id": "f48c246b-f1a0-466c-ab6c-c149a859f142",
+    "result": {
+      "files": [
+        {
+          "content": "site_id,element,x_angstrom,y_angstrom,z_angstrom,fx_ev_per_angstrom,fy_ev_per_angstrom,fz_ev_per_angstrom,force_magnitude_ev_per_angstrom\n0,Cu,0,0,0,1.4381145607e-15,-4.58902291438e-15,5.28314523883e-15,7.14415344271e-15\n",
+          "media_type": "text/csv",
+          "name": "forces.csv"
+        }
+      ],
+      "input": {
+        "atom_count": 1,
+        "calculation": "single-point",
+        "cell_vectors_angstrom": [
+          [
+            0,
+            1.8,
+            1.8
+          ],
+          [
+            1.8,
+            0,
+            1.8
+          ],
+          [
+            1.8,
+            1.8,
+            0
+          ]
+        ],
+        "coordinate_unit": "angstrom",
+        "energy_unit": "eV",
+        "force_unit": "eV/angstrom",
+        "formula": "Cu",
+        "periodic_boundary_conditions": [
+          true,
+          true,
+          true
+        ],
+        "source": {
+          "byte_length": 150,
+          "filename": "fcc-cu.extxyz",
+          "hash_basis": "retained-source-bytes",
+          "sha256": "52542f95b4423249fabe887330d96a37a0ee4e6f005f3dc318daf939fe644d6f"
+        },
+        "structure_name": "fcc-cu.extxyz"
+      },
+      "provenance": {
+        "input_hash_basis": "retained-source-bytes",
+        "limitations": [
+          "EMT is an approximate interatomic model, not DFT or a universal potential.",
+          "This pilot is restricted to elemental Cu and one static periodic geometry.",
+          "Forces are method outputs for the supplied coordinates; no geometry optimization was performed.",
+          "Agreement with an experimental or external reference is not implied for this arbitrary input structure."
+        ],
+        "method_scope": "Static ASE EMT evaluation of the registered periodic Cu geometry; no relaxation or thermal contribution."
+      },
+      "result": {
+        "final_geometry": "not_applicable_single_point",
+        "forces_ev_per_angstrom": [
+          {
+            "element": "Cu",
+            "force_ev_per_angstrom": [
+              1.4381145607049797e-15,
+              -4.589022914382353e-15,
+              5.2831452388335705e-15
+            ],
+            "force_magnitude_ev_per_angstrom": 7.144153442714385e-15,
+            "id": "0",
+            "position_angstrom": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "max_force_ev_per_angstrom": 7.144153442714385e-15,
+        "mean_force_ev_per_angstrom": 7.144153442714385e-15,
+        "potential_energy_ev": -0.006688768685791047,
+        "potential_energy_per_atom_ev": -0.006688768685791047
+      },
+      "schema": "averyn.engine-structure-result/1",
+      "software": {
+        "ase_version": "3.29.0",
+        "calculator": "ase.calculators.emt.EMT",
+        "model": "Effective Medium Theory (EMT)",
+        "platform": "Windows-11-10.0.26200-SP0",
+        "python_version": "3.12.10"
+      }
+    },
+    "status": "ok"
+  },
+  "interpretation": "Experimental single-point ASE/EMT workflow; not DFT, relaxation, or broad validation."
+}

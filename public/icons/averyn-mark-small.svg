@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Averyn Lattice">
+  <title>Averyn Lattice (small sizes)</title>
+  <rect width="512" height="512" rx="96" fill="#0f3d34"/>
+  <g fill="none" stroke="#cdeee5" stroke-width="52" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="112,416 256,96 400,416"/>
+    <line x1="176" y1="320" x2="336" y2="320"/>
+  </g>
+  <g fill="#e9a23b">
+    <circle cx="256" cy="96" r="52"/>
+    <circle cx="112" cy="416" r="52"/>
+    <circle cx="400" cy="416" r="52"/>
+  </g>
+</svg>

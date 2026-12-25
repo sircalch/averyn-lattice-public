@@ -1,0 +1,30 @@
+node_modules/
+scripts/validation/nsis_payload_audit/target/
+.venv/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+.pytest_cache/
+__pycache__/
+.DS_Store
+Thumbs.db
+
+# Added with the 2026-11-07 baseline review (decision D3)
+dist-*/
+test-results/
+playwright-report/
+release/
+artifacts/
+!fixtures/studies/gpaw-studies/artifacts/
+.playwright/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.venv*/
+
+# Evidence screenshots are archived outside Git with a SHA-256 manifest (docs/evidence/PNG_ARCHIVE.md).
+# Limited to docs/evidence: application icons and other PNG files stay versioned.
+/docs/evidence/**/*.png

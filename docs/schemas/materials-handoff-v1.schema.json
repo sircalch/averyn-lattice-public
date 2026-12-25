@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "materials-handoff-v1.schema.json",
+  "title": "Materials Modeling Platform structure handoff manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "schemaVersion",
+    "createdAt",
+    "producer",
+    "source",
+    "payload",
+    "transformations",
+    "warnings"
+  ],
+  "properties": {
+    "format": { "const": "averyn-lattice-structure-handoff" },
+    "schemaVersion": { "const": 1 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "Averyn Lattice" },
+        "version": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filename", "byteLength", "sha256", "hashBasis", "includedInPackage"],
+      "properties": {
+        "filename": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "byteLength": { "type": "integer", "minimum": 0, "maximum": 8388608 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "hashBasis": { "enum": ["retained-source-bytes", "source-text-utf8"] },
+        "includedInPackage": { "const": false }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "filename",
+        "format",
+        "byteLength",
+        "sha256",
+        "atomCount",
+        "composition",
+        "coordinateConvention",
+        "coordinateUnit",
+        "cellVectorsAngstrom",
+        "pbc"
+      ],
+      "properties": {
+        "filename": { "const": "structure.extxyz" },
+        "format": { "enum": ["xyz", "extxyz"] },
+        "byteLength": { "type": "integer", "minimum": 1, "maximum": 4194304 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "atomCount": { "type": "integer", "minimum": 1, "maximum": 5000 },
+        "composition": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 118,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["element", "count"],
+            "properties": {
+              "element": { "type": "string", "pattern": "^[A-Z][a-z]?$" },
+              "count": { "type": "integer", "minimum": 1, "maximum": 5000 }
+            }
+          }
+        },
+        "coordinateConvention": { "const": "cartesian" },
+        "coordinateUnit": { "const": "angstrom" },
+        "cellVectorsAngstrom": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": { "type": "number" }
+              }
+            }
+          ]
+        },
+        "pbc": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "boolean" }
+        }
+      }
+    },
+    "transformations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operationCount", "operationTypeCounts", "detailedHistoryIncluded"],
+      "properties": {
+        "operationCount": { "type": "integer", "minimum": 0 },
+        "operationTypeCounts": {
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        },
+        "detailedHistoryIncluded": { "const": false }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 2000 }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

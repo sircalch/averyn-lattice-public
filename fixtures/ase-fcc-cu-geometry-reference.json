@@ -1,0 +1,63 @@
+{
+  "schema": "mmp.ase-geometry-reference/1",
+  "aseVersion": "3.29.0",
+  "source": {
+    "element": "Cu",
+    "crystalStructure": "fcc",
+    "latticeParameterAngstrom": 3.615,
+    "conventionalFractionalPositions": [
+      [0, 0, 0],
+      [0, 0.5, 0.5],
+      [0.5, 0, 0.5],
+      [0.5, 0.5, 0]
+    ]
+  },
+  "matrixSupercell": {
+    "matrix": [[2, 1, 0], [0, 1, 0], [0, 0, 1]],
+    "siteCount": 8,
+    "cellAngstrom": [[7.23, 3.615, 0], [0, 3.615, 0], [0, 0, 3.615]],
+    "volumeAngstrom3": 94.48326675,
+    "positionsAngstrom": [
+      [0, 0, 0],
+      [0, 1.8075, 1.8075],
+      [1.8075, 3.615, 1.8075],
+      [1.8075, 1.8075, 0],
+      [3.615, 3.615, 0],
+      [3.615, 1.8075, 1.8075],
+      [5.4225, 3.615, 1.8075],
+      [5.4225, 5.4225, 0]
+    ]
+  },
+  "slab100": {
+    "miller": [1, 0, 0],
+    "aseEquivalentLayers": 2,
+    "cellRepeats": 2,
+    "vacuumPerSideAngstrom": 4,
+    "siteCount": 8,
+    "surfaceAreaAngstrom2": 13.068225,
+    "occupiedThicknessAngstrom": 5.4225,
+    "normalCellHeightAngstrom": 13.4225,
+    "totalVacuumAngstrom": 8
+  },
+  "slab111": {
+    "miller": [1, 1, 1],
+    "aseEquivalentLayers": 2,
+    "vacuumPerSideAngstrom": 4,
+    "interpretation": "ASE 3.29.0 reference only: its boundary-adjacent normal-coordinate wrapping yields a three-plane termination for this input; the app's stable two-plane construction is tested separately.",
+    "siteCount": 8,
+    "surfaceAreaAngstrom2": 22.63482966474179,
+    "occupiedThicknessAngstrom": 4.174242446240994,
+    "normalCellHeightAngstrom": 12.174242446240994,
+    "totalVacuumAngstrom": 8,
+    "scaledPositions": [
+      [0, 0, 0.3285625382986412],
+      [0, 0.5, 0.6714374617013588],
+      [0.1666666666666665, 0.1666666666666666, 0.4999999999999999],
+      [0.1666666666666668, 0.6666666666666666, 0.4999999999999999],
+      [0.4999999999999999, 0, 0.3285625382986412],
+      [0.4999999999999999, 0.4999999999999999, 0.6714374617013588],
+      [0.6666666666666666, 0.16666666666666655, 0.4999999999999999],
+      [0.6666666666666669, 0.6666666666666666, 0.4999999999999999]
+    ]
+  }
+}

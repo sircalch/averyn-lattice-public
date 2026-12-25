@@ -1,0 +1,71 @@
+# Scientific and project formats
+
+| Format | Current input behavior | Export behavior | Important limits |
+|---|---|---|---|
+| CIF / PDBx-mmCIF subset | Bounded single-block reader; underscore/dotted cell tags; fractional or Cartesian atom-site coordinates; PDBx Cartesian transform; explicit affine symmetry operators are applied when present. Protein-comparison panel additionally accepts gzip-compressed CIF/PDB inputs via bounded local decompression; the main Builder accepts uncompressed files. | Original source bytes unchanged, or edited explicit-coordinate extXYZ | 4 MiB compressed and expanded input bounds in comparison; 250,000 tokens, 5,000 displayed sites; first model only; alternate conformers fail closed; anisotropic data and macromolecular connections are not modeled; no full CIF 1.1/2.0 conformance or edited CIF writer |
+| XYZ | Element and Cartesian coordinates in Å | Original source bytes, or edited XYZ | No cell/PBC is invented; site labels and comments are not written to derived XYZ |
+| Extended XYZ | Element/position fields plus declared lattice and PBC | Original source bytes, or edited extXYZ with cell vectors/PBC | Extra properties remain only in original source; no implicit properties are inferred |
+| POSCAR/CONTCAR | Named species, counts, lattice scaling (one, negative target-volume, or three component factors), Direct/Cartesian coordinates | Original source bytes; edited POSCAR when full 3D PBC, or XYZ/extXYZ | Counts-only legacy headers fail closed; writer groups sites by first-seen species; selective-dynamics flags and trailing velocity records are not modeled |
+| PDB | Bounded fixed-column ATOM/HETATM, explicit element, Cartesian Å, occupancy, first MODEL, CRYST1, and declared SEQRES polymer sequence | Original source bytes, native project retaining untyped connections and sequence declarations, or derived XYZ/extXYZ with a connectivity-loss warning | SEQRES supplies sequence positions only; coordinates are attached through a unique global amino-acid alignment. CONECT edges have no assigned bond order/covalent semantics; LINK/SSBOND, alternate locations, charge, B/ANISOU, coordinate transforms, and later models are not interpreted |
+| MOL/SDF | Bounded CTfile V2000 first molecule; Cartesian atom coordinates, elements, explicit single/double/triple/aromatic bonds, formal charges, absolute `M ISO`, and relative atom-line mass differences resolved to absolute isotope numbers | Original source bytes; edited MOL/SDF V2000 when all connections have explicit bond order; edited isotope identities are written as absolute `M ISO` | V3000, stereochemistry, radicals, query atoms/bonds, S-groups, implicit-hydrogen interpretation, cell/PBC, and arbitrary SDF properties are not modeled; only the first SDF record is loaded; isotope records do not enable isotope-dependent calculations |
+| `.avlattice.json` | Versioned native project; schema-v5 writer and v1–v5 reader, validated on reopen | Saves canonical current sites/cell, original source text/bytes, warnings/metadata, and typed edit-operation log | Private prototype schema, 12 MiB maximum, 5,000 sites, 10,000 operations; not a general interchange standard |
+
+## Loss and provenance rules
+
+The source file and the inspected/edited canonical model are separate records.
+For imported valid UTF-8 files, the app retains the original bytes and the
+source-export command downloads those bytes unchanged; it does not claim to
+include symmetry-expanded sites or coordinate edits. A separate XYZ/extXYZ
+writer preserves species, Cartesian Å positions, and cell/PBC when present; the
+UI displays its field-loss report. A separate POSCAR writer requires full
+three-axis periodicity, uses unit scale and Direct coordinates, and groups
+sites by element in first-appearance order; it reports this ordering change
+and omitted properties. Save a native project to retain the full
+current model and operation records. The native project retains both source
+text and a base64 copy of original bytes, but it is not yet a stable public
+schema.
+
+POSCAR scaling and coordinate interpretation follow the [VASP POSCAR
+specification](https://vasp.at/wiki/POSCAR). The current reader requires exact
+chemical-element symbols in the species line; it rejects legacy counts-only
+headers because element identities cannot be recovered from that file alone.
+Selective-dynamics flags and optional trailing records are warned about,
+retained in the original source, and not represented by the editable model.
+
+PDB column positions and model/conformer semantics follow the [wwPDB 3.3
+coordinate specification](https://www.wwpdb.org/documentation/file-format-content/format33/sect9.html).
+`CONECT` endpoint fields follow the [wwPDB 3.2 connectivity specification](https://www.wwpdb.org/documentation/file-format-content/format32/sect10.html); the app treats them as untyped connections because the record does not reliably distinguish covalent bonds from contacts.
+`CRYST1` cell fields and the conventional 1 Å/P 1 placeholder are handled per
+the [wwPDB crystallographic section](https://www.wwpdb.org/documentation/file-format-content/format33/sect8.html).
+`SEQRES` records are read from their fixed columns and retained as polymer
+residue declarations; a sequence declaration never creates an atom coordinate.
+Only explicit element symbols in columns 77–78 are accepted; atom-name
+heuristics are deliberately not used to guess elements.
+
+The MOL/SDF V2000 reader/writer follows the CTfile connection-table atom and
+bond blocks and `M  CHG` properties in the [CTfile format specification
+(PDF)](https://mdli.com/downloads/literature/ctfile.pdf). It rejects unsupported
+stereochemical/radical/query features instead of silently dropping them. SDF
+records after the first are retained in the original source but are not loaded
+into the editable model. An explicit `M ISO` value is treated as the absolute
+mass number and takes precedence over the atom-line difference. When `M ISO` is
+absent, the bounded legacy `dd` field (−3 through +4) is resolved using the
+most-common-isotope baseline snapshot from RDKit 2026.03.5; RDKit's parser
+applies the same baseline-plus-offset rule ([parser source](https://github.com/rdkit/rdkit/blob/master/Code/GraphMol/FileParsers/MolFileParser.cpp),
+[periodic-table data](https://github.com/rdkit/rdkit/blob/master/Code/GraphMol/atomic_data.cpp)).
+All 118 baseline values are checked against the installed RDKit oracle. Edited
+exports canonicalize resolved values to absolute `M ISO`. This is file-format
+compatibility behavior, not a model of isotope abundance or a basis for physical
+calculations; the dependency/data review remains open.
+
+Native project schema version `5` is the current writer format, identified by
+`format: "averyn-lattice-project"`; versions `1` through `5` are readable via
+the documented version-specific compatibility rules. Lengths and Cartesian coordinates are in ångström;
+cell angles are degrees; positions are Cartesian unless an explicit fractional
+tuple is present. The loader checks finite coordinates, element symbols, unique
+site IDs, cell determinant/parameters, and consistency between
+Cartesian/fractional positions. Unknown schema versions fail closed.
+
+Before adding a scientific writer or format conversion, specify which source
+fields are preserved, converted, omitted, or generated and test round trips
+against an independent implementation.

@@ -1,0 +1,7 @@
+Componentes del instalador NSIS (no son dependencias del programa; viven en Averyn Lattice_*_x64-setup.exe).
+Recuperado el 2026-11-18 de la cache de herramientas de Tauri (%LOCALAPPDATA%\tauri\NSIS) en este equipo.
+- makensis v3.13 (`makensis /VERSION`).
+- COPYING: licencias de NSIS tal como las publica la distribucion (zlib/libpng; bzip2; Common Public License 1.0 con excepcion especial para el modulo LZMA). SHA-256 en SHA256SUMS.txt.
+- Plugin System.dll (NSIS, zlib/libpng) con SHA-256 afe032f942e2ed0bf7494ec08ba813f5739fb522c640bde81d30ecaf9f894432 (coincide con el decodificado del instalador por el analizador NSIS).
+- Plugin nsis_tauri_utils.dll (Tauri), SHA-256 5ba143b5db4a87d32d6e7802e033330aae56cbceabe0d1e3ba41948385ad4709. El repositorio tauri-apps/nsis-tauri-utils ofrece LICENSE_MIT y LICENSE_APACHE-2.0. La version exacta del plugin no se pudo determinar desde el DLL (sin recurso de version): LICENSE_MIT es el de la rama principal del repositorio en la fecha, no el de una version fijada.
+- Codigo fuente de NSIS: https://nsis.sourceforge.io/Download (necesario por la clausula 3(b)(iv) de la CPL 1.0 del modulo LZMA si se distribuye en forma objeto).

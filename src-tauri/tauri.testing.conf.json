@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../scripts/experimental/dft_gpaw_testing.py": "engine/dft_gpaw_testing.py"
+    }
+  }
+}

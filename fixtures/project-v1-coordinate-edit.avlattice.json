@@ -1,0 +1,35 @@
+{
+  "format": "averyn-lattice-project",
+  "schemaVersion": 1,
+  "structure": {
+    "name": "Legacy water",
+    "filename": "legacy-water.xyz",
+    "format": "xyz",
+    "sourceText": "2\nlegacy water\nO 0 0 0\nH 0.96 0 0\n",
+    "sites": [
+      {
+        "id": "xyz:1",
+        "label": "O1",
+        "element": "O",
+        "position": [0.5, 0, 0]
+      },
+      {
+        "id": "xyz:2",
+        "label": "H2",
+        "element": "H",
+        "position": [0.96, 0, 0]
+      }
+    ],
+    "pbc": [false, false, false],
+    "warnings": [],
+    "metadata": {},
+    "operations": [
+      {
+        "type": "set-cartesian-position",
+        "siteId": "xyz:1",
+        "fromAngstrom": [0, 0, 0],
+        "toAngstrom": [0.5, 0, 0]
+      }
+    ]
+  }
+}

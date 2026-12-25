@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "engine-result-handoff-v1.schema.json",
+  "title": "Materials Modeling Platform engine result handoff manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "schemaVersion", "createdAt", "producer", "target", "run", "input", "result", "warnings"],
+  "properties": {
+    "format": { "const": "averyn-lattice-engine-result-handoff" },
+    "schemaVersion": { "const": 1 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": { "name": { "const": "Averyn Lattice" }, "version": { "type": "string", "minLength": 1, "maxLength": 64 } }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["product", "importStatus", "scientificResultMapping"],
+      "properties": {
+        "product": { "const": "Averyn Scientific Workbench" },
+        "importStatus": { "const": "experimental-import-proposal" },
+        "scientificResultMapping": { "const": "pending-consumer-validation" }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "operation", "startedAt", "finishedAt", "responseSchema"],
+      "properties": {
+        "runId": { "type": "string", "minLength": 1 },
+        "operation": { "type": "string", "minLength": 1 },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "finishedAt": { "type": "string", "format": "date-time" },
+        "responseSchema": { "type": "string", "minLength": 1 }
+      }
+    },
+    "input": { "$ref": "#/$defs/input" },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filename", "byteLength", "sha256", "engine", "engineVersion", "method", "optimizer", "valueUnits"],
+      "properties": {
+        "filename": { "const": "engine-result.json" },
+        "byteLength": { "type": "integer", "minimum": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "engine": { "type": "string", "minLength": 1 },
+        "engineVersion": { "type": "string", "minLength": 1 },
+        "method": { "type": "string", "minLength": 1 },
+        "optimizer": { "type": ["string", "null"] },
+        "valueUnits": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string", "maxLength": 2000 } }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filename", "byteLength", "sha256", "sourceFilename", "sourceSha256", "atomCount", "composition", "coordinateUnit", "cellVectorsAngstrom", "pbc"],
+      "properties": {
+        "filename": { "const": "structure.extxyz" },
+        "byteLength": { "type": "integer", "minimum": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "sourceFilename": { "type": "string", "minLength": 1 },
+        "sourceSha256": { "$ref": "#/$defs/sha256" },
+        "atomCount": { "type": "integer", "minimum": 1, "maximum": 5000 },
+        "composition": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["element", "count"], "properties": { "element": { "type": "string", "pattern": "^[A-Z][a-z]?$" }, "count": { "type": "integer", "minimum": 1 } } } },
+        "coordinateUnit": { "const": "angstrom" },
+        "cellVectorsAngstrom": { "type": ["array", "null"] },
+        "pbc": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "boolean" } }
+      }
+    }
+  }
+}

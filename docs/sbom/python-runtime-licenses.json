@@ -1,0 +1,104 @@
+{
+  "source": "https://pypi.org/pypi/<name>/<version>/json, consultado el 2026-11-17",
+  "note": "license = expresion SPDX declarada por PyPI; si PyPI no la normaliza (normalized_by_reviewer=true) la normalizo leyendo el texto declarado. No es revision legal.",
+  "packages": [
+    {
+      "name": "ase",
+      "version": "3.29.0",
+      "license": "LGPL-2.1-or-later",
+      "declared": "license_expression",
+      "normalized_by_reviewer": false
+    },
+    {
+      "name": "contourpy",
+      "version": "1.4.0",
+      "license": "BSD-3-Clause",
+      "declared": "license_expression",
+      "normalized_by_reviewer": false
+    },
+    {
+      "name": "cycler",
+      "version": "0.12.1",
+      "license": "BSD-3-Clause",
+      "declared": "Copyright (c) 2015, matplotlib project All rights reserved.  Redistribution and ",
+      "normalized_by_reviewer": true
+    },
+    {
+      "name": "fonttools",
+      "version": "4.68.0",
+      "license": "MIT",
+      "declared": "MIT",
+      "normalized_by_reviewer": true
+    },
+    {
+      "name": "kiwisolver",
+      "version": "1.5.1",
+      "license": "BSD-3-Clause",
+      "declared": "=========================",
+      "normalized_by_reviewer": true
+    },
+    {
+      "name": "matplotlib",
+      "version": "3.11.2",
+      "license": "LicenseRef-Matplotlib",
+      "declared": "License agreement for matplotlib versions 1.3.0 and later",
+      "normalized_by_reviewer": true
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.2",
+      "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+      "declared": "license_expression",
+      "normalized_by_reviewer": false
+    },
+    {
+      "name": "packaging",
+      "version": "26.3",
+      "license": "Apache-2.0 OR BSD-2-Clause",
+      "declared": "license_expression",
+      "normalized_by_reviewer": false
+    },
+    {
+      "name": "pillow",
+      "version": "13.0.0",
+      "license": "MIT-CMU",
+      "declared": "license_expression",
+      "normalized_by_reviewer": false
+    },
+    {
+      "name": "pyparsing",
+      "version": "3.3.3",
+      "license": "MIT",
+      "declared": "license_expression",
+      "normalized_by_reviewer": false
+    },
+    {
+      "name": "python-dateutil",
+      "version": "4.0.0",
+      "license": "BSD-3-Clause",
+      "declared": "license_expression",
+      "normalized_by_reviewer": false
+    },
+    {
+      "name": "scipy",
+      "version": "1.18.1",
+      "license": "BSD-3-Clause",
+      "declared": "Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers.",
+      "normalized_by_reviewer": true
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "license": "PSF-2.0",
+      "declared": "license_expression",
+      "normalized_by_reviewer": false
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.6",
+      "license": "Apache-2.0",
+      "declared": "Apache-2.0",
+      "normalized_by_reviewer": true
+    }
+  ]
+}

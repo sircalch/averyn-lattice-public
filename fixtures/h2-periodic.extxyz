@@ -1,0 +1,4 @@
+2
+Lattice="10 0 0 0 10 0 0 0 10" Properties=species:S:1:pos:R:3 pbc="T T T" source="Periodic H2 in a 10 Angstrom box; non-metal, must be rejected by EMT metal workflows"
+H 0 0 0
+H 0.74 0 0
