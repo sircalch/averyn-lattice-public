@@ -13,8 +13,8 @@ interface Props {
 }
 
 const labels = {
-  es: { rotateLeft: "Girar a la izquierda", rotateRight: "Girar a la derecha", pan: "Mover vista", reset: "Ajustar y centrar", zoom: "Zoom", view: "Vista 3D de la estructura", rotateHint: "Arrastra para rotar · selecciona un átomo · usa la lista con teclado", panHint: "Arrastra para desplazar · selecciona un átomo · usa la lista con teclado", representation: "Representación", spaceFilling: "Esferas", ballAndStick: "Bolas y varillas", wireframe: "Alambre", renderer: "Renderizador", instanced: "3D instanciado (WebGL)", svg: "SVG compatible" },
-  en: { rotateLeft: "Rotate left", rotateRight: "Rotate right", pan: "Pan view", reset: "Fit and center", zoom: "Zoom", view: "3D structure view", rotateHint: "Drag to rotate · select an atom · use the list for keyboard navigation", panHint: "Drag to pan · select an atom · use the list for keyboard navigation", representation: "Representation", spaceFilling: "Space filling", ballAndStick: "Ball and stick", wireframe: "Wireframe", renderer: "Renderer", instanced: "Instanced 3D (WebGL)", svg: "Compatible SVG" },
+  es: { rotateLeft: "Girar a la izquierda", rotateRight: "Girar a la derecha", pan: "Mover vista", reset: "Ajustar y centrar", savePng: "Guardar imagen PNG", zoom: "Zoom", view: "Vista 3D de la estructura", rotateHint: "Arrastra para rotar · selecciona un átomo · usa la lista con teclado", panHint: "Arrastra para desplazar · selecciona un átomo · usa la lista con teclado", representation: "Representación", spaceFilling: "Esferas", ballAndStick: "Bolas y varillas", wireframe: "Alambre", renderer: "Renderizador", instanced: "3D instanciado (WebGL)", svg: "SVG compatible" },
+  en: { rotateLeft: "Rotate left", rotateRight: "Rotate right", pan: "Pan view", reset: "Fit and center", savePng: "Save PNG image", zoom: "Zoom", view: "3D structure view", rotateHint: "Drag to rotate · select an atom · use the list for keyboard navigation", panHint: "Drag to pan · select an atom · use the list for keyboard navigation", representation: "Representation", spaceFilling: "Space filling", ballAndStick: "Ball and stick", wireframe: "Wireframe", renderer: "Renderer", instanced: "Instanced 3D (WebGL)", svg: "Compatible SVG" },
 } as const;
 
 export function StructureViewport({ structure, selectedId, onSelect, language }: Props) {
@@ -27,6 +27,7 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
   const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
   const drag = useRef<{ x: number; y: number; moved: boolean; mode: "rotate" | "pan" } | undefined>(undefined);
   const suppressAtomClick = useRef(false);
+  const capture = useRef<(() => Promise<Blob | null>) | null>(null);
   const text = labels[language];
   const projection = useMemo(
     () => rendererMode === "svg" ? projectStructure(structure, 760, 470, yaw, pitch, zoom, pan.x, pan.y, representation) : undefined,
@@ -77,6 +78,17 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
     setPan({ x: 0, y: 0 });
   };
 
+  const savePng = async () => {
+    const blob = await capture.current?.();
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "estructura.png";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return (
     <section className="viewport-card" aria-label={text.view}>
       <div className="viewport-toolbar">
@@ -85,6 +97,7 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
           <button type="button" aria-label={text.rotateRight} onClick={() => setYaw((value) => value + 0.18)}>↷</button>
           <button type="button" aria-label={text.pan} aria-pressed={panMode} className={panMode ? "active" : ""} onClick={() => setPanMode((value) => !value)}>{text.pan}</button>
           <button type="button" aria-label={text.reset} onClick={reset}>{language === "es" ? "Ajustar" : "Fit"}</button>
+          {rendererMode === "instanced" ? <button type="button" onClick={() => void savePng()}>{text.savePng}</button> : null}
         </div>
         <label className="zoom-control">
           <span>{text.zoom}</span>
@@ -108,6 +121,7 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
           onSelect={onSelect}
           onRotate={rotateByPointer}
           onPan={panByPointer}
+          captureRef={capture}
           onUnavailable={disableInstancedRenderer}
         />
         </Suspense>

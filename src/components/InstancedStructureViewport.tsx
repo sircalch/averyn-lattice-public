@@ -2,14 +2,13 @@ import { useEffect, useRef } from "react";
 import {
   AmbientLight,
   Color,
+  CylinderGeometry,
   DirectionalLight,
-  Float32BufferAttribute,
   Group,
   InstancedMesh,
-  LineBasicMaterial,
-  LineSegments,
   Matrix4,
   MeshLambertMaterial,
+  MeshPhongMaterial,
   OrthographicCamera,
   Quaternion,
   Scene,
@@ -19,7 +18,7 @@ import {
   BufferGeometry,
   type Material,
 } from "three";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
 import { elementColor } from "../core/elements";
 import type { AtomicSite, StructureData, Vec3 } from "../core/structure";
 
@@ -37,7 +36,13 @@ interface Props {
   readonly onRotate: (dx: number, dy: number) => void;
   readonly onPan: (dx: number, dy: number, width: number, height: number) => void;
   readonly onUnavailable: () => void;
+  /** Filled with a function that renders the current view to a high-resolution PNG. */
+  readonly captureRef?: MutableRefObject<(() => Promise<Blob | null>) | null>;
 }
+
+/** Long side of an exported figure, in pixels (about 13 in at 300 dpi). */
+export const EXPORT_LONG_SIDE_PIXELS = 4000;
+const SCREEN_CLEAR_COLOR = 0xf5f8f7;
 
 interface InstanceEntry {
   readonly mesh: InstancedMesh;
@@ -82,6 +87,24 @@ function cellCorners(structure: StructureData): Vec3[] {
   return [zero, a, b, add(a, b), c, add(a, c), add(b, c), add(add(a, b), c)];
 }
 
+/** One instanced cylinder per segment: unlike GL lines, they keep their width in large exports. */
+function cylinderSegments(segments: readonly (readonly [Vector3, Vector3])[], radius: number, color: number): InstancedMesh {
+  const geometry = new CylinderGeometry(1, 1, 1, 16, 1, true);
+  const mesh = new InstancedMesh(geometry, new MeshPhongMaterial({ color, specular: 0x222222, shininess: 30 }), segments.length);
+  const up = new Vector3(0, 1, 0);
+  segments.forEach(([first, second], index) => {
+    const direction = second.clone().sub(first);
+    const length = direction.length();
+    mesh.setMatrixAt(index, new Matrix4().compose(
+      first.clone().add(second).multiplyScalar(0.5),
+      new Quaternion().setFromUnitVectors(up, direction.normalize()),
+      new Vector3(radius, length, radius),
+    ));
+  });
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 function disposeGroup(root: Group) {
   for (const child of [...root.children]) {
     root.remove(child);
@@ -94,12 +117,14 @@ function disposeGroup(root: Group) {
 
 export function InstancedStructureViewport({
   structure, selectedId, representation, yaw, pitch, zoom, pan, panMode, language,
-  onSelect, onRotate, onPan, onUnavailable,
+  onSelect, onRotate, onPan, onUnavailable, captureRef,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ViewportRuntime | null>(null);
   const pointerRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const previousSelectedIdRef = useRef(selectedId);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
   const text = language === "es"
     ? { view: "Vista 3D WebGL instanciada de la estructura", hint: "Arrastra para rotar · selecciona un átomo · usa la lista para navegar con teclado" }
     : { view: "Instanced WebGL 3D structure view", hint: "Drag to rotate · select an atom · use the list for keyboard navigation" };
@@ -109,9 +134,9 @@ export function InstancedStructureViewport({
     if (!canvas) return;
     let runtime: ViewportRuntime;
     try {
-      const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-      renderer.setClearColor(0xf5f8f7, 1);
+      const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setClearColor(SCREEN_CLEAR_COLOR, 1);
       const scene = new Scene();
       const camera = new OrthographicCamera(-1, 1, 1, -1, 0.01, 100_000);
       const root = new Group();
@@ -176,8 +201,10 @@ export function InstancedStructureViewport({
     const span = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 1);
     runtime.span = span;
     runtime.center.copy(center);
-    const radiusScale = representation === "space-filling" ? 0.04 : representation === "ball-and-stick" ? 0.022 : 0.013;
-    const geometry = new SphereGeometry(1, 12, 8);
+    const radiusScale = representation === "space-filling" ? 0.04 : representation === "ball-and-stick" ? 0.036 : 0.013;
+    // Smooth spheres for figures; fewer facets only when there are thousands of atoms.
+    const [around, down] = structure.sites.length <= 2000 ? [48, 32] : structure.sites.length <= 20000 ? [24, 16] : [12, 8];
+    const geometry = representation === "wireframe" ? new SphereGeometry(1, 12, 8) : new SphereGeometry(1, around, down);
     const byElement = new Map<string, AtomicSite[]>();
     for (const site of structure.sites) {
       const group = byElement.get(site.element) ?? [];
@@ -186,7 +213,9 @@ export function InstancedStructureViewport({
     }
 
     for (const [element, sites] of byElement) {
-      const material = new MeshLambertMaterial({ color: 0xffffff, wireframe: representation === "wireframe" });
+      const material = representation === "wireframe"
+        ? new MeshLambertMaterial({ color: 0xffffff, wireframe: true })
+        : new MeshPhongMaterial({ color: 0xffffff, specular: 0x2a2a2a, shininess: 40 });
       const mesh = new InstancedMesh(geometry, material, sites.length);
       const matrix = new Matrix4();
       const position = new Vector3();
@@ -210,22 +239,14 @@ export function InstancedStructureViewport({
       runtime.meshes.set(element, mesh);
     }
 
+    const centred = (point: Vec3) => new Vector3(point[0], point[1], point[2]).sub(center);
     if (corners.length === 8) {
-      const positions: number[] = [];
-      for (const [start, end] of CELL_EDGE_PAIRS) {
-        const first = corners[start]!;
-        const second = corners[end]!;
-        positions.push(first[0] - center.x, first[1] - center.y, first[2] - center.z,
-          second[0] - center.x, second[1] - center.y, second[2] - center.z);
-      }
-      const cellGeometry = new BufferGeometry();
-      cellGeometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-      root.add(new LineSegments(cellGeometry, new LineBasicMaterial({ color: 0x69988d, transparent: true, opacity: 0.86 })));
+      root.add(cylinderSegments(CELL_EDGE_PAIRS.map(([start, end]) => [centred(corners[start]!), centred(corners[end]!)] as const), span * 0.0016, 0x69988d));
     }
 
     const siteById = new Map(structure.sites.map((site) => [site.id, site]));
     if (structure.connections?.length) {
-      const positions: number[] = [];
+      const segments: (readonly [Vector3, Vector3])[] = [];
       for (const connection of structure.connections) {
         const first = siteById.get(connection.atomA)?.position;
         const second = siteById.get(connection.atomB)?.position;
@@ -234,16 +255,11 @@ export function InstancedStructureViewport({
         const vector = new Vector3(second[0] - first[0], second[1] - first[1], second[2] - first[2]);
         const normal = new Vector3().crossVectors(vector, Math.abs(vector.z) < 0.9 * vector.length() ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0)).normalize();
         for (let index = 0; index < lineCount; index += 1) {
-          const offset = (index - (lineCount - 1) / 2) * span * 0.004;
-          positions.push(first[0] - center.x + normal.x * offset, first[1] - center.y + normal.y * offset, first[2] - center.z + normal.z * offset,
-            second[0] - center.x + normal.x * offset, second[1] - center.y + normal.y * offset, second[2] - center.z + normal.z * offset);
+          const offset = normal.clone().multiplyScalar((index - (lineCount - 1) / 2) * span * 0.024);
+          segments.push([centred(first).add(offset), centred(second).add(offset)]);
         }
       }
-      if (positions.length) {
-        const bondGeometry = new BufferGeometry();
-        bondGeometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-        root.add(new LineSegments(bondGeometry, new LineBasicMaterial({ color: 0x435663, transparent: true, opacity: 0.9 })));
-      }
+      if (segments.length) root.add(cylinderSegments(segments, span * 0.008, 0x5b6b77));
     }
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length);
   }, [structure, representation]);
@@ -252,21 +268,11 @@ export function InstancedStructureViewport({
     const runtime = runtimeRef.current;
     if (!runtime) return;
     if (previousSelectedIdRef.current === selectedId) return;
-    const changedMeshes = new Set<InstancedMesh>();
     for (const id of new Set([previousSelectedIdRef.current, selectedId])) {
       if (!id) continue;
       const entry = runtime.instances.get(id);
       if (!entry) continue;
-      const isSelected = id === selectedId;
-      entry.mesh.setColorAt(entry.index, isSelected ? entry.baseColor.clone().lerp(SELECTED_COLOR, 0.42) : entry.baseColor);
-      const position = new Vector3(...entry.site.position).sub(runtime.center);
-      const scale = new Vector3().setScalar(entry.radius * (isSelected ? 1.15 : 1));
-      entry.mesh.setMatrixAt(entry.index, new Matrix4().compose(position, new Quaternion(), scale));
-      changedMeshes.add(entry.mesh);
-    }
-    for (const mesh of changedMeshes) {
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.instanceMatrix.needsUpdate = true;
+      paintInstance(runtime, entry, id === selectedId);
     }
     previousSelectedIdRef.current = selectedId;
     const canvas = canvasRef.current;
@@ -278,6 +284,35 @@ export function InstancedStructureViewport({
     const runtime = runtimeRef.current;
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
   }, [yaw, pitch, zoom, pan, structure, representation]);
+
+  useEffect(() => {
+    if (!captureRef) return undefined;
+    captureRef.current = () => new Promise<Blob | null>((resolve) => {
+      const runtime = runtimeRef.current;
+      const canvas = canvasRef.current;
+      if (!runtime || !canvas) return resolve(null);
+      const { renderer, scene, camera } = runtime;
+      const width = Math.max(1, canvas.clientWidth);
+      const height = Math.max(1, canvas.clientHeight);
+      const screenRatio = renderer.getPixelRatio();
+      const limit = Math.min(EXPORT_LONG_SIDE_PIXELS, renderer.capabilities.maxTextureSize);
+      renderer.setPixelRatio(limit / Math.max(width, height));
+      renderer.setSize(width, height, false);
+      renderer.setClearColor(0xffffff, 1);
+      // The selection highlight is a screen aid and does not belong in a figure.
+      const selected = selectedIdRef.current ? runtime.instances.get(selectedIdRef.current) : undefined;
+      if (selected) paintInstance(runtime, selected, false);
+      renderer.render(scene, camera);
+      // toBlob copies the drawing buffer now, so the screen view can be restored right away.
+      canvas.toBlob(resolve, "image/png");
+      renderer.setClearColor(SCREEN_CLEAR_COLOR, 1);
+      if (selected) paintInstance(runtime, selected, true);
+      renderer.setPixelRatio(screenRatio);
+      renderer.setSize(width, height, false);
+      renderer.render(scene, camera);
+    });
+    return () => { captureRef.current = null; };
+  }, [captureRef]);
 
   const pick = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const runtime = runtimeRef.current;
@@ -347,6 +382,15 @@ export function InstancedStructureViewport({
     onPointerCancel={() => { pointerRef.current = null; }}
     onContextMenu={(event) => event.preventDefault()}
   />;
+}
+
+function paintInstance(runtime: ViewportRuntime, entry: InstanceEntry, isSelected: boolean) {
+  entry.mesh.setColorAt(entry.index, isSelected ? entry.baseColor.clone().lerp(SELECTED_COLOR, 0.42) : entry.baseColor);
+  const position = new Vector3(...entry.site.position).sub(runtime.center);
+  const scale = new Vector3().setScalar(entry.radius * (isSelected ? 1.15 : 1));
+  entry.mesh.setMatrixAt(entry.index, new Matrix4().compose(position, new Quaternion(), scale));
+  if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
+  entry.mesh.instanceMatrix.needsUpdate = true;
 }
 
 function renderRuntime(runtime: ViewportRuntime, yaw: number, pitch: number, zoom: number, pan: { readonly x: number; readonly y: number }, selectedId: string | undefined, canvasElement: HTMLCanvasElement | null) {
