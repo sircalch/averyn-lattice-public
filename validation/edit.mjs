@@ -70,7 +70,7 @@ for (const entry of manifest) {
   do {
     matrix = [0, 1, 2].map(() => [0, 1, 2].map(() => random(5) - 2));
     try { const { determinant } = edit.validateSupercellMatrix(matrix); if (determinant <= 8) break; } catch { /* not a valid matrix */ }
-  } while (true);
+  } while (matrix);
   run("matrix-supercell", { matrix }, () => edit.makeSupercellFromMatrix(start, matrix));
   for (const miller of [[1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1], [0, 1, 3]]) {
     const layers = 1 + random(4);
