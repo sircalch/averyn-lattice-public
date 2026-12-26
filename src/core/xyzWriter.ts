@@ -28,7 +28,7 @@ export function writeEditedStructure(structure: StructureData): StructureExport 
     : structure.name;
   const header = structure.cell
     ? `Lattice="${structure.cell.vectors.flat().map(String).join(" ")}" Properties=species:S:1:pos:R:3 pbc="${structure.pbc.map((flag) => flag ? "T" : "F").join(" ")}" comment="${safeComment(structure.name)}" source="${sourceName}"`
-    : `Averyn Lattice edited structure; source ${sourceName}`;
+    : `source="${sourceName}" generator="Averyn Lattice"`;
   const rows = structure.sites.map((site) => `${site.element} ${site.position.map(String).join(" ")}`);
   const content = `${structure.sites.length}\n${header}\n${rows.join("\n")}\n`;
   ensureInputSize(content);

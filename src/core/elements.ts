@@ -14,6 +14,15 @@ export function normalizeElement(value: string): string | undefined {
   return symbol && SYMBOLS.has(symbol) ? symbol : undefined;
 }
 
+/**
+ * Read a whole element field, accepting all-capitals symbols (the PDB convention).
+ * normalizeElement alone would read "CU" as carbon and "FE" as fluorine.
+ */
+export function normalizeElementField(value: string): string | undefined {
+  const canonical = value.trim().replace(/^([A-Z])([A-Z])(?![A-Za-z])/, (_, first: string, second: string) => first + second.toLowerCase());
+  return normalizeElement(canonical);
+}
+
 export function elementColor(element: string): string {
   const colors: Record<string, string> = {
     H: "#e8edf2", C: "#4d5868", N: "#5e8ce0", O: "#e46b67", F: "#74bd78",

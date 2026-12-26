@@ -1,4 +1,4 @@
-import { normalizeElement } from "./elements";
+import { normalizeElementField } from "./elements";
 import {
   cellFromParameters,
   ensureInputSize,
@@ -103,7 +103,7 @@ export function parseXyz(text: string, filename = "structure.xyz"): StructureDat
   for (let rowIndex = 0; rowIndex < atomCount; rowIndex += 1) {
     const row = (lines[rowIndex + 2] ?? "").trim().split(/\s+/);
     if (row.length < propertyWidth) throw new StructureInputError(`XYZ atom row ${rowIndex + 1} has too few properties.`);
-    const element = normalizeElement(row[speciesIndex] ?? "");
+    const element = normalizeElementField(row[speciesIndex] ?? "");
     if (!element) throw new StructureInputError(`XYZ atom row ${rowIndex + 1} has an unsupported element symbol.`);
     const position: Vec3 = [0, 1, 2].map((axis) => {
       const value = Number(row[positionIndex + axis]);

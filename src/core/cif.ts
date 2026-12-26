@@ -30,6 +30,9 @@ interface LoopTable {
 const MAX_TOKENS = 250_000;
 const MAX_SYMMETRY_OPERATORS = 384;
 const IDENTITY = "x,y,z";
+// Symmetry images closer than this are one atom on a special position. Published
+// CIFs round coordinates (0.3333 for 1/3), so an exact comparison duplicates atoms.
+const SYMMETRY_MERGE_DISTANCE_ANGSTROM = 0.1;
 
 function tokenizeLine(line: string, tokens: Token[]): void {
   let index = 0;
@@ -225,11 +228,13 @@ function columnIndex(loop: LoopTable, ...candidates: string[]): number {
   return loop.tags.findIndex((tag) => candidates.includes(tag));
 }
 
-function periodicDistance(left: Vec3, right: Vec3): number {
-  return Math.max(...left.map((value, axis) => {
-    const difference = Math.abs(value - right[axis]!);
-    return Math.min(difference, 1 - difference);
-  }));
+/** Å between two fractional positions, taking the nearest periodic image of nearly coincident sites. */
+function periodicDistance(left: Vec3, right: Vec3, cell: ReturnType<typeof cellFromParameters>): number {
+  const difference = left.map((value, axis) => {
+    const delta = value - right[axis]!;
+    return delta - Math.round(delta);
+  }) as unknown as Vec3;
+  return Math.hypot(...fractionalToCartesian(difference, cell));
 }
 
 function normalizeCifElement(value: string, isElementField: boolean): string | undefined {
@@ -454,7 +459,7 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
     } else {
       for (const operation of operators) {
         const transformed = operation(fractional);
-        if (!generated.some((existing) => periodicDistance(existing, transformed) < 1e-6)) generated.push(transformed);
+        if (!generated.some((existing) => periodicDistance(existing, transformed, cell) < SYMMETRY_MERGE_DISTANCE_ANGSTROM)) generated.push(transformed);
       }
     }
     for (const [imageIndex, siteFractional] of generated.entries()) {

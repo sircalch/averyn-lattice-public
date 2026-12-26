@@ -134,3 +134,18 @@ describe("PDBx/mmCIF macromolecular coordinates", () => {
 
 import { parseXyz } from "./xyz";
 
+
+describe("special positions with rounded coordinates", () => {
+  it("keeps one atom per site when 1/3 and 2/3 are written with four or three decimals", () => {
+    for (const [x, y] of [["0.3333", "0.6667"], ["0.333", "0.667"]]) {
+      const text = [
+        "data_p3", "_cell_length_a 7.1", "_cell_length_b 7.1", "_cell_length_c 9.7",
+        "_cell_angle_alpha 90", "_cell_angle_beta 90", "_cell_angle_gamma 120",
+        "loop_", "_space_group_symop_operation_xyz", "'x,y,z'", "'-y,x-y,z'", "'-x+y,-x,z'",
+        "loop_", "_atom_site_label", "_atom_site_type_symbol", "_atom_site_fract_x", "_atom_site_fract_y", "_atom_site_fract_z",
+        `C1 C ${x} ${y} 0.25`,
+      ].join("\n");
+      expect(parseCif(text).sites).toHaveLength(1);
+    }
+  });
+});

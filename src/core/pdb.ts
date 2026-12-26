@@ -1,4 +1,4 @@
-import { normalizeElement } from "./elements";
+import { normalizeElementField } from "./elements";
 import {
   cellFromParameters,
   ensureInputSize,
@@ -107,7 +107,8 @@ export function parsePdb(text: string, filename = "structure.pdb"): StructureDat
   let pbc: [boolean, boolean, boolean] = [false, false, false];
   const metadata: Record<string, string> = {};
   if (cryst1) {
-    if (cryst1.length < 66) throw new StructureInputError("PDB CRYST1 record is too short for its fixed-column fields.");
+    // Cell lengths and angles end at column 54; space group and Z are optional here.
+    if (cryst1.length < 54) throw new StructureInputError("PDB CRYST1 record is too short for its fixed-column fields.");
     const lengths: Vec3 = [
       numericField(cryst1, 6, 15, "CRYST1 a", records.indexOf(cryst1) + 1),
       numericField(cryst1, 15, 24, "CRYST1 b", records.indexOf(cryst1) + 1),
@@ -154,7 +155,7 @@ export function parsePdb(text: string, filename = "structure.pdb"): StructureDat
     const atomName = line.slice(12, 16).trim();
     const residueName = line.slice(17, 20).trim();
     if (!atomName) throw new StructureInputError(`PDB atom name is missing on line ${lineNumber}.`);
-    const element = normalizeElement(line.slice(76, 78).trim());
+    const element = normalizeElementField(line.slice(76, 78));
     if (!element) throw new StructureInputError(`PDB element symbol in columns 77–78 is missing or unsupported on line ${lineNumber}.`);
     const position: Vec3 = [
       numericField(line, 30, 38, "x coordinate", lineNumber),

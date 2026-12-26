@@ -112,3 +112,23 @@ describe("bounded fixed-column PDB parser", () => {
     expect(() => parsePdb("MODEL        1\nEND\n")).toThrow(/missing its ENDMDL/i);
   });
 });
+
+describe("short CRYST1 records", () => {
+  it("reads the cell from a record that ends right after the space group", () => {
+    const text = [
+      "CRYST1    2.556    2.556    2.556  60.00  60.00  60.00 P 1",
+      "ATOM      1 Cu   MOL     1       0.000   0.000   0.000  1.00  0.00          Cu",
+      "END",
+    ].join("\n");
+    expect(parsePdb(text).cell?.lengths).toEqual([2.556, 2.556, 2.556]);
+  });
+});
+
+describe("all-capitals element columns", () => {
+  it("reads CU, FE, MG and CL as those elements, not their first letter", () => {
+    const atom = (serial: number, element: string) =>
+      `ATOM  ${String(serial).padStart(5)}  X   MOL     1    ${serial.toFixed(3).padStart(8)}   0.000   0.000  1.00  0.00          ${element.padStart(2)}`;
+    const text = ["CU", "FE", "MG", "CL", "C"].map((element, index) => atom(index + 1, element)).join("\n");
+    expect(parsePdb(text).sites.map((site) => site.element)).toEqual(["Cu", "Fe", "Mg", "Cl", "C"]);
+  });
+});

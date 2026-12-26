@@ -48,6 +48,9 @@ describe("edited XYZ/extXYZ export", () => {
     const reopened = parseXyz(output.content);
     expect(output.format).toBe("xyz");
     expect(output.filename).toBe("water.xyz");
+    // ASE treats a bare "Lattice" word on this line as the cell key, so it must stay quoted.
+    expect(output.content.split("\n")[1]).toBe('source="water.xyz" generator="Averyn Lattice"');
+    expect(reopened.name).toBe("structure.xyz");
     expect(reopened.cell).toBeUndefined();
     expect(reopened.pbc).toEqual([false, false, false]);
     expect(reopened.sites).toHaveLength(2);
