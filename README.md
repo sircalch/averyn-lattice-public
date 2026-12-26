@@ -59,6 +59,10 @@ Si usas Averyn Lattice en un trabajo, cítalo con los datos de [CITATION.cff](CI
 
 DOI de la versión 0.1.0 beta: [10.5281/zenodo.25650404](https://doi.org/10.5281/zenodo.25650404). DOI que siempre apunta a la última versión: [10.5281/zenodo.25650402](https://doi.org/10.5281/zenodo.25650402).
 
+## Apoyar el proyecto
+
+Averyn Lattice es gratuito. Si te sirve, puedes apoyar su mantenimiento con un donativo en [Ko-fi](https://ko-fi.com/andresmonreal). Donar es voluntario y no desbloquea funciones.
+
 ## Licencia
 
 [Apache-2.0](LICENSE): uso, modificación y redistribución libres, conservando los avisos. No incluye derechos sobre el nombre ni el logotipo. Los datos de ejemplo conservan sus propias condiciones. Los avisos de terceros se instalan con el programa (`THIRD_PARTY_NOTICES.txt`).
