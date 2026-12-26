@@ -1,1 +1,1 @@
-c20eec4043571b4c9897f3ee458a150907813606908dc26b1206e6e48d6e7412  Averyn.Lattice_0.1.0_x64-setup.exe
+49c5f2c8ad161becde36b984737bb4a534e479a0d74fb4456fa22e43f1b88da3  Averyn.Lattice_0.1.1_x64-setup.exe
