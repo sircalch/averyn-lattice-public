@@ -8,3 +8,12 @@ authors:
   - family-names: "Monreal-Hernández"
     given-names: "Andrés"
     orcid: "https://orcid.org/0009-0009-1207-8597"
+abstract: "Desktop application for Windows to open, view, edit and convert atomic structures (CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF) locally, without uploading files. Beta release without independent scientific validation."
+keywords:
+  - materials science
+  - crystal structures
+  - atomistic modeling
+  - visualization
+repository-code: "https://github.com/sircalch/averyn-lattice-public"
+url: "https://sircalch.github.io/averyn-lattice-public/"
+date-released: "2026-12-26"
