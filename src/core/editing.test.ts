@@ -270,6 +270,22 @@ Cu 1.8 1.8 0
     expect(() => rotateSites(original, [selected[0]!.id], [0, 0, 1], 361)).toThrow(/±360/i);
   });
 
+  it("keeps every distance when rotating atoms that differ along all three axes", () => {
+    const original = parseXyz("3\nbent\nC 0 0 0\nN 1 2 3\nO -2 1 0.5\n");
+    const ids = original.sites.map((site) => site.id);
+    const distances = (sites: typeof original.sites) => [[0, 1], [0, 2], [1, 2]]
+      .map(([i, j]) => Math.hypot(...sites[i!]!.position.map((value, axis) => value - sites[j!]!.position[axis]!)));
+    const turned = rotateSites(original, ids, [1, -2, 0.5], 73);
+    distances(turned.sites).forEach((value, index) => expect(value).toBeCloseTo(distances(original.sites)[index]!, 12));
+    // A quarter turn about +z sends the offset (x, y, z) from the centroid to (-y, x, z).
+    const quarter = rotateSites(original, ids, [0, 0, 1], 90);
+    const centre = [0, 1, 2].map((axis) => original.sites.reduce((sum, site) => sum + site.position[axis]!, 0) / 3);
+    quarter.sites.forEach((site, index) => {
+      const [x, y, z] = original.sites[index]!.position.map((value, axis) => value - centre[axis]!);
+      [centre[0]! - y!, centre[1]! + x!, centre[2]! + z!].forEach((value, axis) => expect(site.position[axis]).toBeCloseTo(value, 12));
+    });
+  });
+
   it("duplicates explicit sites by a Cartesian offset while preserving originals and reversible snapshots", () => {
     const original = parseCif(cif);
     const selected = original.sites.slice(0, 2);

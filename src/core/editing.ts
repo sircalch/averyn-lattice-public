@@ -60,10 +60,11 @@ function rotatedSite(site: AtomicSite, axis: Vec3, angleDegrees: number, pivot: 
   const cosine = Math.cos(radians);
   const sine = Math.sin(radians);
   const [ux, uy, uz] = axis;
-  const [x, y, z] = site.position.map((value, index) => value - pivot[index]!) as unknown as Vec3;
+  const relative = site.position.map((value, index) => value - pivot[index]!) as unknown as Vec3;
+  const [x, y, z] = relative;
   const cross: Vec3 = [uy * z - uz * y, uz * x - ux * z, ux * y - uy * x];
   const dot = ux * x + uy * y + uz * z;
-  const position: Vec3 = [0, 1, 2].map((index) => pivot[index]! + x * cosine + cross[index]! * sine + axis[index]! * dot * (1 - cosine)) as unknown as Vec3;
+  const position: Vec3 = [0, 1, 2].map((index) => pivot[index]! + relative[index]! * cosine + cross[index]! * sine + axis[index]! * dot * (1 - cosine)) as unknown as Vec3;
   validatePosition(position);
   return { ...site, position, ...(structure.cell ? { fractional: cartesianToFractional(position, structure.cell) } : {}) };
 }

@@ -22,10 +22,23 @@ Remaining differences:
   merges symmetry images closer than 0.1 Å; that threshold also merges any real split site closer
   than that.
 
+## Second round: editing and mmCIF
+
+5. **Group rotation distorted the geometry** (0.1.0 and 0.1.1, published): the x component was used to
+   compute y and z too. All 140 rotations were wrong. Distances from the rotation centre changed by up
+   to 6.4 Å. Fixed on branch `fix/rotacion-0.1.2`, with a regression test, not released.
+
+The other operations match ASE; slabs are checked for the properties any (hkl) slab must have.
+The one refusal is removing the only atom of a cell. Undo and redo agree to within 1e-9 Å.
+
+mmCIF: elements and atom counts match an independent reader. Coordinates differ from the file by up to
+0.003 Å because they are converted to fractional coordinates with the file's rounded matrix and back.
+1A3N is refused because it has alternate conformations.
+
 ## Not covered
 
-- Experimental CIF files beyond the one shipped with the project, and mmCIF files.
-- Editing operations (supercells, adding, moving and deleting atoms), undo and project files.
+- Experimental CIF files beyond the one shipped with the project.
+- Project files, adding hydrogens, bond editing and formal charges.
 - Molecular connectivity and bond orders, formal charges, isotopes, partial occupancies.
 - The graphical interface: these tests call the same reader, writer and measurement functions, not the window.
 - A second independent reference besides ASE.
@@ -36,6 +49,9 @@ Remaining differences:
 python validation/generate.py out
 node validation/dump.mjs out
 python validation/compare.py out
+node validation/edit.mjs out
+node validation/mmcif.mjs out
+python validation/compare_edits.py out
 ```
 
 Requires Node with the project's dependencies, Python with ASE 3.29.0 and NumPy.
@@ -101,3 +117,29 @@ Ground truth is the structure used to generate each file; for project-file group
 - distance: 6380 comparisons, max difference 5.33e-15 Å, above 1e-6 Å: 0
 - angle: 6337 comparisons, max difference 8.54e-07 °, above 1e-6 °: 0
 - 43 further angles have equally short periodic images (the angle is not unique); Lattice returns one of the valid values and ASE another.
+
+## Editing against ASE
+
+| Operation | Cases | Match | Other |
+|---|---|---|---|
+| translate | 140 | 140 | 0 |
+| rotate | 140 | 140 | 0 |
+| duplicate | 140 | 140 | 0 |
+| add | 140 | 140 | 0 |
+| remove | 140 | 139 | 1 |
+| element | 140 | 140 | 0 |
+| move | 140 | 140 | 0 |
+| fractional | 20 | 20 | 0 |
+| supercell | 20 | 20 | 0 |
+| matrix-supercell | 20 | 20 | 0 |
+| slab | 100 | 100 | 0 |
+
+## mmCIF files of the project
+
+| File | Atoms in file | Lattice | Result |
+|---|---|---|---|
+| 1A3N.cif | 4997 | rejected | CIF contains alternate atom conformations, which this viewer does not yet resolve. (8 alternate atoms) |
+| 1HHO.cif | 2396 | 2396 | elements wrong: 0, max position difference 2.6e-04 Å |
+| 1MBN.cif | 1260 | 1260 | elements wrong: 0, max position difference 6.9e-04 Å |
+| 2HHB.cif | 4779 | 4779 | elements wrong: 0, max position difference 2.6e-03 Å |
+| 3WTG.cif | 4959 | 4959 | elements wrong: 0, max position difference 1.7e-03 Å |
