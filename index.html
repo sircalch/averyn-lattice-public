@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Averyn Lattice: ver y editar estructuras atómicas en tu equipo</title>
+<meta name="description" content="Programa libre para Windows que abre, ve, edita y convierte estructuras atómicas (CIF, XYZ, POSCAR, PDB, MOL) sin subir archivos a ningún servidor.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="marca.svg" type="image/svg+xml">
+<style>
+  :root { --tinta:#19252d; --gris:#526168; --raya:#d8e0df; --verde:#0f3d34; --enlace:#1f6655; }
+  * { box-sizing: border-box; }
+  body { margin:0; color:var(--tinta); background:#fbfcfc; font:17px/1.6 "Segoe UI", system-ui, Arial, sans-serif; }
+  main, header, footer { max-width:52rem; margin:0 auto; padding:0 1.25rem; }
+  header { display:flex; align-items:center; gap:.7rem; padding-top:1.5rem; font-weight:700; }
+  header img { width:34px; height:34px; }
+  header a { margin-left:auto; font-weight:400; }
+  h1 { font-size:clamp(1.7rem, 4.5vw, 2.4rem); line-height:1.2; letter-spacing:-.02em; margin:3rem 0 .8rem; }
+  h2 { font-size:1.2rem; margin:2.8rem 0 .6rem; padding-top:1.2rem; border-top:1px solid var(--raya); }
+  a { color:var(--enlace); }
+  .descarga { display:inline-block; background:var(--verde); color:#fff; padding:.75rem 1.3rem; border-radius:6px; text-decoration:none; font-weight:600; }
+  .nota { color:var(--gris); font-size:.93rem; }
+  figure { margin:2.2rem 0 0; }
+  figure img { width:100%; height:auto; border:1px solid var(--raya); border-radius:6px; }
+  figcaption { color:var(--gris); font-size:.9rem; margin-top:.4rem; }
+  code { font-family:Consolas, monospace; font-size:.92em; overflow-wrap:anywhere; }
+  footer { color:var(--gris); font-size:.9rem; padding-top:2.5rem; padding-bottom:2rem; }
+</style>
+</head>
+<body>
+<header>
+  <img src="marca.svg" alt="">
+  Averyn Lattice
+  <a href="https://github.com/sircalch/averyn-lattice-public">Código en GitHub</a>
+</header>
+<main>
+  <h1>Abre, revisa y edita estructuras atómicas en tu propio equipo</h1>
+  <p>Programa libre para Windows. Tus archivos no se suben a ningún servidor.</p>
+  <p><a class="descarga" href="https://github.com/sircalch/averyn-lattice-public/releases">Descargar la beta para Windows</a></p>
+  <p class="nota">Versión 0.1 beta, unos 3 MB, 64 bits, Apache-2.0. Probada en Windows 11. Sin validación científica independiente: comprueba los resultados antes de usarlos.</p>
+
+  <figure>
+    <img src="captura.png" width="1680" height="1040" alt="Averyn Lattice mostrando una supercelda 3×3×3 de cobre con 27 átomos, sus parámetros de celda y las pestañas Inspeccionar, Editar, Medir y Exportar">
+    <figcaption>Supercelda 3×3×3 de cobre fcc.</figcaption>
+  </figure>
+
+  <h2>Qué hace</h2>
+  <ul>
+    <li>Abre CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF V2000 y paquetes RO-Crate ZIP v1.</li>
+    <li>Muestra la estructura en 3D, con los datos de la celda y de cada átomo.</li>
+    <li>Edita átomos, genera superceldas, deshace y rehace.</li>
+    <li>Mide distancias y ángulos.</li>
+    <li>Guarda proyectos y exporta. Algunos formatos pierden información al convertir.</li>
+    <li>Cálculos ASE/EMT opcionales y experimentales, que descargan paquetes de terceros.</li>
+  </ul>
+
+  <h2>Al instalar</h2>
+  <p>El instalador no está firmado, así que Windows muestra «Windows protegió su PC» con «Editor desconocido». Antes de continuar, comprueba el archivo en PowerShell:</p>
+  <p><code>Get-FileHash .\Averyn*setup.exe -Algorithm SHA256</code></p>
+  <p>Si coincide con el valor publicado junto a la descarga, pulsa <strong>Más información</strong> y <strong>Ejecutar de todas formas</strong>. Si no coincide, no lo ejecutes. El instalador está en inglés; el programa, en español e inglés.</p>
+
+  <h2>Ayuda y errores</h2>
+  <p><a href="https://github.com/sircalch/averyn-lattice-public/blob/main/docs/GUIA.md">Guía de inicio</a> · <a href="https://github.com/sircalch/averyn-lattice-public/issues">Informar de un error</a> (las incidencias son públicas: no adjuntes datos sin publicar).</p>
+
+  <h2>Cómo citar</h2>
+  <p>Monreal-Hernández, A. (2026). <em>Averyn Lattice</em> (versión 0.1.0, beta) [programa de ordenador]. https://github.com/sircalch/averyn-lattice-public</p>
+  <p class="nota">Datos completos en <a href="https://github.com/sircalch/averyn-lattice-public/blob/main/CITATION.cff">CITATION.cff</a>. ORCID: <a href="https://orcid.org/0009-0009-1207-8597">0009-0009-1207-8597</a>.</p>
+</main>
+<footer>© 2026 Andrés Monreal-Hernández. Esta página no usa cookies ni analíticas propias; la sirve GitHub Pages.</footer>
+</body>
+</html>
