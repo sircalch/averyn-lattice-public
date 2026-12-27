@@ -57,7 +57,7 @@ Algunas pruebas se omiten porque necesitan datos de investigación que no se pub
 
 Si usas Averyn Lattice en un trabajo, cítalo con los datos de [CITATION.cff](CITATION.cff) e indica la versión.
 
-DOI de la versión 0.1.3 beta: [10.5281/zenodo.25673584](https://doi.org/10.5281/zenodo.25673584). DOI que siempre apunta a la última versión: [10.5281/zenodo.25650402](https://doi.org/10.5281/zenodo.25650402).
+DOI de la versión 0.2.0 beta: [10.5281/zenodo.25674610](https://doi.org/10.5281/zenodo.25674610). DOI que siempre apunta a la última versión: [10.5281/zenodo.25650402](https://doi.org/10.5281/zenodo.25650402).
 
 ## Apoyar el proyecto
 
