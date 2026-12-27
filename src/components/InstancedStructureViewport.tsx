@@ -20,6 +20,7 @@ import {
 } from "three";
 import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
 import { elementColor } from "../core/elements";
+import { sharedPositionGroups } from "../core/occupancy";
 import type { AtomicSite, StructureData, Vec3 } from "../core/structure";
 
 interface Props {
@@ -205,18 +206,43 @@ export function InstancedStructureViewport({
     // Smooth spheres for figures; fewer facets only when there are thousands of atoms.
     const [around, down] = structure.sites.length <= 2000 ? [48, 32] : structure.sites.length <= 20000 ? [24, 16] : [12, 8];
     const geometry = representation === "wireframe" ? new SphereGeometry(1, 12, 8) : new SphereGeometry(1, around, down);
-    const byElement = new Map<string, AtomicSite[]>();
+    // Mixed and partial sites are drawn as sphere sectors, one per species; an empty sector is white.
+    const sectors = new Map<string, { start: number; share: number }>();
+    const vacancies: { position: Vec3; start: number; share: number }[] = [];
+    if (representation !== "wireframe") for (const group of sharedPositionGroups(structure)) {
+      const total = group.reduce((sum, site) => sum + site.occupancy!, 0);
+      let start = 0;
+      for (const site of group) {
+        const share = site.occupancy! / Math.max(1, total);
+        sectors.set(site.id, { start, share });
+        start += share;
+      }
+      if (total < 0.999) vacancies.push({ position: group[0]!.position, start, share: 1 - total });
+    }
+    const geometries = new Map<string, SphereGeometry>();
+    const sectorGeometry = (start: number, share: number) => {
+      const key = `${start.toFixed(4)}:${share.toFixed(4)}`;
+      const existing = geometries.get(key);
+      if (existing) return { key, geometry: existing };
+      const created = share >= 0.9999 ? geometry : new SphereGeometry(1, Math.max(4, Math.ceil(around * share)), down, start * 2 * Math.PI, share * 2 * Math.PI);
+      geometries.set(key, created);
+      return { key, geometry: created };
+    };
+    const byShape = new Map<string, { element: string; geometry: SphereGeometry; sites: AtomicSite[] }>();
     for (const site of structure.sites) {
-      const group = byElement.get(site.element) ?? [];
-      group.push(site);
-      byElement.set(site.element, group);
+      const sector = sectors.get(site.id) ?? { start: 0, share: 1 };
+      const shape = sectorGeometry(sector.start, sector.share);
+      const key = `${site.element}:${shape.key}`;
+      const group = byShape.get(key) ?? { element: site.element, geometry: shape.geometry, sites: [] };
+      group.sites.push(site);
+      byShape.set(key, group);
     }
 
-    for (const [element, sites] of byElement) {
+    for (const [key, { element, geometry: shape, sites }] of byShape) {
       const material = representation === "wireframe"
         ? new MeshLambertMaterial({ color: 0xffffff, wireframe: true })
         : new MeshPhongMaterial({ color: 0xffffff, specular: 0x2a2a2a, shininess: 40 });
-      const mesh = new InstancedMesh(geometry, material, sites.length);
+      const mesh = new InstancedMesh(shape, material, sites.length);
       const matrix = new Matrix4();
       const position = new Vector3();
       const orientation = new Quaternion();
@@ -236,7 +262,14 @@ export function InstancedStructureViewport({
       mesh.computeBoundingSphere();
       mesh.frustumCulled = false;
       root.add(mesh);
-      runtime.meshes.set(element, mesh);
+      runtime.meshes.set(key, mesh);
+    }
+
+    for (const vacancy of vacancies) {
+      const mesh = new InstancedMesh(sectorGeometry(vacancy.start, vacancy.share).geometry, new MeshPhongMaterial({ color: 0xffffff, shininess: 20 }), 1);
+      mesh.setMatrixAt(0, new Matrix4().compose(new Vector3(...vacancy.position).sub(center), new Quaternion(), new Vector3().setScalar(span * radiusScale)));
+      mesh.frustumCulled = false;
+      root.add(mesh);
     }
 
     const centred = (point: Vec3) => new Vector3(point[0], point[1], point[2]).sub(center);

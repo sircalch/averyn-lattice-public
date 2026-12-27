@@ -59,6 +59,11 @@ Three problems found, fixed on branch `fix/cif-reales`, not released:
 
 One download was cut by the server and fetched again.
 
+9. Found by looking at a loaded structure, not by the comparison: on mixed sites one species hid the other,
+   the composition counted each species as a full atom, and nothing warned that exports write overlapping
+   atoms. Mixed sites are now drawn as sectors, the composition is weighted by occupancy, the export tab
+   warns, and the ASE/EMT pilot refuses partial occupancies. The SVG fallback view is unchanged.
+
 ## Not covered
 
 - Large experimental CIF files (over 300 KB) and proteins with alternate conformations.

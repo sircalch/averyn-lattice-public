@@ -1,3 +1,4 @@
+import { isPartialSite, sharedPositionGroups } from "./core/occupancy";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type DragEvent, type ChangeEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { AtomList } from "./components/AtomList";
@@ -174,11 +175,14 @@ function compositionOf(structure: StructureData): string {
   for (const site of structure.sites) {
     const key = `${site.element}:${site.isotopeMassNumber ?? ""}`;
     const existing = counts.get(key);
-    if (existing) existing.count += 1;
-    else counts.set(key, { element: site.element, ...(site.isotopeMassNumber === undefined ? {} : { isotopeMassNumber: site.isotopeMassNumber }), count: 1 });
+    if (existing) existing.count += site.occupancy ?? 1;
+    else counts.set(key, { element: site.element, ...(site.isotopeMassNumber === undefined ? {} : { isotopeMassNumber: site.isotopeMassNumber }), count: site.occupancy ?? 1 });
   }
   return [...counts.values()].sort((left, right) => left.element.localeCompare(right.element) || (left.isotopeMassNumber ?? 0) - (right.isotopeMassNumber ?? 0))
-    .map(({ element, isotopeMassNumber, count }) => `${isotopeMassNumber === undefined ? element : `${element}-${isotopeMassNumber}`}${count > 1 ? isotopeMassNumber === undefined ? count : ` (${count})` : ""}`).join(" · ");
+    .map(({ element, isotopeMassNumber, count: total }) => {
+      const count = Number(total.toFixed(2));
+      return `${isotopeMassNumber === undefined ? element : `${element}-${isotopeMassNumber}`}${count !== 1 ? isotopeMassNumber === undefined ? count : ` (${count})` : ""}`;
+    }).join(" · ");
 }
 
 export default function App() {
@@ -932,6 +936,7 @@ export default function App() {
                 <div className="panel-heading"><div><h2>{text.site}</h2></div></div>
                 {selected ? <>
                   <div className="selected-site-title"><i style={{ background: elementColor(selected.element) }} /><strong>{selected.label}</strong><span>{selected.element}</span>{selected.isotopeMassNumber !== undefined && <span className="site-isotope" aria-label={`${text.isotope} ${selected.element}-${selected.isotopeMassNumber}`}><sup>{selected.isotopeMassNumber}</sup>{selected.element} · {text.isotope}</span>}{selected.formalCharge !== undefined && selected.formalCharge !== 0 && <span className="formal-charge">{language === "es" ? "carga formal" : "formal charge"} {selected.formalCharge > 0 ? "+" : ""}{selected.formalCharge}</span>}</div>
+                  {isPartialSite(selected) && <p className="muted-line" role="note"><strong>{language === "es" ? "Ocupancia" : "Occupancy"}: {(sharedPositionGroups(structure).find((group) => group.some((site) => site.id === selected.id)) ?? [selected]).map((site) => `${site.element} ${site.occupancy}`).join(" + ")}</strong></p>}
                   {selected.hydrogenCountQuery !== undefined && <p className="muted-line" role="note"><strong>{text.hydrogenCountQuery}: H{selected.hydrogenCountQuery}.</strong> {text.hydrogenCountQueryNote}</p>}
                   {(structure.format === "mol" || structure.format === "sdf") && <p className="muted-line" role="note"><strong>{text.implicitHydrogenEstimate}: {selectedImplicitHydrogenCount ?? text.implicitHydrogenNotInferred}.</strong> {text.implicitHydrogenEstimateNote}</p>}
                   {(structure.format === "mol" || structure.format === "sdf") && <div className="molecular-hydrogen-actions"><p className="muted-line">{explicitHydrogenCopy[language].note}</p><button className="button button-secondary" type="button" disabled={!canAddExplicitHydrogens} onClick={addMolecularHydrogens}>{explicitHydrogenCopy[language].button(implicitHydrogenTotal)}</button></div>}
@@ -984,6 +989,9 @@ export default function App() {
               </section>
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-export" aria-labelledby="tool-tab-export" hidden={toolTab !== "export"}>
+              {structure.sites.some(isPartialSite) && <p className="muted-line" role="alert"><strong>{language === "es"
+                ? "Cuidado: esta estructura tiene sitios mixtos o parciales. Los archivos exportados (XYZ, POSCAR, MOL) no guardan la ocupancia: cada especie sale como un átomo completo, con átomos encimados. No los uses para calcular sin elegir antes una sola especie por posición."
+                : "Warning: this structure has mixed or partial sites. Exported files (XYZ, POSCAR, MOL) do not store occupancy: every species is written as a full atom, with overlapping atoms. Do not use them in calculations before choosing one species per position."}</strong></p>}
               <section className="export-panel" aria-labelledby="edited-export-heading">
                 <div className="panel-heading"><div><h2 id="edited-export-heading">{text.exportEdited} · {structure.cell ? "extXYZ" : "XYZ"}</h2></div></div>
                 <details className="export-details"><summary>{language === "es" ? "Qué se conserva y qué se pierde" : "What is kept and lost"}</summary>

@@ -1,3 +1,4 @@
+import { isPartialSite } from "./occupancy";
 import { base64ToBytes } from "./sourceIntegrity";
 import { StructureInputError, type Cell, type StructureData, type Vec3 } from "./structure";
 
@@ -120,6 +121,9 @@ export async function createEmtStructureInput(structure: StructureData, options:
   }
   if (!structure.cell || !structure.pbc.every(Boolean)) {
     throw new StructureInputError("The EMT pilot requires a fully periodic three-dimensional cell.");
+  }
+  if (structure.sites.some(isPartialSite)) {
+    throw new StructureInputError("The current EMT pilot does not accept partial or mixed occupancies: choose one species and full sites first.");
   }
   if (structure.sites.some((site) => site.isotopeMassNumber !== undefined)) {
     throw new StructureInputError("The current EMT pilot does not accept explicit isotope mass numbers because the engine request does not preserve them.");
