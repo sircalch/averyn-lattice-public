@@ -1,3 +1,4 @@
+import { bondsByDistance } from "../core/bonds";
 import { Fragment, lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { elementColor } from "../core/elements";
 import { projectStructure } from "../core/viewportProjection";
@@ -24,6 +25,8 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panMode, setPanMode] = useState(false);
   const [representation, setRepresentation] = useState<"space-filling" | "ball-and-stick" | "wireframe">("space-filling");
+  const [showBonds, setShowBonds] = useState(false);
+  const bonds = useMemo(() => showBonds ? bondsByDistance(structure.sites) : undefined, [showBonds, structure.sites]);
   const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
   const drag = useRef<{ x: number; y: number; moved: boolean; mode: "rotate" | "pan" } | undefined>(undefined);
   const suppressAtomClick = useRef(false);
@@ -104,6 +107,7 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
           <input aria-label={text.zoom} type="range" min="0.5" max="2.5" step="0.1" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
         </label>
         <label className="representation-control"><span>{text.representation}</span><select aria-label={text.representation} value={representation} onChange={(event) => setRepresentation(event.target.value as typeof representation)}><option value="space-filling">{text.spaceFilling}</option><option value="ball-and-stick">{text.ballAndStick}</option><option value="wireframe">{text.wireframe}</option></select></label>
+        {rendererMode === "instanced" ? <label className="representation-control"><input type="checkbox" checked={showBonds} onChange={(event) => { setShowBonds(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{language === "es" ? "Enlaces por distancia" : "Bonds by distance"}</span></label> : null}
         <label className="representation-control"><span>{text.renderer}</span><select aria-label={text.renderer} value={rendererMode} onChange={(event) => setRendererMode(event.target.value as typeof rendererMode)}><option value="instanced">{text.instanced}</option><option value="svg">{text.svg}</option></select></label>
       </div>
       {rendererMode === "instanced" ? (
@@ -122,6 +126,7 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
           onRotate={rotateByPointer}
           onPan={panByPointer}
           captureRef={capture}
+          bonds={bonds}
           onUnavailable={disableInstancedRenderer}
         />
         </Suspense>
@@ -181,6 +186,9 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
           </Fragment>
         ))}
       </svg>}
+      {bonds && rendererMode === "instanced" ? <p className="muted-line" role="status">{language === "es"
+        ? `${bonds.length} enlaces dibujados por distancia (radios covalentes + 0.4 Å). Son una ayuda visual: no se guardan ni se exportan.`
+        : `${bonds.length} bonds drawn by distance (covalent radii + 0.4 Å). A display aid: they are not saved or exported.`}</p> : null}
       <div className="viewport-caption"><span className="atom-legend"><i />{language === "es" ? "Átomo" : "Atom"}</span>{structure.connections?.length ? <span className="connection-legend">{structure.connections.some((edge) => edge.bondOrder !== undefined) ? (language === "es" ? "Órdenes de enlace CTfile explícitos; no validados" : "Explicit CTfile bond orders; not validated") : (language === "es" ? "Conectividad PDB · tipo no especificado" : "PDB connectivity · type unspecified")}</span> : null}<span id="structure-viewport-hint">{panMode ? text.panHint : text.rotateHint}</span></div>
     </section>
   );

@@ -26,3 +26,23 @@ describe("extended XYZ reader", () => {
     expect(() => parseXyz("1\nlarge coordinate\nNa 1000001 0 0\n")).toThrow(/out-of-range/i);
   });
 });
+
+describe("XYZ trajectories", () => {
+  const frames = "1\nfirst\nH 0 0 0\n1\nsecond\nH 1 0 0\n";
+  it("opens the last frame and reports the count", () => {
+    const parsed = parseXyz(frames);
+    expect(parsed.sites[0]!.position).toEqual([1, 0, 0]);
+    expect(parsed.metadata).toEqual({ xyzFrame: "2", xyzFrameCount: "2" });
+    expect(parsed.warnings).toEqual([]);
+    expect(parsed.sourceText).toBe(frames);
+  });
+  it("reads a chosen frame and rejects a missing one", () => {
+    expect(parseXyz(frames, "t.xyz", 0).sites[0]!.position).toEqual([0, 0, 0]);
+    expect(() => parseXyz(frames, "t.xyz", 2)).toThrow(/frame/i);
+  });
+  it("keeps the complete frames of a file that is still being written", () => {
+    const parsed = parseXyz(`${frames}1\nthird\n`);
+    expect(parsed.metadata.xyzFrameCount).toBe("2");
+    expect(parsed.warnings.join(" ")).toContain("Trailing records");
+  });
+});

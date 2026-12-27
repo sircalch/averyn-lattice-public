@@ -27,6 +27,7 @@ import { writeEditedStructure } from "./core/xyzWriter";
 import { ELEMENT_SYMBOLS, elementColor } from "./core/elements";
 import { cartesianToFractional, ensureInputSize, MAX_HANDOFF_ARCHIVE_BYTES, MAX_RENDER_SITES, StructureInputError, type Mat3, type StructureData, type StructureOperation } from "./core/structure";
 import { parseXyz } from "./core/xyz";
+import { FrameSelector } from "./components/FrameSelector";
 import { writePoscar } from "./core/poscarWriter";
 import { angleDegrees, distanceAngstrom, minimumImageAngleDegrees, minimumImageDistanceAngstrom } from "./core/measurements";
 import { clearDraft, isDraftStorageAvailable, loadDraft, saveDraft, type DraftRecord } from "./core/draftStorage";
@@ -100,6 +101,7 @@ const explicitHydrogenCopy = {
 
 function localizeReaderWarning(warning: string, language: Language): string {
   if (language !== "es") return warning;
+  if (warning === "Trailing records are retained in the original source but not interpreted.") return "Hay líneas al final del archivo que no se interpretan; se conservan en la fuente original.";
   const hydrogenQuery = /^CTfile H-count query H([0-4]) is retained as a search constraint; it does not add or count hydrogen atoms\.$/.exec(warning);
   if (hydrogenQuery) return `La consulta de hidrógeno H${hydrogenQuery[1]} del CTfile se conserva como restricción de búsqueda; no agrega ni cuenta átomos de hidrógeno.`;
   if (warning === "CTfile import rejects clear explicit over-coordination for selected H/C/N/O/F/P/S charge states; aromatic atoms and atoms with encoded H-count query constraints are exempt. Display-only implicit hydrogen estimates are available only for neutral H/C/N/O/F atoms with at least one incident bond, when all incident bonds are explicitly single, double, or triple; other valence states, stereochemistry, and overall chemical validity are not inferred.") {
@@ -129,7 +131,7 @@ const copy = {
     atoms: "Átomos", cell: "Celda unitaria", composition: "Composición", molecularExplicitSites: "Sitios explícitos", site: "Sitio seleccionado", isotope: "isótopo", hydrogenCountQuery: "Consulta H-count de CTfile", hydrogenCountQueryNote: "H0 excluye H implícitos; H1–H4 requieren al menos ese número además de los H dibujados. No se agregan átomos.", implicitHydrogenEstimate: "H implícitos estimados", implicitHydrogenNotInferred: "no inferidos", implicitHydrogenEstimateNote: "Solo para H/C/N/O/F neutros conectados con todos sus enlaces tipados simples, dobles o triples. No agrega sitios atómicos ni se usa en cálculos.", coordinates: "Coordenadas cartesianas (Å)", fractional: "Fraccionales", noCell: "El archivo no declara celda periódica.", warnings: "Notas del lector", noWarnings: "No se generaron advertencias.",
     element: "Elemento", addAtomTitle: "Añadir átomo", deleteAtom: "Eliminar átomo", editLimits: "Las ediciones de coordenadas no comprueban colisiones ni estabilidad química. Los cambios de enlace molecular aplican solo una comprobación limitada de valencia explícita.",
     supercell: "Supercelda", supercellNeedsCell: "Requiere una celda totalmente periódica.", supercellNote: "Expansión geométrica por vectores de red; no calcula energía ni estabilidad.", slab: "Superficies", slabNote: "Construcción geométrica por índices Miller; no optimiza ni determina estabilidad.",
-    cellLength: "Parámetros de celda (Å / °)", volume: "Volumen", spaceGroup: "Grupo espacial", formula: "Fórmula declarada", source: "Fuente", noSite: "Selecciona un átomo en la vista o en la lista.", error: "Error", stereoImportRejected: "La molécula contiene estereoquímica CTfile que esta versión no modela. Se rechazó la importación para no perder esa configuración.", radicalImportRejected: "La molécula contiene un estado radical CTfile que esta versión no modela. Se rechazó la importación para no perder esa información.", emptyList: "No hay estructura cargada.", readOnly: "Lectura + edición", noBonds: "No se infieren enlaces químicos. El radio de esfera y el color son convenciones visuales, no magnitudes calculadas. Los cambios son temporales; exportar la fuente original no los incluye.",
+    cellLength: "Parámetros de celda (Å / °)", volume: "Volumen", spaceGroup: "Grupo espacial", formula: "Fórmula declarada", source: "Fuente", noSite: "Selecciona un átomo en la vista o en la lista.", error: "Error", stereoImportRejected: "La molécula contiene estereoquímica CTfile que esta versión no modela. Se rechazó la importación para no perder esa configuración.", radicalImportRejected: "La molécula contiene un estado radical CTfile que esta versión no modela. Se rechazó la importación para no perder esa información.", emptyList: "No hay estructura cargada.", readOnly: "Lectura + edición", noBonds: "Los enlaces por distancia son opcionales y solo visuales; no se calculan enlaces químicos. El radio de esfera y el color son convenciones visuales, no magnitudes calculadas. Los cambios son temporales; exportar la fuente original no los incluye.",
   },
   en: {
     eyebrow: "LOCAL MATERIALS MODELING", app: "Averyn Lattice",
@@ -143,7 +145,7 @@ const copy = {
     atoms: "Atoms", cell: "Unit cell", composition: "Composition", molecularExplicitSites: "Explicit sites", site: "Selected site", isotope: "isotope", hydrogenCountQuery: "CTfile H-count query", hydrogenCountQueryNote: "H0 excludes implicit H; H1–H4 require at least that many H atoms beyond explicitly drawn H. No atoms are added.", implicitHydrogenEstimate: "Estimated implicit H", implicitHydrogenNotInferred: "not inferred", implicitHydrogenEstimateNote: "Only for connected neutral H/C/N/O/F atoms whose local bonds are all explicitly single, double, or triple. It does not add atom sites or enter calculations.", coordinates: "Cartesian coordinates (Å)", fractional: "Fractional", noCell: "The file declares no periodic cell.", warnings: "Reader notes", noWarnings: "No warnings were generated.",
     element: "Element", addAtomTitle: "Add atom", deleteAtom: "Delete atom", editLimits: "Coordinate edits do not check collisions or chemical stability. Molecular bond edits apply only a bounded explicit-valence check.",
     supercell: "Supercell", supercellNeedsCell: "Requires a fully periodic unit cell.", supercellNote: "Geometric expansion along lattice vectors; no energy or stability is calculated.", slab: "Surfaces", slabNote: "Geometric construction from Miller indices; no relaxation or stability is evaluated.",
-    cellLength: "Cell parameters (Å / °)", volume: "Volume", spaceGroup: "Space group", formula: "Declared formula", source: "Source", noSite: "Select an atom in the view or list.", error: "Error", stereoImportRejected: "The molecule contains CTfile stereochemistry that this version does not model. Import was rejected to avoid losing that configuration.", radicalImportRejected: "The molecule contains a CTfile radical state that this version does not model. Import was rejected to avoid losing that information.", emptyList: "No structure loaded.", readOnly: "Inspect + edit", noBonds: "Chemical bonds are not inferred. Sphere size and color are display conventions, not calculated quantities. Edits are session-only; exporting the original source does not include them.",
+    cellLength: "Cell parameters (Å / °)", volume: "Volume", spaceGroup: "Space group", formula: "Declared formula", source: "Source", noSite: "Select an atom in the view or list.", error: "Error", stereoImportRejected: "The molecule contains CTfile stereochemistry that this version does not model. Import was rejected to avoid losing that configuration.", radicalImportRejected: "The molecule contains a CTfile radical state that this version does not model. Import was rejected to avoid losing that information.", emptyList: "No structure loaded.", readOnly: "Inspect + edit", noBonds: "Bonds by distance are optional and visual only; chemical bonding is not calculated. Sphere size and color are display conventions, not calculated quantities. Edits are session-only; exporting the original source does not include them.",
   },
 } as const;
 
@@ -422,6 +424,21 @@ export default function App() {
     } catch (caught) {
       const message = errorMessage(caught, "Unknown file error.");
       setError(localizeMolecularStructureError(message, language));
+    }
+  };
+
+  const showFrame = (frame: number) => {
+    if (!structure || structure.operations?.length) return;
+    try {
+      const next = parseXyz(structure.sourceText, structure.filename, frame);
+      setStructure({ ...next, ...(structure.sourceBytesBase64 ? { sourceBytesBase64: structure.sourceBytesBase64 } : {}) });
+      if (!next.sites.some((site) => site.id === selectedId)) setSelectedId(next.sites[0]?.id);
+      setMeasurementIds((ids) => ids.filter((id) => next.sites.some((site) => site.id === id)));
+      setGroupSiteIds([]);
+      setRedoStack([]);
+      setError(undefined);
+    } catch (caught) {
+      setError(localizeMolecularStructureError(errorMessage(caught, "Unknown file error."), language));
     }
   };
 
@@ -900,6 +917,7 @@ export default function App() {
                 <div className="metric-card"><span>{text.cell}</span><strong className="metric-cell">{structure.cell ? `${structure.cell.lengths.map((value) => value.toFixed(3)).join(" × ")} Å` : "—"}</strong></div>
               </div>
               <div className="section-title-row"><div><h2>{language === "es" ? "Vista estructural" : "Structure view"}</h2></div><span className="read-only-pill">{structure.operations?.length ? `${structure.operations.length} ${language === "es" ? structure.operations.length === 1 ? "cambio" : "cambios" : structure.operations.length === 1 ? "edit" : "edits"}` : text.readOnly}</span></div>
+              {structure.metadata.xyzFrameCount ? <FrameSelector frame={Number(structure.metadata.xyzFrame) - 1} count={Number(structure.metadata.xyzFrameCount)} locked={Boolean(structure.operations?.length)} language={language} onChange={showFrame} /> : null}
               <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando vista estructural…" : "Preparing structure view…"}</div>}>
                 <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} />
               </Suspense>

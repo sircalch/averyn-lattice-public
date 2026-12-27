@@ -24,6 +24,8 @@ import { sharedPositionGroups } from "../core/occupancy";
 import type { AtomicSite, StructureData, Vec3 } from "../core/structure";
 
 interface Props {
+  /** Bonds by distance to draw, when the user turns them on. */
+  readonly bonds?: readonly (readonly [AtomicSite, AtomicSite])[] | undefined;
   readonly structure: StructureData;
   readonly selectedId: string | undefined;
   readonly representation: "space-filling" | "ball-and-stick" | "wireframe";
@@ -118,7 +120,7 @@ function disposeGroup(root: Group) {
 
 export function InstancedStructureViewport({
   structure, selectedId, representation, yaw, pitch, zoom, pan, panMode, language,
-  onSelect, onRotate, onPan, onUnavailable, captureRef,
+  onSelect, onRotate, onPan, onUnavailable, captureRef, bonds,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ViewportRuntime | null>(null);
@@ -248,7 +250,8 @@ export function InstancedStructureViewport({
       const orientation = new Quaternion();
       const scale = new Vector3();
       sites.forEach((site, index) => {
-        const radius = span * radiusScale;
+        // With bonds on, ball-and-stick uses sizes in Å so the sticks stay visible.
+        const radius = bonds && representation === "ball-and-stick" ? (element === "H" ? 0.2 : 0.34) : span * radiusScale;
         position.set(site.position[0] - center.x, site.position[1] - center.y, site.position[2] - center.z);
         scale.setScalar(radius);
         matrix.compose(position, orientation, scale);
@@ -294,8 +297,25 @@ export function InstancedStructureViewport({
       }
       if (segments.length) root.add(cylinderSegments(segments, span * 0.008, 0x5b6b77));
     }
+    if (bonds?.length) {
+      // Each half of a bond takes the colour of its atom.
+      const explicit = new Set((structure.connections ?? []).map((item) => [item.atomA, item.atomB].sort().join("|")));
+      const halves = new Map<string, (readonly [Vector3, Vector3])[]>();
+      for (const [first, second] of bonds) {
+        if (explicit.has([first.id, second.id].sort().join("|"))) continue;
+        const a = centred(first.position);
+        const b = centred(second.position);
+        const middle = a.clone().add(b).multiplyScalar(0.5);
+        for (const [site, end] of [[first, a], [second, b]] as const) {
+          const list = halves.get(site.element) ?? [];
+          list.push([end, middle]);
+          halves.set(site.element, list);
+        }
+      }
+      for (const [element, segments] of halves) root.add(cylinderSegments(segments, 0.11, new Color(elementColor(element)).getHex()));
+    }
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length);
-  }, [structure, representation]);
+  }, [structure, representation, bonds]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;

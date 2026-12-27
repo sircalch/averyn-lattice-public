@@ -17,9 +17,30 @@ function parseHeaderFields(header: string): Map<string, string> {
   return fields;
 }
 
-export function parseXyz(text: string, filename = "structure.xyz"): StructureData {
+/** First line of every complete frame in a concatenated (trajectory) XYZ file. */
+function frameStarts(lines: readonly string[]): { starts: number[]; end: number } {
+  const starts: number[] = [];
+  let index = 0;
+  while (index < lines.length) {
+    const count = (lines[index] ?? "").trim();
+    if (!/^\d+$/.test(count) || Number(count) < 1 || Number(count) > MAX_RENDER_SITES) break;
+    const next = index + Number(count) + 2;
+    if (next > lines.length) break;
+    if (lines.slice(index + 2, next).some((row) => row.trim().split(/\s+/).length < 4)) break;
+    starts.push(index);
+    index = next;
+  }
+  return { starts, end: index };
+}
+
+/** Reads one frame of an XYZ file; without `frame` the last one, as ASE does. */
+export function parseXyz(text: string, filename = "structure.xyz", frame?: number): StructureData {
   ensureInputSize(text);
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const allLines = text.replace(/\r\n?/g, "\n").split("\n");
+  const { starts, end } = frameStarts(allLines);
+  const frameIndex = frame ?? Math.max(0, starts.length - 1);
+  if (frame !== undefined && (!Number.isInteger(frame) || frame < 0 || frame >= Math.max(1, starts.length))) throw new StructureInputError("XYZ frame does not exist.");
+  const lines = starts.length > 1 ? allLines.slice(starts[frameIndex]!, starts[frameIndex + 1] ?? end) : allLines;
   const atomCountText = lines[0]?.trim() ?? "";
   if (!/^\d+$/.test(atomCountText)) throw new StructureInputError("XYZ first line must be a positive integer atom count.");
   const atomCount = Number(atomCountText);
@@ -112,7 +133,8 @@ export function parseXyz(text: string, filename = "structure.xyz"): StructureDat
     }) as unknown as Vec3;
     sites.push({ id: String(rowIndex), label: `${element}${rowIndex + 1}`, element, position });
   }
-  if (lines.slice(atomCount + 2).some((line) => line.trim())) warnings.push("Trailing records are retained in the original source but not interpreted.");
+  const trailing = starts.length > 1 ? allLines.slice(end) : lines.slice(atomCount + 2);
+  if (trailing.some((line) => line.trim())) warnings.push("Trailing records are retained in the original source but not interpreted.");
   const name = fields.get("comment") ?? filename;
   return {
     name,
@@ -123,6 +145,6 @@ export function parseXyz(text: string, filename = "structure.xyz"): StructureDat
     ...(cell ? { cell } : {}),
     pbc,
     warnings,
-    metadata: {},
+    metadata: starts.length > 1 ? { xyzFrame: String(frameIndex + 1), xyzFrameCount: String(starts.length) } : {},
   };
 }
