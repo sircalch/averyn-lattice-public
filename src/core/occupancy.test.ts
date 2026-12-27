@@ -1,3 +1,4 @@
+import { elementColor } from "./elements";
 import { describe, expect, it } from "vitest";
 import { parseCif } from "./cif";
 import { isPartialSite, sharedPositionGroups } from "./occupancy";
@@ -27,5 +28,12 @@ describe("partial occupancy", () => {
     const structure = parseCif(mixed);
     expect(structure.sites.filter(isPartialSite)).toHaveLength(3);
     expect(sharedPositionGroups(structure).map((group) => group.map((site) => site.element))).toEqual([["Fe", "Mn"], ["H"]]);
+  });
+});
+
+describe("element colours", () => {
+  it("follows the conventional CPK/Jmol scheme", () => {
+    expect(["H", "C", "N", "O", "S", "Fe", "Au", "U"].map(elementColor))
+      .toEqual(["#ffffff", "#909090", "#3050f8", "#ff0d0d", "#ffff30", "#e06633", "#ffd123", "#008fff"]);
   });
 });
