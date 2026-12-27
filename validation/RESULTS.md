@@ -35,9 +35,33 @@ mmCIF: elements and atom counts match an independent reader. Coordinates differ 
 0.003 Å because they are converted to fractional coordinates with the file's rounded matrix and back.
 1A3N is refused because it has alternate conformations.
 
+## Third round: experimental files (2026-12-26)
+
+200 CIF files sampled at random from the Crystallography Open Database (seed 20261226; only files up to
+300 KB) and 20 mmCIF entries from RCSB PDB. CIF against ASE 3.29.0; mmCIF against a minimal
+`_atom_site` reader. The files are not redistributed here.
+
+| Result | Files |
+|---|---|
+| CIF: same atoms as ASE | 139 |
+| CIF: same positions; Lattice also keeps every species of shared (mixed or disordered) sites | 59 |
+| CIF: ASE cannot read it, so there is no comparison | 2 |
+| mmCIF: same atoms | 14 |
+| mmCIF: refused because of alternate conformations | 6 |
+
+Three problems found, fixed on branch `fix/cif-reales`, not released:
+
+6. A deuterium or tritium site (`D`, `T`) made the whole file fail (4 of 200). Now read as hydrogen with
+   its isotope mass.
+7. The 0.1 Å symmetry merge added in 0.1.1 also joined partially occupied hydrogen positions 0.08 Å apart
+   (8 atoms lost in one file). Partial occupancies now merge below 0.05 Å.
+8. An mmCIF without a unit cell (NMR) was refused. It now opens as a non-periodic molecule, first model.
+
+One download was cut by the server and fetched again.
+
 ## Not covered
 
-- Experimental CIF files beyond the one shipped with the project.
+- Large experimental CIF files (over 300 KB) and proteins with alternate conformations.
 - Project files, adding hydrogens, bond editing and formal charges.
 - Molecular connectivity and bond orders, formal charges, isotopes, partial occupancies.
 - The graphical interface: these tests call the same reader, writer and measurement functions, not the window.
@@ -52,6 +76,8 @@ python validation/compare.py out
 node validation/edit.mjs out
 node validation/mmcif.mjs out
 python validation/compare_edits.py out
+node validation/real.mjs lattice.json cod rcsb      # folders with downloaded .cif files
+python validation/compare_real.py lattice.json results.json
 ```
 
 Requires Node with the project's dependencies, Python with ASE 3.29.0 and NumPy.

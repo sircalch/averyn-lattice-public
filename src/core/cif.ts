@@ -33,6 +33,8 @@ const IDENTITY = "x,y,z";
 // Symmetry images closer than this are one atom on a special position. Published
 // CIFs round coordinates (0.3333 for 1/3), so an exact comparison duplicates atoms.
 const SYMMETRY_MERGE_DISTANCE_ANGSTROM = 0.1;
+/** Smaller for partial occupancies: disorder across a symmetry element leaves real positions closer than 0.1 Å. */
+const PARTIAL_OCCUPANCY_MERGE_DISTANCE_ANGSTROM = 0.05;
 
 function tokenizeLine(line: string, tokens: Token[]): void {
   let index = 0;
@@ -248,19 +250,6 @@ function normalizeCifElement(value: string, isElementField: boolean): string | u
 export function parseCif(text: string, filename = "structure.cif"): StructureData {
   ensureInputSize(text);
   const { scalars, loops } = parseDocument(tokenizeCif(text));
-  const cell = cellFromParameters(
-    [
-      getNumber(scalars, "_cell_length_a", "_cell.length_a"),
-      getNumber(scalars, "_cell_length_b", "_cell.length_b"),
-      getNumber(scalars, "_cell_length_c", "_cell.length_c"),
-    ],
-    [
-      getNumber(scalars, "_cell_angle_alpha", "_cell.angle_alpha"),
-      getNumber(scalars, "_cell_angle_beta", "_cell.angle_beta"),
-      getNumber(scalars, "_cell_angle_gamma", "_cell.angle_gamma"),
-    ],
-  );
-
   const fractionalTags = [
     ["_atom_site_fract_x", "_atom_site.fract_x"],
     ["_atom_site_fract_y", "_atom_site.fract_y"],
@@ -314,6 +303,21 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
   }
   if (atomLoop.rows.length === 0) throw new StructureInputError("CIF atom-site loop contains no sites.");
   const hasFractionalCoordinates = hasCoordinateColumns(atomLoop, fractionalTags);
+  // NMR models in mmCIF declare no cell at all; they are read as non-periodic molecules.
+  const declaresCell = ["a", "b", "c"].some((axis) => scalars.has(`_cell_length_${axis}`) || scalars.has(`_cell.length_${axis}`));
+  const cell = !declaresCell && !hasFractionalCoordinates ? undefined : cellFromParameters(
+    [
+      getNumber(scalars, "_cell_length_a", "_cell.length_a"),
+      getNumber(scalars, "_cell_length_b", "_cell.length_b"),
+      getNumber(scalars, "_cell_length_c", "_cell.length_c"),
+    ],
+    [
+      getNumber(scalars, "_cell_angle_alpha", "_cell.angle_alpha"),
+      getNumber(scalars, "_cell_angle_beta", "_cell.angle_beta"),
+      getNumber(scalars, "_cell_angle_gamma", "_cell.angle_gamma"),
+    ],
+  );
+
   const coordinateTags = hasFractionalCoordinates ? fractionalTags : cartesianTags;
   const coordinateIndices = coordinateTags.map((axis) => columnIndex(atomLoop, ...axis));
   const labelIndex = columnIndex(atomLoop, "_atom_site_label", "_atom_site.label_atom_id");
@@ -380,7 +384,9 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
   if (modelNumbers.length > 1) {
     warnings.push(`Multiple coordinate models are present; only model ${selectedModel} is displayed.`);
   }
-  if (!hasFractionalCoordinates) {
+  if (!cell) {
+    warnings.push("No unit cell is declared; the model is shown as a non-periodic molecule.");
+  } else if (!hasFractionalCoordinates) {
     warnings.push("Cartesian CIF coordinates were converted to fractional coordinates using the declared transform or unit cell.");
   }
   if (!symmetryLoop && spaceGroup && !/^p\s*1$/i.test(spaceGroup.trim().replaceAll("'", ""))) {
@@ -426,7 +432,8 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
       : undefined;
     const label = mmcifLabel || (labelIndex >= 0 ? row[labelIndex] : undefined) || `site-${siteIndex + 1}`;
     const rawElement = (typeIndex >= 0 ? row[typeIndex] : undefined) || label;
-    const element = normalizeCifElement(rawElement, typeIndex >= 0);
+    const hydrogenIsotope = /^\s*([DT])(?![A-Za-z])/.exec(rawElement)?.[1];
+    const element = hydrogenIsotope ? "H" : normalizeCifElement(rawElement, typeIndex >= 0);
     if (!element) throw new StructureInputError(`CIF atom site ${label} has an unsupported element symbol.`);
     const coordinates: Vec3 = [
       parseCifNumber(row[coordinateIndices[0]!] ?? "", `${label} coordinate x`),
@@ -434,7 +441,7 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
       parseCifNumber(row[coordinateIndices[2]!] ?? "", `${label} coordinate z`),
     ];
     if (coordinates.some((value) => !Number.isFinite(value) || Math.abs(value) > MAX_COORDINATE_MAGNITUDE_ANGSTROM)) throw new StructureInputError(`CIF atom site ${label} has non-finite or out-of-range coordinates.`);
-    const fractional = hasFractionalCoordinates ? coordinates : cartesianToCifFractional(coordinates, cell, scalars);
+    const fractional = hasFractionalCoordinates || !cell ? coordinates : cartesianToCifFractional(coordinates, cell, scalars);
     if (fractional.some((value) => !Number.isFinite(value) || Math.abs(value) > MAX_COORDINATE_MAGNITUDE_ANGSTROM)) throw new StructureInputError(`CIF atom site ${label} has non-finite or out-of-range fractional coordinates.`);
     const residue: AtomResidueIdentity = {
       ...(recordType === "ATOM" || recordType === "HETATM" ? { recordType: recordType as "ATOM" | "HETATM" } : {}),
@@ -451,29 +458,43 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
       ...(isValue(model) ? { modelNumber: model } : {}),
       ...(isValue(entity) ? { entityId: entity } : {}),
     };
+    const occupancyValue = occupancyIndex >= 0 ? row[occupancyIndex] : undefined;
+    const occupancy = isValue(occupancyValue) ? parseCifNumber(occupancyValue!, `${label} occupancy`) : undefined;
+    const mergeDistance = occupancy !== undefined && occupancy < 1 - 1e-6 ? PARTIAL_OCCUPANCY_MERGE_DISTANCE_ANGSTROM : SYMMETRY_MERGE_DISTANCE_ANGSTROM;
     const generated: Vec3[] = [];
-    if (!hasFractionalCoordinates && !symmetryLoop) {
+    if (!cell) {
+      // Non-periodic: the Cartesian coordinates are the positions.
+    } else if (!hasFractionalCoordinates && !symmetryLoop) {
       // Preserve the protein's declared asymmetric-unit image; wrapping each
       // Cartesian atom independently can split bonded chains at cell edges.
       generated.push(fractional);
     } else {
       for (const operation of operators) {
         const transformed = operation(fractional);
-        if (!generated.some((existing) => periodicDistance(existing, transformed, cell) < SYMMETRY_MERGE_DISTANCE_ANGSTROM)) generated.push(transformed);
+        if (!generated.some((existing) => periodicDistance(existing, transformed, cell!) < mergeDistance)) generated.push(transformed);
       }
+    }
+    if (!cell) {
+      if (sites.length >= MAX_RENDER_SITES) throw new StructureInputError("Structures are limited to 5,000 sites in this version.");
+      sites.push({
+        id: `${siteIndex}:0`,
+        label,
+        element,
+        ...(hydrogenIsotope ? { isotopeMassNumber: hydrogenIsotope === "D" ? 2 : 3 } : {}),
+        position: coordinates,
+        ...(Object.keys(residue).length ? { residue } : {}),
+        ...(occupancy === undefined ? {} : { occupancy }),
+      });
     }
     for (const [imageIndex, siteFractional] of generated.entries()) {
       if (sites.length >= MAX_RENDER_SITES) throw new StructureInputError("Symmetry expansion exceeds the 5,000-rendered-site limit for this version.");
-      const occupancyValue = occupancyIndex >= 0 ? row[occupancyIndex] : undefined;
-      const occupancy = occupancyValue && occupancyValue !== "." && occupancyValue !== "?"
-        ? parseCifNumber(occupancyValue, `${label} occupancy`)
-        : undefined;
       sites.push({
         id: `${siteIndex}:${imageIndex}`,
         label: generated.length > 1 ? `${label}@${imageIndex + 1}` : label,
         element,
+        ...(hydrogenIsotope ? { isotopeMassNumber: hydrogenIsotope === "D" ? 2 : 3 } : {}),
         fractional: siteFractional,
-        position: fractionalToCartesian(siteFractional, cell),
+        position: fractionalToCartesian(siteFractional, cell!),
         ...(Object.keys(residue).length ? { residue } : {}),
         ...(occupancy === undefined ? {} : { occupancy }),
       });
@@ -503,8 +524,8 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
     sourceText: text,
     sites,
     ...(polymerResidues.length ? { polymerResidues } : {}),
-    cell,
-    pbc: [true, true, true],
+    ...(cell ? { cell } : {}),
+    pbc: cell ? [true, true, true] : [false, false, false],
     warnings,
     metadata: {
       ...(formula ? { formula } : {}),

@@ -149,3 +149,27 @@ describe("special positions with rounded coordinates", () => {
     }
   });
 });
+
+describe("cases found in experimental files", () => {
+  const cellText = "_cell_length_a 10\n_cell_length_b 10\n_cell_length_c 10\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\n";
+  const atoms = "loop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_occupancy\n";
+
+  it("reads deuterium and tritium as hydrogen isotopes", () => {
+    const sites = parseCif(`data_d\n${cellText}${atoms}D1 D 0.1 0.2 0.3 1\nT1 T 0.4 0.5 0.6 1\nDy1 Dy 0.7 0.8 0.9 1\n`).sites;
+    expect(sites.map((site) => [site.element, site.isotopeMassNumber])).toEqual([["H", 2], ["H", 3], ["Dy", undefined]]);
+  });
+
+  it("keeps two half-occupied positions 0.08 Å apart, and still merges full ones", () => {
+    const symmetry = "loop_\n_symmetry_equiv_pos_as_xyz\nx,y,z\n-x,-y,-z\n";
+    const count = (occupancy: number) => parseCif(`data_m\n${cellText}${symmetry}${atoms}H1 H 0.004 0 0 ${occupancy}\n`).sites.length;
+    expect(count(0.5)).toBe(2);
+    expect(count(1)).toBe(1);
+  });
+
+  it("reads an mmCIF without a cell as a non-periodic molecule", () => {
+    const structure = parseCif("data_nmr\nloop_\n_atom_site.type_symbol\n_atom_site.Cartn_x\n_atom_site.Cartn_y\n_atom_site.Cartn_z\nN 1.0 2.0 3.0\nC 2.5 2.0 3.0\n");
+    expect(structure.cell).toBeUndefined();
+    expect(structure.pbc).toEqual([false, false, false]);
+    expect(structure.sites.map((site) => site.position)).toEqual([[1, 2, 3], [2.5, 2, 3]]);
+  });
+});
