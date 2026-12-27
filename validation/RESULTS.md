@@ -49,7 +49,7 @@ mmCIF: elements and atom counts match an independent reader. Coordinates differ 
 | mmCIF: same atoms | 14 |
 | mmCIF: refused because of alternate conformations | 6 |
 
-Three problems found, fixed on branch `fix/cif-reales`, not released:
+Three problems found, fixed in 0.1.3:
 
 6. A deuterium or tritium site (`D`, `T`) made the whole file fail (4 of 200). Now read as hydrogen with
    its isotope mass.
