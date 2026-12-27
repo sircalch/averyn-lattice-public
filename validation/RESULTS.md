@@ -26,7 +26,7 @@ Remaining differences:
 
 5. **Group rotation distorted the geometry** (0.1.0 and 0.1.1, published): the x component was used to
    compute y and z too. All 140 rotations were wrong. Distances from the rotation centre changed by up
-   to 6.4 Å. Fixed on branch `fix/rotacion-0.1.2`, with a regression test, not released.
+   to 6.4 Å. Fixed in 0.1.2, with a regression test.
 
 The other operations match ASE; slabs are checked for the properties any (hkl) slab must have.
 The one refusal is removing the only atom of a cell. Undo and redo agree to within 1e-9 Å.
