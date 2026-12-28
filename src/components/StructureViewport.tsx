@@ -1,4 +1,5 @@
 import { bondsByDistance } from "../core/bonds";
+import { coordinationPolyhedra } from "../core/polyhedra";
 import { viewAlong } from "../core/viewAngles";
 import { distanceAngstrom } from "../core/measurements";
 import { Fragment, lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
@@ -51,6 +52,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     const second = structure.sites.find((site) => site.id === secondId);
     return first && second ? [{ from: first.position, to: second.position, text: `${distanceAngstrom(first.position, second.position).toFixed(3)} Å` }] : [];
   }), [distancePairs, structure.sites]);
+  const [showPolyhedra, setShowPolyhedra] = useState(false);
+  const polyhedra = useMemo(() => showPolyhedra ? coordinationPolyhedra(bondsByDistance(structure.sites, structure.cell, structure.pbc)) : undefined, [showPolyhedra, structure.sites, structure.cell, structure.pbc]);
   const [savedView, setSavedView] = useState(readSavedView);
   // Atom names written on the view. Tied to the loaded file, like the distance labels.
   const [named, setNamed] = useState<{ source: string; ids: string[] }>({ source: "", ids: [] });
@@ -176,6 +179,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
         </label>
         <label className="representation-control"><span>{text.representation}</span><select aria-label={text.representation} value={representation} onChange={(event) => setRepresentation(event.target.value as typeof representation)}><option value="space-filling">{text.spaceFilling}</option><option value="ball-and-stick">{text.ballAndStick}</option><option value="wireframe">{text.wireframe}</option></select></label>
         {rendererMode === "instanced" ? <label className="representation-control"><input type="checkbox" checked={showBonds} onChange={(event) => { setShowBonds(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{language === "es" ? "Enlaces por distancia" : "Bonds by distance"}</span></label> : null}
+        {rendererMode === "instanced" ? <label className="representation-control"><input type="checkbox" checked={showPolyhedra} onChange={(event) => { setShowPolyhedra(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{language === "es" ? "Poliedros" : "Polyhedra"}</span></label> : null}
         {canHide ? <label className="representation-control"><input type="checkbox" checked={hideHydrogens} onChange={(event) => setHideHydrogens(event.target.checked)} /><span>{language === "es" ? "Ocultar hidrógenos" : "Hide hydrogens"}</span></label> : null}
         <label className="representation-control"><span>{text.renderer}</span><select aria-label={text.renderer} value={rendererMode} onChange={(event) => setRendererMode(event.target.value as typeof rendererMode)}><option value="instanced">{text.instanced}</option><option value="svg">{text.svg}</option></select></label>
       </div>
@@ -198,6 +202,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           bonds={bonds}
           distances={distances}
           names={names}
+          polyhedra={polyhedra}
           onUnavailable={disableInstancedRenderer}
         />
         </Suspense>
@@ -263,6 +268,9 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
       {hiddenCount ? <p className="muted-line" role="status">{language === "es"
         ? `${hiddenCount} hidrógenos ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
         : `${hiddenCount} hydrogens hidden in the view and image only. Measurements and exports keep them.`}</p> : null}
+      {polyhedra && rendererMode === "instanced" ? <p className="muted-line" role="status">{language === "es"
+        ? `${polyhedra.length} poliedros de coordinación (4 o más vecinos por distancia). Son una ayuda visual: no se guardan ni se exportan.`
+        : `${polyhedra.length} coordination polyhedra (4 or more neighbours by distance). A display aid: they are not saved or exported.`}</p> : null}
       <div className="viewport-caption"><span className="atom-legend"><i />{language === "es" ? "Átomo" : "Atom"}</span>{structure.connections?.length ? <span className="connection-legend">{structure.connections.some((edge) => edge.bondOrder !== undefined) ? (language === "es" ? "Órdenes de enlace CTfile explícitos; no validados" : "Explicit CTfile bond orders; not validated") : (language === "es" ? "Conectividad PDB · tipo no especificado" : "PDB connectivity · type unspecified")}</span> : null}<span id="structure-viewport-hint">{panMode ? text.panHint : text.rotateHint}</span></div>
     </section>
   );

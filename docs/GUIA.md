@@ -22,6 +22,8 @@ Si cierras sin guardar, al volver a entrar la aplicación puede ofrecer **Restau
 
 - **Nombrar átomo** escribe el nombre del átomo seleccionado sobre la imagen. **Mirar por** pone la vista a lo largo de un eje, y **Guardar ángulo** permite repetir la misma vista en otra figura.
 
+- La casilla **Poliedros** dibuja el poliedro de coordinación alrededor de cada metal (también Si, y P o S rodeados de O o F) con 4 o más vecinos. Los vecinos se buscan por distancia; revisa que sean los que esperas.
+
 ## Desinstalar
 
 **Configuración → Aplicaciones → Averyn Lattice → Desinstalar.** Tus proyectos guardados no se borran.

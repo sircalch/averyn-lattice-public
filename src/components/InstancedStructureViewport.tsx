@@ -16,6 +16,9 @@ import {
   Vector3,
   WebGLRenderer,
   BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Mesh,
   CanvasTexture,
   Sprite,
   SpriteMaterial,
@@ -25,6 +28,7 @@ import {
 import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
 import type { Bond } from "../core/bonds";
 import { placeLabels } from "../core/labelLayout";
+import type { Polyhedron } from "../core/polyhedra";
 import { elementColor } from "../core/elements";
 import { sharedPositionGroups } from "../core/occupancy";
 import type { AtomicSite, StructureData, Vec3 } from "../core/structure";
@@ -34,6 +38,7 @@ interface Props {
   readonly bonds?: readonly Bond[] | undefined;
   readonly distances?: readonly { readonly from: Vec3; readonly to: Vec3; readonly text: string }[];
   readonly names?: readonly { readonly at: Vec3; readonly text: string }[];
+  readonly polyhedra?: readonly Polyhedron[] | undefined;
   readonly structure: StructureData;
   readonly selectedId: string | undefined;
   readonly representation: "space-filling" | "ball-and-stick" | "wireframe";
@@ -176,7 +181,7 @@ function disposeGroup(root: Group) {
 
 export function InstancedStructureViewport({
   structure, selectedId, representation, yaw, pitch, zoom, pan, panMode, language,
-  onSelect, onRotate, onPan, onUnavailable, captureRef, bonds, distances, names,
+  onSelect, onRotate, onPan, onUnavailable, captureRef, bonds, distances, names, polyhedra,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ViewportRuntime | null>(null);
@@ -307,7 +312,7 @@ export function InstancedStructureViewport({
       const scale = new Vector3();
       sites.forEach((site, index) => {
         // With bonds on, ball-and-stick uses sizes in Å so the sticks stay visible.
-        const radius = bonds && representation === "ball-and-stick" ? (element === "H" ? 0.2 : 0.34) : span * radiusScale;
+        const radius = (bonds || polyhedra) && representation === "ball-and-stick" ? (element === "H" ? 0.2 : 0.34) : span * radiusScale;
         position.set(site.position[0] - center.x, site.position[1] - center.y, site.position[2] - center.z);
         scale.setScalar(radius);
         matrix.compose(position, orientation, scale);
@@ -371,6 +376,41 @@ export function InstancedStructureViewport({
       }
       for (const [element, segments] of halves) root.add(cylinderSegments(segments, 0.11, new Color(elementColor(element)).getHex()));
     }
+    if (polyhedra?.length) {
+      const triangles = new Map<string, number[]>();
+      const edges: (readonly [Vector3, Vector3])[] = [];
+      const images = new Map<string, Map<string, Vector3>>();
+      for (const { element, ligands, faces } of polyhedra) {
+        const corners = ligands.map((ligand) => centred(ligand.position));
+        const list = triangles.get(element) ?? [];
+        for (const face of faces) {
+          for (let index = 1; index + 1 < face.length; index += 1) for (const corner of [face[0]!, face[index]!, face[index + 1]!]) list.push(...corners[corner]!.toArray());
+          face.forEach((corner, index) => edges.push([corners[corner]!, corners[face[(index + 1) % face.length]!]!]));
+        }
+        triangles.set(element, list);
+        // Corners that fall outside the cell still show their atom.
+        ligands.forEach((ligand, index) => {
+          if (!ligand.image) return;
+          const list = images.get(ligand.element) ?? new Map<string, Vector3>();
+          list.set(corners[index]!.toArray().map((value) => value.toFixed(3)).join(","), corners[index]!);
+          images.set(ligand.element, list);
+        });
+      }
+      for (const [element, positions] of triangles) {
+        const surface = new BufferGeometry();
+        surface.setAttribute("position", new Float32BufferAttribute(positions, 3));
+        surface.computeVertexNormals();
+        root.add(new Mesh(surface, new MeshPhongMaterial({ color: new Color(elementColor(element)).getHex(), transparent: true, opacity: 0.4, side: DoubleSide, depthWrite: false })));
+      }
+      if (edges.length) root.add(cylinderSegments(edges, 0.035, 0x44525c));
+      const ghostRadius = representation === "ball-and-stick" ? 0.34 : span * radiusScale;
+      for (const [element, positions] of images) {
+        const mesh = new InstancedMesh(new SphereGeometry(1, 24, 16), new MeshPhongMaterial({ color: new Color(elementColor(element)).getHex(), specular: 0x2a2a2a, shininess: 40 }), positions.size);
+        [...positions.values()].forEach((position, index) => mesh.setMatrixAt(index, new Matrix4().compose(position, new Quaternion(), new Vector3().setScalar(ghostRadius))));
+        mesh.frustumCulled = false;
+        root.add(mesh);
+      }
+    }
     if (distances?.length) {
       const dashes: (readonly [Vector3, Vector3])[] = [];
       for (const { from, to, text: label } of distances) {
@@ -395,7 +435,7 @@ export function InstancedStructureViewport({
       root.add(sprite);
     }
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length);
-  }, [structure, representation, bonds, distances, names]);
+  }, [structure, representation, bonds, distances, names, polyhedra]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -416,7 +456,7 @@ export function InstancedStructureViewport({
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
-  }, [yaw, pitch, zoom, pan, structure, representation, bonds, distances, names]);
+  }, [yaw, pitch, zoom, pan, structure, representation, bonds, distances, names, polyhedra]);
 
   useEffect(() => {
     if (!captureRef) return undefined;
