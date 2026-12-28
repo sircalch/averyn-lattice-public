@@ -18,6 +18,8 @@ Si cierras sin guardar, al volver a entrar la aplicación puede ofrecer **Restau
 
 - La casilla **Ocultar hidrógenos** los quita solo del dibujo y de la imagen PNG; las medidas y las exportaciones los conservan.
 
+- Para escribir una distancia sobre la imagen: **Medir → Medir distancia**, elige dos átomos y pulsa **Anotar en la imagen**. Puedes añadir varias; salen en el PNG.
+
 ## Desinstalar
 
 **Configuración → Aplicaciones → Averyn Lattice → Desinstalar.** Tus proyectos guardados no se borran.

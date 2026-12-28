@@ -1,4 +1,5 @@
 import { bondsByDistance } from "../core/bonds";
+import { distanceAngstrom } from "../core/measurements";
 import { Fragment, lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { elementColor } from "../core/elements";
 import { projectStructure } from "../core/viewportProjection";
@@ -11,6 +12,7 @@ interface Props {
   readonly selectedId: string | undefined;
   readonly onSelect: (id: string) => void;
   readonly language: "es" | "en";
+  readonly distancePairs?: readonly (readonly [string, string])[];
 }
 
 const labels = {
@@ -18,7 +20,7 @@ const labels = {
   en: { rotateLeft: "Rotate left", rotateRight: "Rotate right", pan: "Pan view", reset: "Fit and center", savePng: "Save PNG image", zoom: "Zoom", view: "3D structure view", rotateHint: "Drag to rotate · select an atom · use the list for keyboard navigation", panHint: "Drag to pan · select an atom · use the list for keyboard navigation", representation: "Representation", spaceFilling: "Space filling", ballAndStick: "Ball and stick", wireframe: "Wireframe", renderer: "Renderer", instanced: "Instanced 3D (WebGL)", svg: "Compatible SVG" },
 } as const;
 
-export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
@@ -31,6 +33,11 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const canHide = useMemo(() => fullStructure.sites.some((site) => site.element === "H") && fullStructure.sites.some((site) => site.element !== "H"), [fullStructure.sites]);
   const structure = useMemo(() => hideHydrogens && canHide ? { ...fullStructure, sites: fullStructure.sites.filter((site) => site.element !== "H") } : fullStructure, [fullStructure, hideHydrogens, canHide]);
   const hiddenCount = fullStructure.sites.length - structure.sites.length;
+  const distances = useMemo(() => (distancePairs ?? []).flatMap(([firstId, secondId]) => {
+    const first = structure.sites.find((site) => site.id === firstId);
+    const second = structure.sites.find((site) => site.id === secondId);
+    return first && second ? [{ from: first.position, to: second.position, text: `${distanceAngstrom(first.position, second.position).toFixed(3)} Å` }] : [];
+  }), [distancePairs, structure.sites]);
   const bonds = useMemo(() => showBonds ? bondsByDistance(structure.sites) : undefined, [showBonds, structure.sites]);
   const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
   const drag = useRef<{ x: number; y: number; moved: boolean; mode: "rotate" | "pan" } | undefined>(undefined);
@@ -133,6 +140,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           onPan={panByPointer}
           captureRef={capture}
           bonds={bonds}
+          distances={distances}
           onUnavailable={disableInstancedRenderer}
         />
         </Suspense>

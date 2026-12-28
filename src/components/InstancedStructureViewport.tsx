@@ -16,6 +16,10 @@ import {
   Vector3,
   WebGLRenderer,
   BufferGeometry,
+  CanvasTexture,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
   type Material,
 } from "three";
 import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
@@ -26,6 +30,7 @@ import type { AtomicSite, StructureData, Vec3 } from "../core/structure";
 interface Props {
   /** Bonds by distance to draw, when the user turns them on. */
   readonly bonds?: readonly (readonly [AtomicSite, AtomicSite])[] | undefined;
+  readonly distances?: readonly { readonly from: Vec3; readonly to: Vec3; readonly text: string }[];
   readonly structure: StructureData;
   readonly selectedId: string | undefined;
   readonly representation: "space-filling" | "ball-and-stick" | "wireframe";
@@ -108,11 +113,38 @@ function cylinderSegments(segments: readonly (readonly [Vector3, Vector3])[], ra
   return mesh;
 }
 
+// A text label that always faces the camera and is drawn over the atoms.
+function textSprite(text: string): Sprite {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  const font = "600 64px 'Segoe UI', Arial, sans-serif";
+  let map: CanvasTexture | null = null;
+  if (context) {
+    context.font = font;
+    canvas.width = Math.ceil(context.measureText(text).width) + 40;
+    canvas.height = 96;
+    context.fillStyle = "rgba(255, 255, 255, 0.92)";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.font = font;
+    context.fillStyle = "#14202a";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(text, canvas.width / 2, canvas.height / 2);
+    map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+  }
+  const sprite = new Sprite(new SpriteMaterial({ map, depthTest: false, transparent: true }));
+  sprite.renderOrder = 10;
+  sprite.userData.labelAspect = map ? canvas.width / canvas.height : 4;
+  return sprite;
+}
+
 function disposeGroup(root: Group) {
   for (const child of [...root.children]) {
     root.remove(child);
     if ("geometry" in child) (child.geometry as BufferGeometry).dispose();
     const material = "material" in child ? child.material as Material | Material[] : undefined;
+    if (material instanceof SpriteMaterial) material.map?.dispose();
     if (Array.isArray(material)) material.forEach((item) => item.dispose());
     else material?.dispose();
   }
@@ -120,7 +152,7 @@ function disposeGroup(root: Group) {
 
 export function InstancedStructureViewport({
   structure, selectedId, representation, yaw, pitch, zoom, pan, panMode, language,
-  onSelect, onRotate, onPan, onUnavailable, captureRef, bonds,
+  onSelect, onRotate, onPan, onUnavailable, captureRef, bonds, distances,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ViewportRuntime | null>(null);
@@ -314,8 +346,21 @@ export function InstancedStructureViewport({
       }
       for (const [element, segments] of halves) root.add(cylinderSegments(segments, 0.11, new Color(elementColor(element)).getHex()));
     }
+    if (distances?.length) {
+      const dashes: (readonly [Vector3, Vector3])[] = [];
+      for (const { from, to, text: label } of distances) {
+        const a = centred(from);
+        const b = centred(to);
+        const count = Math.max(3, Math.round(a.distanceTo(b) / 0.3));
+        for (let index = 0; index < count; index += 1) dashes.push([a.clone().lerp(b, index / count), a.clone().lerp(b, (index + 0.55) / count)]);
+        const sprite = textSprite(label);
+        sprite.position.copy(a).add(b).multiplyScalar(0.5);
+        root.add(sprite);
+      }
+      root.add(cylinderSegments(dashes, 0.04, 0x14202a));
+    }
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length);
-  }, [structure, representation, bonds]);
+  }, [structure, representation, bonds, distances]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -336,7 +381,7 @@ export function InstancedStructureViewport({
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
-  }, [yaw, pitch, zoom, pan, structure, representation]);
+  }, [yaw, pitch, zoom, pan, structure, representation, bonds, distances]);
 
   useEffect(() => {
     if (!captureRef) return undefined;
@@ -465,6 +510,12 @@ function renderRuntime(runtime: ViewportRuntime, yaw: number, pitch: number, zoo
   runtime.root.rotation.set(pitch, yaw, 0);
   const pixelsPerWorldUnit = height / (halfHeight * 2);
   runtime.root.position.set(pan.x / pixelsPerWorldUnit, -pan.y / pixelsPerWorldUnit, 0);
+  // Labels keep the same size on screen and in the saved image, whatever the zoom.
+  const labelHeight = (halfHeight * 2 / zoom) * 0.045;
+  for (const child of runtime.root.children) {
+    const aspectRatio = child.userData.labelAspect as number | undefined;
+    if (aspectRatio) child.scale.set(labelHeight * aspectRatio, labelHeight, 1);
+  }
   runtime.root.updateMatrixWorld(true);
   runtime.renderer.setSize(width, height, false);
   runtime.camera.updateMatrixWorld();

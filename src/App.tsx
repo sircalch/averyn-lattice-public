@@ -211,6 +211,8 @@ export default function App() {
   const [installPrompt, setInstallPrompt] = useState<DeferredInstallPromptEvent>();
   const [measurementMode, setMeasurementMode] = useState<MeasurementMode>();
   const [measurementIds, setMeasurementIds] = useState<string[]>([]);
+  // Distances written on the 3D view. Tied to the loaded file so they never carry over to another one.
+  const [annotations, setAnnotations] = useState<{ source: string; pairs: (readonly [string, string])[] }>({ source: "", pairs: [] });
   const [usePeriodicImages, setUsePeriodicImages] = useState(false);
   const [groupSiteIds, setGroupSiteIds] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -324,6 +326,13 @@ export default function App() {
     const next = measurementIds.includes(id) ? measurementIds : [...measurementIds, id].slice(-needed);
     setMeasurementIds(next);
     if (next.length === needed) setMeasurementMode(undefined);
+  };
+  const annotatedPairs = structure && annotations.source === structure.sourceText ? annotations.pairs : [];
+  const annotateMeasurement = () => {
+    const [first, second] = measurementIds;
+    if (!structure || !first || !second) return;
+    if (annotatedPairs.some((pair) => pair.includes(first) && pair.includes(second))) return;
+    setAnnotations({ source: structure.sourceText, pairs: [...annotatedPairs, [first, second]] });
   };
   const toggleGroupSite = (id: string) => setGroupSiteIds((current) => current.includes(id) ? current.filter((siteId) => siteId !== id) : [...current, id]);
   let measurementResult: { value: string; labels: string } | undefined;
@@ -919,7 +928,7 @@ export default function App() {
               <div className="section-title-row"><div><h2>{language === "es" ? "Vista estructural" : "Structure view"}</h2></div><span className="read-only-pill">{structure.operations?.length ? `${structure.operations.length} ${language === "es" ? structure.operations.length === 1 ? "cambio" : "cambios" : structure.operations.length === 1 ? "edit" : "edits"}` : text.readOnly}</span></div>
               {structure.metadata.xyzFrameCount ? <FrameSelector frame={Number(structure.metadata.xyzFrame) - 1} count={Number(structure.metadata.xyzFrameCount)} locked={Boolean(structure.operations?.length)} language={language} onChange={showFrame} /> : null}
               <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando vista estructural…" : "Preparing structure view…"}</div>}>
-                <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} />
+                <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} />
               </Suspense>
               <div className="scientific-note"><span className="note-icon">i</span><p>{text.noBonds}</p></div>
               <section className="panel atom-list-panel">
@@ -1004,6 +1013,10 @@ export default function App() {
                 {measurementMode && <p className="measurement-prompt" role="status">{language === "es" ? `Selecciona ${measurementMode === "distance" ? "2 átomos" : "3 átomos; el segundo es el vértice"} en la vista o lista (${measurementIds.length}/${measurementMode === "distance" ? 2 : 3}).` : `Select ${measurementMode === "distance" ? "2 atoms" : "3 atoms; the second is the vertex"} in the view or list (${measurementIds.length}/${measurementMode === "distance" ? 2 : 3}).`}</p>}
                 {measurementError && <p className="coordinate-error" role="alert">{measurementError}</p>}
                 {measurementResult && <p className="measurement-result" role="status"><strong>{measurementResult.value}</strong><span>{measurementResult.labels}</span></p>}
+                {measurementResult && measurementIds.length === 2 && (usePeriodicImages
+                  ? <p className="muted-line">{language === "es" ? "Las distancias entre imágenes periódicas no se pueden anotar en la vista." : "Distances between periodic images cannot be drawn on the view."}</p>
+                  : <button className="button button-secondary" type="button" onClick={annotateMeasurement}>{language === "es" ? "Anotar en la imagen" : "Label on image"}</button>)}
+                {annotatedPairs.length ? <button className="text-button" type="button" onClick={() => setAnnotations({ source: "", pairs: [] })}>{language === "es" ? `Quitar anotaciones (${annotatedPairs.length})` : `Remove labels (${annotatedPairs.length})`}</button> : null}
               </section>
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-export" aria-labelledby="tool-tab-export" hidden={toolTab !== "export"}>
