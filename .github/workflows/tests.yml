@@ -1,0 +1,39 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: python -m pip install ase==3.29.0
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --testTimeout=30000
+      - run: npm run build
+      - run: cargo fmt --check
+        working-directory: src-tauri
+      - name: Rust tests
+        shell: pwsh
+        working-directory: src-tauri
+        run: |
+          $env:AVERYN_PYTHON_EXECUTABLE = (Get-Command python).Source
+          cargo test

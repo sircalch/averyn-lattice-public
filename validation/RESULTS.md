@@ -1,5 +1,19 @@
 # Validation results (2026-12-26)
 
+## Repeat with 0.5.0 (2026-12-29)
+
+All the comparisons above were run again on the same generated cases (3,853) and the same 220
+experimental files. No new difference: distances agree with ASE within 1e-14 Å, angles within 1e-6°,
+and the remaining differences are the ones listed above.
+
+## Damaged and oversized files
+
+`src/core/brokenInput.test.ts` runs with the rest of the tests. It reads 600 damaged copies of a sample
+in each of CIF, mmCIF, XYZ, extended XYZ, POSCAR, PDB, MOL, SDF and saved projects: each one ends in a
+structure with finite numbers or in a readable refusal. It also checks empty, binary, over-4 MiB files
+and counts far larger than the file holds, and the largest accepted structure (5,000 atoms) with bonds
+and polyhedra. This tests the readers, not the window: it does not measure drawing time.
+
 ## Version 0.1.0 beta (published): four defects
 
 1. **All-capitals element symbols were read by their first letter** (PDB, XYZ): `CU` became carbon and
