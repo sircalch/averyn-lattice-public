@@ -1,4 +1,5 @@
 import { bondsByDistance } from "../core/bonds";
+import { viewAlong } from "../core/viewAngles";
 import { distanceAngstrom } from "../core/measurements";
 import { Fragment, lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { elementColor } from "../core/elements";
@@ -20,6 +21,18 @@ const labels = {
   en: { rotateLeft: "Rotate left", rotateRight: "Rotate right", pan: "Pan view", reset: "Fit and center", savePng: "Save PNG image", zoom: "Zoom", view: "3D structure view", rotateHint: "Drag to rotate · select an atom · use the list for keyboard navigation", panHint: "Drag to pan · select an atom · use the list for keyboard navigation", representation: "Representation", spaceFilling: "Space filling", ballAndStick: "Ball and stick", wireframe: "Wireframe", renderer: "Renderer", instanced: "Instanced 3D (WebGL)", svg: "Compatible SVG" },
 } as const;
 
+const SAVED_VIEW_KEY = "averyn.savedView";
+interface SavedView { yaw: number; pitch: number; zoom: number; pan: { x: number; y: number } }
+
+function readSavedView(): SavedView | undefined {
+  try {
+    const value = JSON.parse(localStorage.getItem(SAVED_VIEW_KEY) ?? "null") as SavedView | null;
+    return value && [value.yaw, value.pitch, value.zoom, value.pan?.x, value.pan?.y].every(Number.isFinite) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
@@ -38,6 +51,39 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     const second = structure.sites.find((site) => site.id === secondId);
     return first && second ? [{ from: first.position, to: second.position, text: `${distanceAngstrom(first.position, second.position).toFixed(3)} Å` }] : [];
   }), [distancePairs, structure.sites]);
+  const [savedView, setSavedView] = useState(readSavedView);
+  // Atom names written on the view. Tied to the loaded file, like the distance labels.
+  const [named, setNamed] = useState<{ source: string; ids: string[] }>({ source: "", ids: [] });
+  const namedIds = named.source === fullStructure.sourceText ? named.ids : [];
+  const names = useMemo(() => (named.source === fullStructure.sourceText ? named.ids : []).flatMap((id) => {
+    const site = structure.sites.find((item) => item.id === id);
+    return site ? [{ at: site.position, text: site.label }] : [];
+  }), [named, fullStructure.sourceText, structure.sites]);
+  const toggleName = () => {
+    if (!selectedId) return;
+    setNamed({ source: fullStructure.sourceText, ids: namedIds.includes(selectedId) ? namedIds.filter((id) => id !== selectedId) : [...namedIds, selectedId] });
+  };
+  const lookAlong = (axis: string) => {
+    const index = "abc".indexOf(axis);
+    const direction = index >= 0 ? structure.cell?.vectors[index] : ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const)["xyz".indexOf(axis)];
+    if (!direction) return;
+    const angles = viewAlong(direction);
+    setYaw(angles.yaw);
+    setPitch(angles.pitch);
+    setPan({ x: 0, y: 0 });
+  };
+  const saveView = () => {
+    const view = { yaw, pitch, zoom, pan };
+    setSavedView(view);
+    try { localStorage.setItem(SAVED_VIEW_KEY, JSON.stringify(view)); } catch { /* kept for this session only */ }
+  };
+  const applySavedView = () => {
+    if (!savedView) return;
+    setYaw(savedView.yaw);
+    setPitch(savedView.pitch);
+    setZoom(savedView.zoom);
+    setPan(savedView.pan);
+  };
   const bonds = useMemo(() => showBonds ? bondsByDistance(structure.sites, structure.cell, structure.pbc) : undefined, [showBonds, structure.sites, structure.cell, structure.pbc]);
   const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
   const drag = useRef<{ x: number; y: number; moved: boolean; mode: "rotate" | "pan" } | undefined>(undefined);
@@ -52,7 +98,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
 
   const rotateByPointer = (dx: number, dy: number) => {
     setYaw((value) => value + dx * 0.008);
-    setPitch((value) => Math.max(-1.45, Math.min(1.45, value + dy * 0.008)));
+    setPitch((value) => Math.max(Math.min(-Math.PI / 2, value), Math.min(Math.max(Math.PI / 2, value), value + dy * 0.008)));
   };
   const panByPointer = (dx: number, dy: number, width: number, height: number) => {
     setPan((value) => ({ x: value.x + dx * (width > 0 ? 760 / width : 1), y: value.y + dy * (height > 0 ? 470 / height : 1) }));
@@ -75,7 +121,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
       setPan((value) => ({ x: value.x + dx * scaleX, y: value.y + dy * scaleY }));
     } else {
       setYaw((value) => value + dx * 0.008);
-      setPitch((value) => Math.max(-1.45, Math.min(1.45, value + dy * 0.008)));
+      setPitch((value) => Math.max(Math.min(-Math.PI / 2, value), Math.min(Math.max(Math.PI / 2, value), value + dy * 0.008)));
     }
     drag.current.x = event.clientX;
     drag.current.y = event.clientY;
@@ -114,6 +160,16 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           <button type="button" aria-label={text.reset} onClick={reset}>{language === "es" ? "Ajustar" : "Fit"}</button>
           {rendererMode === "instanced" ? <button type="button" onClick={() => void savePng()}>{text.savePng}</button> : null}
         </div>
+        <label className="representation-control"><span>{language === "es" ? "Mirar por" : "Look along"}</span><select aria-label={language === "es" ? "Mirar por" : "Look along"} value="" onChange={(event) => lookAlong(event.target.value)}>
+          <option value="">—</option>
+          {["x", "y", "z", ...(structure.cell ? ["a", "b", "c"] : [])].map((axis) => <option key={axis} value={axis}>{language === "es" ? "Eje " : "Axis "}{axis}</option>)}
+        </select></label>
+        <div className="viewport-button-group">
+          <button type="button" onClick={saveView}>{language === "es" ? "Guardar ángulo" : "Save angle"}</button>
+          <button type="button" onClick={applySavedView} disabled={!savedView}>{language === "es" ? "Usar ángulo guardado" : "Use saved angle"}</button>
+          {rendererMode === "instanced" ? <button type="button" onClick={toggleName} disabled={!selectedId}>{selectedId && namedIds.includes(selectedId) ? (language === "es" ? "Quitar nombre" : "Remove name") : (language === "es" ? "Nombrar átomo" : "Label atom")}</button> : null}
+          {namedIds.length ? <button type="button" onClick={() => setNamed({ source: "", ids: [] })}>{language === "es" ? `Quitar nombres (${namedIds.length})` : `Remove names (${namedIds.length})`}</button> : null}
+        </div>
         <label className="zoom-control">
           <span>{text.zoom}</span>
           <input aria-label={text.zoom} type="range" min="0.5" max="2.5" step="0.1" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
@@ -141,6 +197,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           captureRef={capture}
           bonds={bonds}
           distances={distances}
+          names={names}
           onUnavailable={disableInstancedRenderer}
         />
         </Suspense>

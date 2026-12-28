@@ -33,6 +33,7 @@ interface Props {
   /** Bonds by distance to draw, when the user turns them on. */
   readonly bonds?: readonly Bond[] | undefined;
   readonly distances?: readonly { readonly from: Vec3; readonly to: Vec3; readonly text: string }[];
+  readonly names?: readonly { readonly at: Vec3; readonly text: string }[];
   readonly structure: StructureData;
   readonly selectedId: string | undefined;
   readonly representation: "space-filling" | "ball-and-stick" | "wireframe";
@@ -149,7 +150,7 @@ function layoutLabels(runtime: ViewportRuntime, width: number, height: number) {
   const placements = placeLabels(sprites.map((sprite) => ({
     anchors: (sprite.userData.anchors as Vector3[]).map((anchor) => {
       const point = anchor.clone().applyMatrix4(runtime.root.matrixWorld).project(runtime.camera);
-      return { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2 };
+      return { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2 - ((sprite.userData.baseLift as number | undefined) ?? 0) * labelPixels };
     }),
     width: labelPixels * (sprite.userData.labelAspect as number),
     height: labelPixels,
@@ -157,7 +158,7 @@ function layoutLabels(runtime: ViewportRuntime, width: number, height: number) {
   sprites.forEach((sprite, index) => {
     const { anchor, lift } = placements[index]!;
     sprite.position.copy((sprite.userData.anchors as Vector3[])[anchor]!);
-    sprite.center.set(0.5, 0.5 - lift);
+    sprite.center.set(0.5, 0.5 - lift - ((sprite.userData.baseLift as number | undefined) ?? 0));
   });
   runtime.root.updateMatrixWorld(true);
 }
@@ -175,7 +176,7 @@ function disposeGroup(root: Group) {
 
 export function InstancedStructureViewport({
   structure, selectedId, representation, yaw, pitch, zoom, pan, panMode, language,
-  onSelect, onRotate, onPan, onUnavailable, captureRef, bonds, distances,
+  onSelect, onRotate, onPan, onUnavailable, captureRef, bonds, distances, names,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ViewportRuntime | null>(null);
@@ -385,8 +386,16 @@ export function InstancedStructureViewport({
       }
       root.add(cylinderSegments(dashes, 0.04, 0x14202a));
     }
+    for (const { at, text: name } of names ?? []) {
+      const sprite = textSprite(name);
+      sprite.userData.anchors = [centred(at)];
+      // A name sits above its atom instead of covering it.
+      sprite.userData.baseLift = 1;
+      sprite.position.copy(centred(at));
+      root.add(sprite);
+    }
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length);
-  }, [structure, representation, bonds, distances]);
+  }, [structure, representation, bonds, distances, names]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -407,7 +416,7 @@ export function InstancedStructureViewport({
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
-  }, [yaw, pitch, zoom, pan, structure, representation, bonds, distances]);
+  }, [yaw, pitch, zoom, pan, structure, representation, bonds, distances, names]);
 
   useEffect(() => {
     if (!captureRef) return undefined;

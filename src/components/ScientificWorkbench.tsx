@@ -35,7 +35,7 @@ export const WORKBENCH_SECTIONS = [
 ] as const;
 export type WorkbenchSection = (typeof WORKBENCH_SECTIONS)[number];
 
-/** Sections with a working integration in this build. The rest say so; they never show controls that do nothing. */
+/** Sections with a working integration in this build, in tab order. Only these are shown. */
 export const CONNECTED_SECTIONS: readonly WorkbenchSection[] = ["materials", "campaigns", "calculations", "convergence", "eos", "reports", "evidence"];
 
 const LABELS: Record<WorkbenchSection, { es: string; en: string }> = {
@@ -599,13 +599,13 @@ export function ScientificWorkbench({ language, structure }: { language: Languag
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next: number | null = null;
-    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (index + 1) % WORKBENCH_SECTIONS.length;
-    if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (index - 1 + WORKBENCH_SECTIONS.length) % WORKBENCH_SECTIONS.length;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (index + 1) % CONNECTED_SECTIONS.length;
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (index - 1 + CONNECTED_SECTIONS.length) % CONNECTED_SECTIONS.length;
     if (event.key === "Home") next = 0;
-    if (event.key === "End") next = WORKBENCH_SECTIONS.length - 1;
+    if (event.key === "End") next = CONNECTED_SECTIONS.length - 1;
     if (next === null) return;
     event.preventDefault();
-    const target = WORKBENCH_SECTIONS[next]!;
+    const target = CONNECTED_SECTIONS[next]!;
     setSection(target);
     tabs.current[next]?.focus();
   };
@@ -887,7 +887,7 @@ export function ScientificWorkbench({ language, structure }: { language: Languag
         <nav aria-label={t.nav} className="workbench-nav">
           <p className="workbench-muted">{t.navigate}</p>
           <div role="tablist" aria-orientation="vertical">
-            {WORKBENCH_SECTIONS.map((key, index) => (
+            {CONNECTED_SECTIONS.map((key, index) => (
               <button
                 key={key}
                 ref={(element) => { tabs.current[index] = element; }}
@@ -902,7 +902,7 @@ export function ScientificWorkbench({ language, structure }: { language: Languag
                 onKeyDown={(event) => onTabKey(event, index)}
               >
                 {LABELS[key][language]}
-                {!CONNECTED_SECTIONS.includes(key) && <span className="workbench-badge">{language === "es" ? "no conectada" : "not connected"}</span>}
+                
               </button>
             ))}
           </div>

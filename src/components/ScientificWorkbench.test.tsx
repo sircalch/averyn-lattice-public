@@ -48,13 +48,11 @@ describe("parseNumberList", () => {
 });
 
 describe("navigation", () => {
-  it("shows the ten sections and marks the ones that are not connected", () => {
+  it("shows only the sections that work", () => {
     render(<ScientificWorkbench language="en" structure={undefined} />);
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent?.replace(/not connected/, "").trim())).toEqual([
-      "Materials", "Studies", "Campaign Planner", "Calculations", "Convergence", "EOS", "Electronic Diagnostics", "Evidence", "Reports", "Scientific Settings",
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual([
+      "Materials", "Campaign Planner", "Calculations", "Convergence", "EOS", "Reports", "Evidence",
     ]);
-    expect(screen.getByRole("tab", { name: /Electronic Diagnostics/ }).textContent).toContain("not connected");
     expect(screen.getByRole("tab", { name: /Materials/ }).getAttribute("aria-selected")).toBe("true");
   });
 
@@ -63,16 +61,9 @@ describe("navigation", () => {
     const first = screen.getByRole("tab", { name: /Materials/ });
     first.focus();
     fireEvent.keyDown(first, { key: "ArrowDown" });
-    expect(screen.getByRole("tab", { name: /Studies/ }).getAttribute("aria-selected")).toBe("true");
-    fireEvent.keyDown(screen.getByRole("tab", { name: /Studies/ }), { key: "End" });
-    expect(screen.getByRole("tab", { name: /Scientific Settings/ }).getAttribute("aria-selected")).toBe("true");
-  });
-
-  it("does not offer any operation in a section that is not connected", () => {
-    render(<ScientificWorkbench language="en" structure={undefined} />);
-    fireEvent.click(screen.getByRole("tab", { name: /Electronic Diagnostics/ }));
-    expect(screen.getByText(/not connected in this version/)).toBeTruthy();
-    expect(within(screen.getByRole("tabpanel")).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByRole("tab", { name: /Campaign Planner/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("tab", { name: /Campaign Planner/ }), { key: "End" });
+    expect(screen.getByRole("tab", { name: /Evidence/ }).getAttribute("aria-selected")).toBe("true");
   });
 });
 

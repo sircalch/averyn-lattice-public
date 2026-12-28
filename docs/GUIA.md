@@ -20,6 +20,8 @@ Si cierras sin guardar, al volver a entrar la aplicación puede ofrecer **Restau
 
 - Para escribir una distancia sobre la imagen: **Medir → Medir distancia**, elige dos átomos y pulsa **Anotar en la imagen**. Puedes añadir varias; salen en el PNG.
 
+- **Nombrar átomo** escribe el nombre del átomo seleccionado sobre la imagen. **Mirar por** pone la vista a lo largo de un eje, y **Guardar ángulo** permite repetir la misma vista en otra figura.
+
 ## Desinstalar
 
 **Configuración → Aplicaciones → Averyn Lattice → Desinstalar.** Tus proyectos guardados no se borran.
