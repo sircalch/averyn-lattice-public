@@ -1,5 +1,7 @@
 # Averyn Lattice (beta)
 
+[![tests](https://github.com/sircalch/averyn-lattice-public/actions/workflows/tests.yml/badge.svg)](https://github.com/sircalch/averyn-lattice-public/actions/workflows/tests.yml)
+
 [English](README.md) · **Español**
 
 Programa de escritorio para Windows que sirve para abrir, ver, editar y convertir estructuras atómicas en tu propio equipo. Tus archivos no se suben a ningún servidor.

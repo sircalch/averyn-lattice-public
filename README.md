@@ -1,5 +1,7 @@
 # Averyn Lattice (beta)
 
+[![tests](https://github.com/sircalch/averyn-lattice-public/actions/workflows/tests.yml/badge.svg)](https://github.com/sircalch/averyn-lattice-public/actions/workflows/tests.yml)
+
 **English** · [Español](README.es.md)
 
 A Windows desktop program to open, view, edit and convert atomic structures on your own computer. Your files are not uploaded to any server.
