@@ -23,13 +23,15 @@ import {
   type Material,
 } from "three";
 import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
+import type { Bond } from "../core/bonds";
+import { placeLabels } from "../core/labelLayout";
 import { elementColor } from "../core/elements";
 import { sharedPositionGroups } from "../core/occupancy";
 import type { AtomicSite, StructureData, Vec3 } from "../core/structure";
 
 interface Props {
   /** Bonds by distance to draw, when the user turns them on. */
-  readonly bonds?: readonly (readonly [AtomicSite, AtomicSite])[] | undefined;
+  readonly bonds?: readonly Bond[] | undefined;
   readonly distances?: readonly { readonly from: Vec3; readonly to: Vec3; readonly text: string }[];
   readonly structure: StructureData;
   readonly selectedId: string | undefined;
@@ -137,6 +139,27 @@ function textSprite(text: string): Sprite {
   sprite.renderOrder = 10;
   sprite.userData.labelAspect = map ? canvas.width / canvas.height : 4;
   return sprite;
+}
+
+// Runs after the view is set: which labels touch depends on the angle and the zoom.
+function layoutLabels(runtime: ViewportRuntime, width: number, height: number) {
+  const sprites = runtime.root.children.filter((child): child is Sprite => Array.isArray(child.userData.anchors));
+  if (!sprites.length) return;
+  const labelPixels = height * 0.045;
+  const placements = placeLabels(sprites.map((sprite) => ({
+    anchors: (sprite.userData.anchors as Vector3[]).map((anchor) => {
+      const point = anchor.clone().applyMatrix4(runtime.root.matrixWorld).project(runtime.camera);
+      return { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2 };
+    }),
+    width: labelPixels * (sprite.userData.labelAspect as number),
+    height: labelPixels,
+  })));
+  sprites.forEach((sprite, index) => {
+    const { anchor, lift } = placements[index]!;
+    sprite.position.copy((sprite.userData.anchors as Vector3[])[anchor]!);
+    sprite.center.set(0.5, 0.5 - lift);
+  });
+  runtime.root.updateMatrixWorld(true);
 }
 
 function disposeGroup(root: Group) {
@@ -333,14 +356,15 @@ export function InstancedStructureViewport({
       // Each half of a bond takes the colour of its atom.
       const explicit = new Set((structure.connections ?? []).map((item) => [item.atomA, item.atomB].sort().join("|")));
       const halves = new Map<string, (readonly [Vector3, Vector3])[]>();
-      for (const [first, second] of bonds) {
-        if (explicit.has([first.id, second.id].sort().join("|"))) continue;
+      for (const [first, second, shift] of bonds) {
+        if (!shift && explicit.has([first.id, second.id].sort().join("|"))) continue;
         const a = centred(first.position);
         const b = centred(second.position);
-        const middle = a.clone().add(b).multiplyScalar(0.5);
-        for (const [site, end] of [[first, a], [second, b]] as const) {
+        // Across a cell boundary each atom gets a half stick pointing at the other's periodic image.
+        const half = (shift ? b.clone().add(new Vector3(...shift)) : b.clone()).sub(a).multiplyScalar(0.5);
+        for (const [site, start, end] of [[first, a, a.clone().add(half)], [second, b, b.clone().sub(half)]] as const) {
           const list = halves.get(site.element) ?? [];
-          list.push([end, middle]);
+          list.push([start, end]);
           halves.set(site.element, list);
         }
       }
@@ -354,6 +378,8 @@ export function InstancedStructureViewport({
         const count = Math.max(3, Math.round(a.distanceTo(b) / 0.3));
         for (let index = 0; index < count; index += 1) dashes.push([a.clone().lerp(b, index / count), a.clone().lerp(b, (index + 0.55) / count)]);
         const sprite = textSprite(label);
+        // Places along the line where the label may sit, the middle first.
+        sprite.userData.anchors = [0.5, 0.3, 0.7, 0.15, 0.85].map((t) => a.clone().lerp(b, t));
         sprite.position.copy(a).add(b).multiplyScalar(0.5);
         root.add(sprite);
       }
@@ -517,6 +543,7 @@ function renderRuntime(runtime: ViewportRuntime, yaw: number, pitch: number, zoo
     if (aspectRatio) child.scale.set(labelHeight * aspectRatio, labelHeight, 1);
   }
   runtime.root.updateMatrixWorld(true);
+  layoutLabels(runtime, width, height);
   runtime.renderer.setSize(width, height, false);
   runtime.camera.updateMatrixWorld();
   runtime.pickGrid.clear();

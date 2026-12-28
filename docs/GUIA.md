@@ -14,7 +14,7 @@ Si cierras sin guardar, al volver a entrar la aplicación puede ofrecer **Restau
 ## Trayectorias y enlaces
 
 - Un XYZ con varios cuadros (por ejemplo, una optimización) se abre en el **último**. Encima de la vista puedes ir al primero, al último o a cualquiera. Las medidas y las exportaciones usan el cuadro que ves.
-- La casilla **Enlaces por distancia** une los átomos separados menos que la suma de sus radios covalentes más 0.4 Å. Es una ayuda visual: aparece en la imagen PNG, pero no se guarda ni se exporta con la estructura. En celdas periódicas no dibuja enlaces que crucen el borde.
+- La casilla **Enlaces por distancia** une los átomos separados menos que la suma de sus radios covalentes más 0.4 Å. Es una ayuda visual: aparece en la imagen PNG, pero no se guarda ni se exporta con la estructura. En celdas periódicas también une átomos a través del borde: cada uno muestra medio enlace hacia la celda vecina.
 
 - La casilla **Ocultar hidrógenos** los quita solo del dibujo y de la imagen PNG; las medidas y las exportaciones los conservan.
 

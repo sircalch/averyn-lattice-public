@@ -38,7 +38,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     const second = structure.sites.find((site) => site.id === secondId);
     return first && second ? [{ from: first.position, to: second.position, text: `${distanceAngstrom(first.position, second.position).toFixed(3)} Å` }] : [];
   }), [distancePairs, structure.sites]);
-  const bonds = useMemo(() => showBonds ? bondsByDistance(structure.sites) : undefined, [showBonds, structure.sites]);
+  const bonds = useMemo(() => showBonds ? bondsByDistance(structure.sites, structure.cell, structure.pbc) : undefined, [showBonds, structure.sites, structure.cell, structure.pbc]);
   const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
   const drag = useRef<{ x: number; y: number; moved: boolean; mode: "rotate" | "pan" } | undefined>(undefined);
   const suppressAtomClick = useRef(false);
