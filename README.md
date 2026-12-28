@@ -22,7 +22,7 @@ Open source under [Apache-2.0](LICENSE).
    The result must match [SHA256SUMS.txt](docs/SHA256SUMS.txt), ignoring letter case. If it does not, do not run it.
 3. Run it. Because the installer is unsigned, Windows will show **"Windows protected your PC"** with "Unknown publisher". If the hash matches, click **More info** and then **Run anyway**.
 
-Then follow the [getting started guide](docs/GUIDE.md).
+Then follow the [getting started guide](docs/GUIDE.md). Everything else is in the [user manual](docs/MANUAL.md).
 
 ## What it does
 

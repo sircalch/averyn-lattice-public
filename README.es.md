@@ -22,7 +22,7 @@ Código abierto bajo [Apache-2.0](LICENSE).
    El resultado debe coincidir con el de [SHA256SUMS.txt](docs/SHA256SUMS.txt), sin distinguir mayúsculas. Si no coincide, no lo ejecutes.
 3. Ejecútalo. Como el instalador no está firmado, Windows mostrará **«Windows protegió su PC»** con «Editor desconocido». Si el hash coincide, pulsa **Más información** y después **Ejecutar de todas formas**.
 
-Sigue la [guía de inicio](docs/GUIA.md).
+Sigue la [guía de inicio](docs/GUIA.md). Todo lo demás está en el [manual](docs/MANUAL.es.md).
 
 ## Qué hace
 
