@@ -8,7 +8,7 @@ Código abierto bajo [Apache-2.0](LICENSE).
 
 ## Descargar
 
-1. Abre la sección **Releases** de este repositorio y descarga `Averyn.Lattice_0.3.1_x64-setup.exe` (unos 3 MB).
+1. Abre la sección **Releases** de este repositorio y descarga `Averyn.Lattice_0.4.0_x64-setup.exe` (unos 3 MB).
 2. Comprueba el archivo antes de abrirlo. En PowerShell, dentro de la carpeta de descargas:
 
    ```powershell
