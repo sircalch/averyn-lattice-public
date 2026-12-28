@@ -1,49 +1,52 @@
 # Averyn Lattice (beta)
 
-Programa de escritorio para Windows que sirve para abrir, ver, editar y convertir estructuras atómicas en tu propio equipo. Tus archivos no se suben a ningún servidor.
+**English** · [Español](README.es.md)
 
-Código abierto bajo [Apache-2.0](LICENSE).
+A Windows desktop program to open, view, edit and convert atomic structures on your own computer. Your files are not uploaded to any server.
 
-> Es una versión beta, sin firma digital y sin validación científica independiente. Conserva copias de tus archivos y comprueba los resultados antes de usarlos.
+Open source under [Apache-2.0](LICENSE).
 
-## Descargar
+> This is a beta: it is not digitally signed and has not been independently validated scientifically. Keep copies of your files and check results before using them.
 
-1. Abre la sección **Releases** de este repositorio y descarga `Averyn.Lattice_0.5.0_x64-setup.exe` (unos 3 MB).
-2. Comprueba el archivo antes de abrirlo. En PowerShell, dentro de la carpeta de descargas:
+## Download
+
+1. Open this repository's **Releases** section and download `Averyn.Lattice_0.5.0_x64-setup.exe` (about 3 MB).
+2. Check the file before opening it. In PowerShell, inside your downloads folder:
 
    ```powershell
    Get-FileHash .\Averyn*setup.exe -Algorithm SHA256
    ```
 
-   El resultado debe coincidir con el de [SHA256SUMS.txt](docs/SHA256SUMS.txt), sin distinguir mayúsculas. Si no coincide, no lo ejecutes.
-3. Ejecútalo. Como el instalador no está firmado, Windows mostrará **«Windows protegió su PC»** con «Editor desconocido». Si el hash coincide, pulsa **Más información** y después **Ejecutar de todas formas**.
+   The result must match [SHA256SUMS.txt](docs/SHA256SUMS.txt), ignoring letter case. If it does not, do not run it.
+3. Run it. Because the installer is unsigned, Windows will show **"Windows protected your PC"** with "Unknown publisher". If the hash matches, click **More info** and then **Run anyway**.
 
-Sigue la [guía de inicio](docs/GUIA.md).
+Then follow the [getting started guide](docs/GUIDE.md).
 
-## Qué hace
+## What it does
 
-- Abre CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF V2000 y paquetes RO-Crate ZIP v1.
-- Muestra la estructura en 3D, con inspector de celda y átomos.
-- Edita átomos, genera superceldas, deshace y rehace.
-- Mide distancias y ángulos.
-- Guarda proyectos y exporta. Algunos formatos pierden información al convertir.
-- Cálculos ASE/EMT: **experimentales** y opcionales. Requieren crear un entorno de cálculo que descarga paquetes de terceros.
+- Opens CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF V2000 and RO-Crate ZIP v1 packages.
+- Shows the structure in 3D, with a cell and atom inspector.
+- Edits atoms, builds supercells, with undo and redo.
+- Measures distances and angles.
+- Makes figures: bonds by distance, coordination polyhedra, distance and atom labels, views along an axis, and a 4000 px PNG.
+- Saves projects and exports. Some formats lose information on conversion; see [FORMATS.md](docs/FORMATS.md).
+- ASE/EMT calculations: **experimental** and optional. They require creating a calculation environment that downloads third-party packages.
 
-## Requisitos
+## Requirements
 
-- Windows de 64 bits. Probado en Windows 11; no se ha probado en Windows 10.
-- Microsoft Edge WebView2 (incluido en Windows 11). Si falta, el instalador lo descarga y necesita internet.
-- No pide permisos de administrador.
+- 64-bit Windows. Tested on Windows 11; not tested on Windows 10.
+- Microsoft Edge WebView2 (included in Windows 11). If it is missing, the installer downloads it and needs an internet connection.
+- No administrator rights needed.
 
-El instalador y el desinstalador están en inglés. La aplicación está en español y en inglés.
+The installer and uninstaller are in English. The application is in Spanish and English (**ES / EN** button).
 
-## Informar de un error
+## Reporting a problem
 
-Abre una incidencia en la pestaña **Issues**. Las incidencias son públicas: no adjuntes datos confidenciales ni sin publicar.
+Open an issue in the **Issues** tab. Issues are public: do not attach confidential or unpublished data.
 
-## Compilar desde el código
+## Building from source
 
-Requiere Node 22 o 24, Rust y las herramientas de compilación de C++ de Microsoft.
+Requires Node 22 or 24, Rust and the Microsoft C++ build tools.
 
 ```powershell
 npm ci
@@ -51,22 +54,18 @@ npm test
 npm run tauri build -- --bundles nsis
 ```
 
-Algunas pruebas se omiten porque necesitan datos de investigación que no se publican.
+Some tests are skipped because they need research data that is not published.
 
-## Cómo citar
+## How to cite
 
-Si usas Averyn Lattice en un trabajo, cítalo con los datos de [CITATION.cff](CITATION.cff) e indica la versión.
+If you use Averyn Lattice in your work, cite it with the data in [CITATION.cff](CITATION.cff) and state the version.
 
-DOI de la versión 0.5.0 beta: [10.5281/zenodo.25731711](https://doi.org/10.5281/zenodo.25731711). DOI que siempre apunta a la última versión: [10.5281/zenodo.25650402](https://doi.org/10.5281/zenodo.25650402).
+DOI of version 0.5.0 beta: [10.5281/zenodo.25731711](https://doi.org/10.5281/zenodo.25731711). DOI that always points to the latest version: [10.5281/zenodo.25650402](https://doi.org/10.5281/zenodo.25650402).
 
-## Apoyar el proyecto
+## Supporting the project
 
-Averyn Lattice es gratuito. Si te sirve, puedes apoyar su mantenimiento con un donativo en [Ko-fi](https://ko-fi.com/andresmonreal). Donar es voluntario y no desbloquea funciones.
+Averyn Lattice is free. If it is useful to you, you can support its maintenance with a donation on [Ko-fi](https://ko-fi.com/andresmonreal). Donating is voluntary and unlocks no features.
 
-## Licencia
+## License
 
-[Apache-2.0](LICENSE): uso, modificación y redistribución libres, conservando los avisos. No incluye derechos sobre el nombre ni el logotipo. Los datos de ejemplo conservan sus propias condiciones. Los avisos de terceros se instalan con el programa (`THIRD_PARTY_NOTICES.txt`).
-
----
-
-**English.** Averyn Lattice 0.1 beta is a free Windows desktop tool to view, edit and convert atomic structures locally. It is unsigned (SmartScreen: *More info* → *Run anyway*, after checking the SHA-256) and not independently validated. It is open source (Apache-2.0); please cite it if you use it. Report problems in **Issues**, which are public.
+[Apache-2.0](LICENSE): free to use, modify and redistribute, keeping the notices. It grants no rights to the name or logo. Sample data keep their own terms. Third-party notices are installed with the program (`THIRD_PARTY_NOTICES.txt`).

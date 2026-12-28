@@ -1,5 +1,7 @@
 # Guía de inicio (5 minutos)
 
+[English](GUIDE.md) · **Español**
+
 Usa el ejemplo [fcc-al.extxyz](ejemplo/fcc-al.extxyz): aluminio fcc, con un átomo en la celda primitiva. Ábrelo y pulsa el botón de descarga del archivo.
 
 1. **Abrir.** Inicia Averyn Lattice desde el menú Inicio y pulsa **Abrir estructura**. Verás 1 átomo y una celda de 2.864 Å de lado.
