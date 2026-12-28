@@ -18,7 +18,7 @@ const labels = {
   en: { rotateLeft: "Rotate left", rotateRight: "Rotate right", pan: "Pan view", reset: "Fit and center", savePng: "Save PNG image", zoom: "Zoom", view: "3D structure view", rotateHint: "Drag to rotate · select an atom · use the list for keyboard navigation", panHint: "Drag to pan · select an atom · use the list for keyboard navigation", representation: "Representation", spaceFilling: "Space filling", ballAndStick: "Ball and stick", wireframe: "Wireframe", renderer: "Renderer", instanced: "Instanced 3D (WebGL)", svg: "Compatible SVG" },
 } as const;
 
-export function StructureViewport({ structure, selectedId, onSelect, language }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
@@ -26,6 +26,11 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
   const [panMode, setPanMode] = useState(false);
   const [representation, setRepresentation] = useState<"space-filling" | "ball-and-stick" | "wireframe">("space-filling");
   const [showBonds, setShowBonds] = useState(false);
+  const [hideHydrogens, setHideHydrogens] = useState(false);
+  // Display only: measurements, edits and exports keep every site.
+  const canHide = useMemo(() => fullStructure.sites.some((site) => site.element === "H") && fullStructure.sites.some((site) => site.element !== "H"), [fullStructure.sites]);
+  const structure = useMemo(() => hideHydrogens && canHide ? { ...fullStructure, sites: fullStructure.sites.filter((site) => site.element !== "H") } : fullStructure, [fullStructure, hideHydrogens, canHide]);
+  const hiddenCount = fullStructure.sites.length - structure.sites.length;
   const bonds = useMemo(() => showBonds ? bondsByDistance(structure.sites) : undefined, [showBonds, structure.sites]);
   const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
   const drag = useRef<{ x: number; y: number; moved: boolean; mode: "rotate" | "pan" } | undefined>(undefined);
@@ -108,6 +113,7 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
         </label>
         <label className="representation-control"><span>{text.representation}</span><select aria-label={text.representation} value={representation} onChange={(event) => setRepresentation(event.target.value as typeof representation)}><option value="space-filling">{text.spaceFilling}</option><option value="ball-and-stick">{text.ballAndStick}</option><option value="wireframe">{text.wireframe}</option></select></label>
         {rendererMode === "instanced" ? <label className="representation-control"><input type="checkbox" checked={showBonds} onChange={(event) => { setShowBonds(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{language === "es" ? "Enlaces por distancia" : "Bonds by distance"}</span></label> : null}
+        {canHide ? <label className="representation-control"><input type="checkbox" checked={hideHydrogens} onChange={(event) => setHideHydrogens(event.target.checked)} /><span>{language === "es" ? "Ocultar hidrógenos" : "Hide hydrogens"}</span></label> : null}
         <label className="representation-control"><span>{text.renderer}</span><select aria-label={text.renderer} value={rendererMode} onChange={(event) => setRendererMode(event.target.value as typeof rendererMode)}><option value="instanced">{text.instanced}</option><option value="svg">{text.svg}</option></select></label>
       </div>
       {rendererMode === "instanced" ? (
@@ -189,6 +195,9 @@ export function StructureViewport({ structure, selectedId, onSelect, language }:
       {bonds && rendererMode === "instanced" ? <p className="muted-line" role="status">{language === "es"
         ? `${bonds.length} enlaces dibujados por distancia (radios covalentes + 0.4 Å). Son una ayuda visual: no se guardan ni se exportan.`
         : `${bonds.length} bonds drawn by distance (covalent radii + 0.4 Å). A display aid: they are not saved or exported.`}</p> : null}
+      {hiddenCount ? <p className="muted-line" role="status">{language === "es"
+        ? `${hiddenCount} hidrógenos ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
+        : `${hiddenCount} hydrogens hidden in the view and image only. Measurements and exports keep them.`}</p> : null}
       <div className="viewport-caption"><span className="atom-legend"><i />{language === "es" ? "Átomo" : "Atom"}</span>{structure.connections?.length ? <span className="connection-legend">{structure.connections.some((edge) => edge.bondOrder !== undefined) ? (language === "es" ? "Órdenes de enlace CTfile explícitos; no validados" : "Explicit CTfile bond orders; not validated") : (language === "es" ? "Conectividad PDB · tipo no especificado" : "PDB connectivity · type unspecified")}</span> : null}<span id="structure-viewport-hint">{panMode ? text.panHint : text.rotateHint}</span></div>
     </section>
   );
