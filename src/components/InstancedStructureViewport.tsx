@@ -254,7 +254,7 @@ export function InstancedStructureViewport({
     runtime.instances.clear();
 
     const corners = cellCorners(structure);
-    const points: Vec3[] = [...structure.sites.map((site) => site.position), ...corners];
+    const points: Vec3[] = [...structure.sites.map((site) => site.position), ...corners, ...(polyhedra ?? []).flatMap((item) => item.ligands.map((ligand) => ligand.position))];
     const min: [number, number, number] = [Infinity, Infinity, Infinity];
     const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     for (const point of points) for (let axis = 0; axis < 3; axis += 1) {
