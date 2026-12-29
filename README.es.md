@@ -12,7 +12,7 @@ Código abierto bajo [Apache-2.0](LICENSE).
 
 ## Descargar
 
-1. Abre la sección **Releases** de este repositorio y descarga `Averyn.Lattice_0.7.0_x64-setup.exe` (unos 3 MB).
+1. Abre la sección **Releases** de este repositorio y descarga `Averyn.Lattice_0.8.0_x64-setup.exe` (unos 3 MB).
 2. Comprueba el archivo antes de abrirlo. En PowerShell, dentro de la carpeta de descargas:
 
    ```powershell
@@ -26,7 +26,7 @@ Sigue la [guía de inicio](docs/GUIA.md). Todo lo demás está en el [manual](do
 
 ## Qué hace
 
-- Abre CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF V2000, salidas de ORCA y Gaussian (solo geometrías) y paquetes RO-Crate ZIP v1.
+- Abre CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF V2000, salidas de ORCA y Gaussian (geometrías y sus energías) y paquetes RO-Crate ZIP v1.
 - Muestra la estructura en 3D, con inspector de celda y átomos.
 - Edita átomos, genera superceldas, deshace y rehace.
 - Mide distancias y ángulos.
