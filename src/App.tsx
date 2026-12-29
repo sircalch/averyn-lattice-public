@@ -212,7 +212,7 @@ export default function App() {
   const [measurementMode, setMeasurementMode] = useState<MeasurementMode>();
   const [measurementIds, setMeasurementIds] = useState<string[]>([]);
   // Distances written on the 3D view. Tied to the loaded file so they never carry over to another one.
-  const [annotations, setAnnotations] = useState<{ source: string; pairs: (readonly [string, string])[] }>({ source: "", pairs: [] });
+  const [annotations, setAnnotations] = useState<{ source: string; pairs: (readonly string[])[] }>({ source: "", pairs: [] });
   const [usePeriodicImages, setUsePeriodicImages] = useState(false);
   const [groupSiteIds, setGroupSiteIds] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -331,8 +331,9 @@ export default function App() {
   const annotateMeasurement = () => {
     const [first, second] = measurementIds;
     if (!structure || !first || !second) return;
-    if (annotatedPairs.some((pair) => pair.includes(first) && pair.includes(second))) return;
-    setAnnotations({ source: structure.sourceText, pairs: [...annotatedPairs, [first, second]] });
+    // Two atoms make a distance, three an angle whose vertex is the middle one.
+    if (annotatedPairs.some((item) => item.length === measurementIds.length && measurementIds.every((id) => item.includes(id)) && (item.length === 2 || item[1] === measurementIds[1]))) return;
+    setAnnotations({ source: structure.sourceText, pairs: [...annotatedPairs, [...measurementIds]] });
   };
   const toggleGroupSite = (id: string) => setGroupSiteIds((current) => current.includes(id) ? current.filter((siteId) => siteId !== id) : [...current, id]);
   let measurementResult: { value: string; labels: string } | undefined;
@@ -1013,7 +1014,7 @@ export default function App() {
                 {measurementMode && <p className="measurement-prompt" role="status">{language === "es" ? `Selecciona ${measurementMode === "distance" ? "2 átomos" : "3 átomos; el segundo es el vértice"} en la vista o lista (${measurementIds.length}/${measurementMode === "distance" ? 2 : 3}).` : `Select ${measurementMode === "distance" ? "2 atoms" : "3 atoms; the second is the vertex"} in the view or list (${measurementIds.length}/${measurementMode === "distance" ? 2 : 3}).`}</p>}
                 {measurementError && <p className="coordinate-error" role="alert">{measurementError}</p>}
                 {measurementResult && <p className="measurement-result" role="status"><strong>{measurementResult.value}</strong><span>{measurementResult.labels}</span></p>}
-                {measurementResult && measurementIds.length === 2 && (usePeriodicImages
+                {measurementResult && (usePeriodicImages
                   ? <p className="muted-line">{language === "es" ? "Las distancias entre imágenes periódicas no se pueden anotar en la vista." : "Distances between periodic images cannot be drawn on the view."}</p>
                   : <button className="button button-secondary" type="button" onClick={annotateMeasurement}>{language === "es" ? "Anotar en la imagen" : "Label on image"}</button>)}
                 {annotatedPairs.length ? <button className="text-button" type="button" onClick={() => setAnnotations({ source: "", pairs: [] })}>{language === "es" ? `Quitar anotaciones (${annotatedPairs.length})` : `Remove labels (${annotatedPairs.length})`}</button> : null}

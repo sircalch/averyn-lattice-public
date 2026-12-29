@@ -48,14 +48,15 @@ These change only the drawing and the PNG image. They are not saved or exported 
 
 - **Bonds by distance** joins atoms closer than the sum of their covalent radii plus 0.4 Å, also across periodic boundaries. It is a drawing aid, not a calculation of chemical bonding.
 - **Polyhedra** draws the coordination polyhedron around each metal (also Si, and P, S, As or Se surrounded by O or F) with 4 to 16 non-metal neighbours, hydrogen not counted. A square-planar site appears as a flat square. Check that the neighbours are the ones you expect.
-- **Hide hydrogens** removes them from the drawing only.
+- **Hide hydrogens** removes them from the drawing only. **Visible atoms** does the same for each other element; polyhedra stay even if their corner atoms are hidden.
+- **Polyhedra of** (when there are several kinds) chooses which metals get a polyhedron.
 
 ![Labels on the image](images/en/05-labels.png)
 
-- **Distance labels:** measure a distance, then click **Label on image**.
+- **Distance and angle labels:** measure, then click **Label on image**. An angle is drawn with its two arms and an arc.
 - **Label atom** writes the selected atom's name; the button next to it removes all names.
 - **Save angle** and **Use saved angle** repeat the same view in another figure or another structure.
-- **Save PNG image** writes a 4000 px wide image on a white background.
+- **Save PNG image** writes the current view. **Size** sets its long side (1000, 2000 or 4000 px) and **Background** is white or transparent.
 
 ## 5. Measuring
 

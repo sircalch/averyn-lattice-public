@@ -22,4 +22,20 @@ describe("distance labels", () => {
     open("n2.xyz", "2\nn2\nN 0 0 0\nN 1.098 0 0\n");
     await waitFor(() => expect(measure().queryByText(/Quitar anotaciones|Remove labels/)).toBeNull());
   });
+
+  it("keeps an angle apart from the distance between two of its atoms", async () => {
+    const { container } = render(<App />);
+    const file = new File(["3\nwater\nO 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n"], "water.xyz");
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+    await screen.findByText(/^(Medir ángulo|Measure angle)$/);
+    const measure = () => within(container.querySelector("#tool-panel-measure") as HTMLElement);
+    const annotate = async (button: RegExp, atoms: number[]) => {
+      fireEvent.click(measure().getByText(button));
+      for (const index of atoms) fireEvent.click(container.querySelectorAll<HTMLElement>(".atom-list-row")[index]!);
+      fireEvent.click(await measure().findByText(/Anotar en la imagen|Label on image/));
+    };
+    await annotate(/^(Medir ángulo|Measure angle)$/, [1, 0, 2]);
+    await annotate(/^(Medir distancia|Measure distance)$/, [1, 0]);
+    expect(measure().getByText(/(Quitar anotaciones|Remove labels) \(2\)/)).toBeTruthy();
+  });
 });

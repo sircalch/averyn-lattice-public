@@ -48,14 +48,15 @@ Cambian solo el dibujo y la imagen PNG. No se guardan ni se exportan con la estr
 
 - **Enlaces por distancia** une los átomos separados menos que la suma de sus radios covalentes más 0.4 Å, también a través de los bordes periódicos. Es una ayuda para dibujar, no un cálculo de enlaces químicos.
 - **Poliedros** dibuja el poliedro de coordinación alrededor de cada metal (también Si, y P, S, As o Se rodeados de O o F) con 4 a 16 vecinos no metálicos, sin contar hidrógenos. Un sitio cuadrado plano aparece como un cuadrado. Revisa que los vecinos sean los que esperas.
-- **Ocultar hidrógenos** los quita solo del dibujo.
+- **Ocultar hidrógenos** los quita solo del dibujo. **Átomos visibles** hace lo mismo con cada uno de los demás elementos; los poliedros se conservan aunque ocultes los átomos de sus vértices.
+- **Poliedros de** (cuando hay varios tipos) elige qué metales llevan poliedro.
 
 ![Etiquetas sobre la imagen](images/es/05-labels.png)
 
-- **Distancias sobre la imagen:** mide una distancia y pulsa **Anotar en la imagen**.
+- **Distancias y ángulos sobre la imagen:** mide y pulsa **Anotar en la imagen**. El ángulo se dibuja con sus dos lados y un arco.
 - **Nombrar átomo** escribe el nombre del átomo seleccionado; el botón de al lado quita todos.
 - **Guardar ángulo** y **Usar ángulo guardado** repiten la misma vista en otra figura o estructura.
-- **Guardar imagen PNG** crea una imagen de 4000 px de ancho con fondo blanco.
+- **Guardar imagen PNG** crea la imagen de la vista actual. **Tamaño** fija su lado largo (1000, 2000 o 4000 px) y **Fondo** puede ser blanco o transparente.
 
 ## 5. Medir
 

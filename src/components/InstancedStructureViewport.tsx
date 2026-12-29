@@ -1,3 +1,4 @@
+import { angleArc } from "../core/angleArc";
 import { useEffect, useRef } from "react";
 import {
   AmbientLight,
@@ -39,6 +40,9 @@ interface Props {
   readonly distances?: readonly { readonly from: Vec3; readonly to: Vec3; readonly text: string }[];
   readonly names?: readonly { readonly at: Vec3; readonly text: string }[];
   readonly polyhedra?: readonly Polyhedron[] | undefined;
+  readonly angles?: readonly { readonly from: Vec3; readonly vertex: Vec3; readonly to: Vec3; readonly text: string }[];
+  /** Elements not drawn; their atoms are already absent from `structure`. */
+  readonly hiddenElements?: readonly string[];
   readonly structure: StructureData;
   readonly selectedId: string | undefined;
   readonly representation: "space-filling" | "ball-and-stick" | "wireframe";
@@ -53,7 +57,12 @@ interface Props {
   readonly onPan: (dx: number, dy: number, width: number, height: number) => void;
   readonly onUnavailable: () => void;
   /** Filled with a function that renders the current view to a high-resolution PNG. */
-  readonly captureRef?: MutableRefObject<(() => Promise<Blob | null>) | null>;
+  readonly captureRef?: MutableRefObject<((options?: CaptureOptions) => Promise<Blob | null>) | null>;
+}
+
+export interface CaptureOptions {
+  readonly longSide?: number;
+  readonly transparent?: boolean;
 }
 
 /** Long side of an exported figure, in pixels (about 13 in at 300 dpi). */
@@ -78,6 +87,8 @@ interface ViewportRuntime {
   readonly pickGrid: Map<string, PickPoint[]>;
   readonly pickCellPixels: number;
   span: number;
+  /** Distance from the rotation centre to the farthest thing drawn: it fits at any angle. */
+  reach: number;
   readonly center: Vector3;
 }
 
@@ -181,7 +192,7 @@ function disposeGroup(root: Group) {
 
 export function InstancedStructureViewport({
   structure, selectedId, representation, yaw, pitch, zoom, pan, panMode, language,
-  onSelect, onRotate, onPan, onUnavailable, captureRef, bonds, distances, names, polyhedra,
+  onSelect, onRotate, onPan, onUnavailable, captureRef, bonds, distances, names, polyhedra, angles, hiddenElements,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ViewportRuntime | null>(null);
@@ -198,7 +209,7 @@ export function InstancedStructureViewport({
     if (!canvas) return;
     let runtime: ViewportRuntime;
     try {
-      const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+      const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setClearColor(SCREEN_CLEAR_COLOR, 1);
       const scene = new Scene();
@@ -214,7 +225,7 @@ export function InstancedStructureViewport({
       scene.add(fillLight);
       runtime = {
         renderer, scene, camera, root, meshes: new Map(), instances: new Map(),
-        pickGrid: new Map(), pickCellPixels: 32, span: 1, center: new Vector3(),
+        pickGrid: new Map(), pickCellPixels: 32, span: 1, reach: 1, center: new Vector3(),
       };
       runtimeRef.current = runtime;
 
@@ -264,6 +275,8 @@ export function InstancedStructureViewport({
     const center = new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
     const span = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 1);
     runtime.span = span;
+    // Half the diagonal of what is drawn, not of its box: a sphere around the centre holds every rotation.
+    runtime.reach = Math.max(...points.map((point) => center.distanceTo(new Vector3(point[0], point[1], point[2]))), 0) + Math.max(span * 0.04, 0.4);
     runtime.center.copy(center);
     const radiusScale = representation === "space-filling" ? 0.04 : representation === "ball-and-stick" ? 0.036 : 0.013;
     // Smooth spheres for figures; fewer facets only when there are thousands of atoms.
@@ -390,7 +403,7 @@ export function InstancedStructureViewport({
         triangles.set(element, list);
         // Corners that fall outside the cell still show their atom.
         ligands.forEach((ligand, index) => {
-          if (!ligand.image) return;
+          if (!ligand.image || hiddenElements?.includes(ligand.element)) return;
           const list = images.get(ligand.element) ?? new Map<string, Vector3>();
           list.set(corners[index]!.toArray().map((value) => value.toFixed(3)).join(","), corners[index]!);
           images.set(ligand.element, list);
@@ -426,6 +439,26 @@ export function InstancedStructureViewport({
       }
       root.add(cylinderSegments(dashes, 0.04, 0x14202a));
     }
+    if (angles?.length) {
+      const dashes: (readonly [Vector3, Vector3])[] = [];
+      const arcs: (readonly [Vector3, Vector3])[] = [];
+      for (const { from, vertex, to, text: label } of angles) {
+        const arc = angleArc(from, vertex, to);
+        for (const end of [from, to]) {
+          const a = centred(vertex);
+          const b = centred(end);
+          const count = Math.max(3, Math.round(a.distanceTo(b) / 0.3));
+          for (let index = 0; index < count; index += 1) dashes.push([a.clone().lerp(b, index / count), a.clone().lerp(b, (index + 0.55) / count)]);
+        }
+        for (let index = 0; index < 24; index += 1) arcs.push([centred(arc.point(index / 24)), centred(arc.point((index + 1) / 24))]);
+        const sprite = textSprite(label);
+        sprite.userData.anchors = [0.5, 0.25, 0.75].flatMap((t) => [centred(arc.point(t, 1.7)), centred(arc.point(t, 2.6))]);
+        sprite.position.copy(centred(arc.point(0.5, 1.7)));
+        root.add(sprite);
+      }
+      root.add(cylinderSegments(dashes, 0.04, 0x14202a));
+      root.add(cylinderSegments(arcs, 0.035, 0x14202a));
+    }
     for (const { at, text: name } of names ?? []) {
       const sprite = textSprite(name);
       sprite.userData.anchors = [centred(at)];
@@ -435,7 +468,7 @@ export function InstancedStructureViewport({
       root.add(sprite);
     }
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length);
-  }, [structure, representation, bonds, distances, names, polyhedra]);
+  }, [structure, representation, bonds, distances, names, polyhedra, angles, hiddenElements]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -456,11 +489,11 @@ export function InstancedStructureViewport({
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
-  }, [yaw, pitch, zoom, pan, structure, representation, bonds, distances, names, polyhedra]);
+  }, [yaw, pitch, zoom, pan, structure, representation, bonds, distances, names, polyhedra, angles, hiddenElements]);
 
   useEffect(() => {
     if (!captureRef) return undefined;
-    captureRef.current = () => new Promise<Blob | null>((resolve) => {
+    captureRef.current = (options = {}) => new Promise<Blob | null>((resolve) => {
       const runtime = runtimeRef.current;
       const canvas = canvasRef.current;
       if (!runtime || !canvas) return resolve(null);
@@ -468,10 +501,10 @@ export function InstancedStructureViewport({
       const width = Math.max(1, canvas.clientWidth);
       const height = Math.max(1, canvas.clientHeight);
       const screenRatio = renderer.getPixelRatio();
-      const limit = Math.min(EXPORT_LONG_SIDE_PIXELS, renderer.capabilities.maxTextureSize);
+      const limit = Math.min(options.longSide ?? EXPORT_LONG_SIDE_PIXELS, renderer.capabilities.maxTextureSize);
       renderer.setPixelRatio(limit / Math.max(width, height));
       renderer.setSize(width, height, false);
-      renderer.setClearColor(0xffffff, 1);
+      renderer.setClearColor(0xffffff, options.transparent ? 0 : 1);
       // The selection highlight is a screen aid and does not belong in a figure.
       const selected = selectedIdRef.current ? runtime.instances.get(selectedIdRef.current) : undefined;
       if (selected) paintInstance(runtime, selected, false);
@@ -498,7 +531,8 @@ export function InstancedStructureViewport({
     const cellSize = runtime.pickCellPixels;
     const cellX = Math.floor(x / cellSize);
     const cellY = Math.floor(y / cellSize);
-    const searchCells = Math.ceil((runtime.span * 0.04 * zoom * rect.height / (runtime.span / 0.68) + 5) / cellSize) + 1;
+    const halfHeight = runtime.reach * 1.03 / Math.min(1, rect.width / rect.height);
+    const searchCells = Math.ceil((Math.max(runtime.span * 0.04, 0.34) * zoom * rect.height / (halfHeight * 2) + 5) / cellSize) + 1;
     let best: PickPoint | undefined;
     let bestDistance = Infinity;
     for (let gy = cellY - searchCells; gy <= cellY + searchCells; gy += 1) for (let gx = cellX - searchCells; gx <= cellX + searchCells; gx += 1) {
@@ -571,7 +605,7 @@ function renderRuntime(runtime: ViewportRuntime, yaw: number, pitch: number, zoo
   const width = Math.max(1, canvas.clientWidth);
   const height = Math.max(1, canvas.clientHeight);
   const aspect = width / height;
-  const halfHeight = runtime.span / 0.68 / 2;
+  const halfHeight = runtime.reach * 1.03 / Math.min(1, aspect);
   runtime.camera.left = -halfHeight * aspect;
   runtime.camera.right = halfHeight * aspect;
   runtime.camera.top = halfHeight;

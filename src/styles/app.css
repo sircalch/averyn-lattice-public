@@ -80,6 +80,9 @@ h2 { margin: 0; color: #26373e; font: 700 14px var(--display); letter-spacing: -
 .zoom-control { display: flex; align-items: center; gap: 10px; color: var(--muted); font: 12px var(--mono); }
 .zoom-control input { width: 106px; accent-color: #158675; }
 .representation-control { display: flex; align-items: center; gap: 7px; color: var(--muted); font: 12px var(--mono); }
+.element-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; color: var(--muted); font: 12px var(--mono); }
+.element-toggles legend { float: left; margin-right: 8px; }
+.element-toggles label { display: flex; align-items: center; gap: 4px; }
 .representation-control select { max-width: 150px; height: 26px; border: 1px solid #e5ebec; border-radius: 5px; background: #fff; color: #53666b; font-size: 12px; }
 .structure-svg { display: block; width: 100%; height: auto; min-height: 350px; max-height: 570px; touch-action: none; cursor: grab; }
 .structure-canvas { display: block; width: 100%; height: auto; min-height: 350px; max-height: 570px; aspect-ratio: 760 / 470; touch-action: none; cursor: grab; }

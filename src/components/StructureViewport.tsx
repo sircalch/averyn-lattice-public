@@ -1,20 +1,23 @@
 import { bondsByDistance } from "../core/bonds";
 import { coordinationPolyhedra } from "../core/polyhedra";
 import { viewAlong } from "../core/viewAngles";
-import { distanceAngstrom } from "../core/measurements";
+import { angleDegrees, distanceAngstrom } from "../core/measurements";
 import { Fragment, lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { elementColor } from "../core/elements";
 import { projectStructure } from "../core/viewportProjection";
 import type { StructureData } from "../core/structure";
 
+import type { CaptureOptions } from "./InstancedStructureViewport";
 const InstancedStructureViewport = lazy(() => import("./InstancedStructureViewport").then((module) => ({ default: module.InstancedStructureViewport })));
+
+const EXPORT_SIZES = [1000, 2000, 4000];
 
 interface Props {
   readonly structure: StructureData;
   readonly selectedId: string | undefined;
   readonly onSelect: (id: string) => void;
   readonly language: "es" | "en";
-  readonly distancePairs?: readonly (readonly [string, string])[];
+  readonly distancePairs?: readonly (readonly string[])[];
 }
 
 const labels = {
@@ -43,17 +46,40 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const [representation, setRepresentation] = useState<"space-filling" | "ball-and-stick" | "wireframe">("space-filling");
   const [showBonds, setShowBonds] = useState(false);
   const [hideHydrogens, setHideHydrogens] = useState(false);
-  // Display only: measurements, edits and exports keep every site.
+  // Display only: measurements, edits and exports keep every site. Choices belong to the loaded file.
+  const [hidden, setHidden] = useState<{ source: string; atoms: string[]; polyhedra: string[] }>({ source: "", atoms: [], polyhedra: [] });
+  const current = hidden.source === fullStructure.sourceText;
+  const hiddenElements = useMemo(() => (current ? hidden.atoms : []), [current, hidden.atoms]);
+  const hiddenPolyhedra = useMemo(() => (current ? hidden.polyhedra : []), [current, hidden.polyhedra]);
+  const toggle = (kind: "atoms" | "polyhedra", element: string) => {
+    const lists = { atoms: hiddenElements, polyhedra: hiddenPolyhedra };
+    const list = lists[kind];
+    setHidden({ source: fullStructure.sourceText, ...lists, [kind]: list.includes(element) ? list.filter((item) => item !== element) : [...list, element] });
+  };
+  const elements = useMemo(() => [...new Set(fullStructure.sites.map((site) => site.element))].filter((element) => element !== "H"), [fullStructure.sites]);
   const canHide = useMemo(() => fullStructure.sites.some((site) => site.element === "H") && fullStructure.sites.some((site) => site.element !== "H"), [fullStructure.sites]);
-  const structure = useMemo(() => hideHydrogens && canHide ? { ...fullStructure, sites: fullStructure.sites.filter((site) => site.element !== "H") } : fullStructure, [fullStructure, hideHydrogens, canHide]);
+  const structure = useMemo(() => {
+    const noHydrogen = hideHydrogens && canHide;
+    if (!noHydrogen && !hiddenElements.length) return fullStructure;
+    return { ...fullStructure, sites: fullStructure.sites.filter((site) => !(noHydrogen && site.element === "H") && !hiddenElements.includes(site.element)) };
+  }, [fullStructure, hideHydrogens, canHide, hiddenElements]);
   const hiddenCount = fullStructure.sites.length - structure.sites.length;
-  const distances = useMemo(() => (distancePairs ?? []).flatMap(([firstId, secondId]) => {
+  const distances = useMemo(() => (distancePairs ?? []).filter((item) => item.length === 2).flatMap(([firstId, secondId]) => {
     const first = structure.sites.find((site) => site.id === firstId);
     const second = structure.sites.find((site) => site.id === secondId);
     return first && second ? [{ from: first.position, to: second.position, text: `${distanceAngstrom(first.position, second.position).toFixed(3)} Å` }] : [];
   }), [distancePairs, structure.sites]);
+  const angles = useMemo(() => (distancePairs ?? []).filter((item) => item.length === 3).flatMap((item) => {
+    const [from, vertex, to] = item.map((id) => structure.sites.find((site) => site.id === id)?.position);
+    return from && vertex && to ? [{ from, vertex, to, text: `${angleDegrees(from, vertex, to).toFixed(2)}°` }] : [];
+  }), [distancePairs, structure.sites]);
+  const [background, setBackground] = useState<"white" | "transparent">("white");
+  const [longSide, setLongSide] = useState(EXPORT_SIZES[EXPORT_SIZES.length - 1]!);
   const [showPolyhedra, setShowPolyhedra] = useState(false);
-  const polyhedra = useMemo(() => showPolyhedra ? coordinationPolyhedra(bondsByDistance(structure.sites, structure.cell, structure.pbc)) : undefined, [showPolyhedra, structure.sites, structure.cell, structure.pbc]);
+  // Found among all atoms, so hiding the corner atoms keeps the polyhedra.
+  const allPolyhedra = useMemo(() => showPolyhedra ? coordinationPolyhedra(bondsByDistance(fullStructure.sites, fullStructure.cell, fullStructure.pbc)) : undefined, [showPolyhedra, fullStructure.sites, fullStructure.cell, fullStructure.pbc]);
+  const centres = useMemo(() => [...new Set((allPolyhedra ?? []).map((item) => item.element))], [allPolyhedra]);
+  const polyhedra = useMemo(() => allPolyhedra?.filter((item) => !hiddenPolyhedra.includes(item.element)), [allPolyhedra, hiddenPolyhedra]);
   const [savedView, setSavedView] = useState(readSavedView);
   // Atom names written on the view. Tied to the loaded file, like the distance labels.
   const [named, setNamed] = useState<{ source: string; ids: string[] }>({ source: "", ids: [] });
@@ -91,7 +117,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
   const drag = useRef<{ x: number; y: number; moved: boolean; mode: "rotate" | "pan" } | undefined>(undefined);
   const suppressAtomClick = useRef(false);
-  const capture = useRef<(() => Promise<Blob | null>) | null>(null);
+  const capture = useRef<((options?: CaptureOptions) => Promise<Blob | null>) | null>(null);
   const text = labels[language];
   const projection = useMemo(
     () => rendererMode === "svg" ? projectStructure(structure, 760, 470, yaw, pitch, zoom, pan.x, pan.y, representation) : undefined,
@@ -143,7 +169,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   };
 
   const savePng = async () => {
-    const blob = await capture.current?.();
+    const blob = await capture.current?.({ longSide, transparent: background === "transparent" });
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -163,6 +189,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           <button type="button" aria-label={text.reset} onClick={reset}>{language === "es" ? "Ajustar" : "Fit"}</button>
           {rendererMode === "instanced" ? <button type="button" onClick={() => void savePng()}>{text.savePng}</button> : null}
         </div>
+        {rendererMode === "instanced" ? <label className="representation-control"><span>{language === "es" ? "Fondo" : "Background"}</span><select aria-label={language === "es" ? "Fondo de la imagen" : "Image background"} value={background} onChange={(event) => setBackground(event.target.value as typeof background)}><option value="white">{language === "es" ? "Blanco" : "White"}</option><option value="transparent">{language === "es" ? "Transparente" : "Transparent"}</option></select></label> : null}
+        {rendererMode === "instanced" ? <label className="representation-control"><span>{language === "es" ? "Tamaño" : "Size"}</span><select aria-label={language === "es" ? "Tamaño de la imagen" : "Image size"} value={longSide} onChange={(event) => setLongSide(Number(event.target.value))}>{EXPORT_SIZES.map((size) => <option key={size} value={size}>{size} px</option>)}</select></label> : null}
         <label className="representation-control"><span>{language === "es" ? "Mirar por" : "Look along"}</span><select aria-label={language === "es" ? "Mirar por" : "Look along"} value="" onChange={(event) => lookAlong(event.target.value)}>
           <option value="">—</option>
           {["x", "y", "z", ...(structure.cell ? ["a", "b", "c"] : [])].map((axis) => <option key={axis} value={axis}>{language === "es" ? "Eje " : "Axis "}{axis}</option>)}
@@ -181,6 +209,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
         {rendererMode === "instanced" ? <label className="representation-control"><input type="checkbox" checked={showBonds} onChange={(event) => { setShowBonds(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{language === "es" ? "Enlaces por distancia" : "Bonds by distance"}</span></label> : null}
         {rendererMode === "instanced" ? <label className="representation-control"><input type="checkbox" checked={showPolyhedra} onChange={(event) => { setShowPolyhedra(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{language === "es" ? "Poliedros" : "Polyhedra"}</span></label> : null}
         {canHide ? <label className="representation-control"><input type="checkbox" checked={hideHydrogens} onChange={(event) => setHideHydrogens(event.target.checked)} /><span>{language === "es" ? "Ocultar hidrógenos" : "Hide hydrogens"}</span></label> : null}
+        {elements.length > 1 ? <fieldset className="element-toggles"><legend>{language === "es" ? "Átomos visibles" : "Visible atoms"}</legend>{elements.map((element) => <label key={element}><input type="checkbox" checked={!hiddenElements.includes(element)} disabled={!hiddenElements.includes(element) && elements.length - hiddenElements.length === 1} onChange={() => toggle("atoms", element)} /><span>{element}</span></label>)}</fieldset> : null}
+        {rendererMode === "instanced" && centres.length > 1 ? <fieldset className="element-toggles"><legend>{language === "es" ? "Poliedros de" : "Polyhedra of"}</legend>{centres.map((element) => <label key={element}><input type="checkbox" checked={!hiddenPolyhedra.includes(element)} onChange={() => toggle("polyhedra", element)} /><span>{element}</span></label>)}</fieldset> : null}
         <label className="representation-control"><span>{text.renderer}</span><select aria-label={text.renderer} value={rendererMode} onChange={(event) => setRendererMode(event.target.value as typeof rendererMode)}><option value="instanced">{text.instanced}</option><option value="svg">{text.svg}</option></select></label>
       </div>
       {rendererMode === "instanced" ? (
@@ -201,6 +231,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           captureRef={capture}
           bonds={bonds}
           distances={distances}
+          angles={angles}
+          hiddenElements={hiddenElements}
           names={names}
           polyhedra={polyhedra}
           onUnavailable={disableInstancedRenderer}
@@ -266,8 +298,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
         ? `${bonds.length} enlaces dibujados por distancia (radios covalentes + 0.4 Å). Son una ayuda visual: no se guardan ni se exportan.`
         : `${bonds.length} bonds drawn by distance (covalent radii + 0.4 Å). A display aid: they are not saved or exported.`}</p> : null}
       {hiddenCount ? <p className="muted-line" role="status">{language === "es"
-        ? `${hiddenCount} hidrógenos ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
-        : `${hiddenCount} hydrogens hidden in the view and image only. Measurements and exports keep them.`}</p> : null}
+        ? `${hiddenCount} ${hiddenElements.length ? "átomos" : "hidrógenos"} ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
+        : `${hiddenCount} ${hiddenElements.length ? "atoms" : "hydrogens"} hidden in the view and image only. Measurements and exports keep them.`}</p> : null}
       {polyhedra && rendererMode === "instanced" ? <p className="muted-line" role="status">{language === "es"
         ? `${polyhedra.length} poliedros de coordinación (4 o más vecinos por distancia). Son una ayuda visual: no se guardan ni se exportan.`
         : `${polyhedra.length} coordination polyhedra (4 or more neighbours by distance). A display aid: they are not saved or exported.`}</p> : null}
