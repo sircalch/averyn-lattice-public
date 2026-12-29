@@ -28,6 +28,14 @@ describe.each([["ORCA", orca, "-76.310000000000"], ["Gaussian", gaussian, "-76.4
   });
 });
 
+describe("a reprinted geometry", () => {
+  it("is not a new frame when only the sign of a zero changes", () => {
+    const last = orca.lastIndexOf("  O      0.000000");
+    const signed = `${orca.slice(0, last)}  O     -0.000000${orca.slice(last + "  O      0.000000".length)}`;
+    expect(parseQcOutput(signed, "water.out").metadata).toMatchObject({ xyzFrameCount: "2" });
+  });
+});
+
 describe("files that are not usable outputs", () => {
   it("refuses other text and outputs without a geometry", () => {
     expect(() => parseQcOutput("hello\n", "a.log")).toThrow(StructureInputError);

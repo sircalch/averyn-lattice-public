@@ -14,7 +14,8 @@ const HARTREE = /^\s*(?:FINAL SINGLE POINT ENERGY|SCF Done:\s+E\([^)]*\)\s+=)\s+
 
 const row = (element: string, x: string, y: string, z: string) => {
   if (![x, y, z].every((value) => Number.isFinite(Number(value)))) throw new StructureInputError("The output contains a coordinate that is not a number.");
-  return `${element} ${x} ${y} ${z}`;
+  // As numbers, so that a reprinted "-0.000000" is the same geometry as "0.000000".
+  return `${element} ${Number(x)} ${Number(y)} ${Number(z)}`;
 };
 
 /** ORCA: "CARTESIAN COORDINATES (ANGSTROEM)", a rule, then "symbol x y z" until a blank line. */

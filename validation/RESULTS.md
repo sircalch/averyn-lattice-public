@@ -6,6 +6,13 @@ All the comparisons above were run again on the same generated cases (3,853) and
 experimental files. No new difference: distances agree with ASE within 1e-14 Å, angles within 1e-6°,
 and the remaining differences are the ones listed above.
 
+## ORCA and Gaussian outputs (2026-12-28)
+
+Five public outputs from [cclib](https://github.com/cclib/cclib) (`data/`, BSD-3-Clause; not
+redistributed here): optimizations from ORCA 5.0 and 6.0 and Gaussian 09 and 16, and one Gaussian 16
+single point with molybdenum. Every geometry ASE 3.29.0 reads is among the ones Lattice loads, and the
+last one is identical. Not covered: interrupted jobs, scans, periodic calculations and other versions.
+
 ## Damaged and oversized files
 
 `src/core/brokenInput.test.ts` runs with the rest of the tests. It reads 600 damaged copies of a sample
