@@ -56,7 +56,7 @@ These change only the drawing and the PNG image. They are not saved or exported 
 - **Distance and angle labels:** measure, then click **Label on image**. An angle is drawn with its two arms and an arc.
 - **Label atom** writes the selected atom's name; the button next to it removes all names.
 - **Save angle** and **Use saved angle** repeat the same view in another figure or another structure.
-- **Save PNG image** writes the current view. **Size** sets its long side (1000, 2000 or 4000 px) and **Background** is white or transparent.
+- **Save PNG image** writes the current view, trimmed to what is drawn. **Size** sets its long side (1000, 2000 or 4000 px) and **Background** is white or transparent.
 
 ## 5. Measuring
 

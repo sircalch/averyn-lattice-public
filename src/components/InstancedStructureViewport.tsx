@@ -1,4 +1,5 @@
 import { angleArc } from "../core/angleArc";
+import { contentBounds } from "../core/contentBounds";
 import { useEffect, useRef } from "react";
 import {
   AmbientLight,
@@ -501,16 +502,30 @@ export function InstancedStructureViewport({
       const width = Math.max(1, canvas.clientWidth);
       const height = Math.max(1, canvas.clientHeight);
       const screenRatio = renderer.getPixelRatio();
-      const limit = Math.min(options.longSide ?? EXPORT_LONG_SIDE_PIXELS, renderer.capabilities.maxTextureSize);
-      renderer.setPixelRatio(limit / Math.max(width, height));
-      renderer.setSize(width, height, false);
-      renderer.setClearColor(0xffffff, options.transparent ? 0 : 1);
       // The selection highlight is a screen aid and does not belong in a figure.
       const selected = selectedIdRef.current ? runtime.instances.get(selectedIdRef.current) : undefined;
       if (selected) paintInstance(runtime, selected, false);
+      // A first pass on a clear background finds what is drawn, so the figure has no empty margins.
+      renderer.setClearColor(0xffffff, 0);
+      renderer.render(scene, camera);
+      const probe = document.createElement("canvas");
+      probe.width = canvas.width;
+      probe.height = canvas.height;
+      const context = probe.getContext("2d");
+      context?.drawImage(canvas, 0, 0);
+      const scale = canvas.width / width;
+      const found = context ? contentBounds(context.getImageData(0, 0, probe.width, probe.height).data, probe.width, probe.height) : undefined;
+      const crop = found ? { x: found.x / scale, y: found.y / scale, width: found.width / scale, height: found.height / scale } : { x: 0, y: 0, width, height };
+      // Draw only that rectangle, with its long side at the chosen size.
+      const limit = Math.min(options.longSide ?? EXPORT_LONG_SIDE_PIXELS, renderer.capabilities.maxTextureSize);
+      camera.setViewOffset(width, height, crop.x, crop.y, crop.width, crop.height);
+      renderer.setPixelRatio(limit / Math.max(crop.width, crop.height));
+      renderer.setSize(crop.width, crop.height, false);
+      renderer.setClearColor(0xffffff, options.transparent ? 0 : 1);
       renderer.render(scene, camera);
       // toBlob copies the drawing buffer now, so the screen view can be restored right away.
       canvas.toBlob(resolve, "image/png");
+      camera.clearViewOffset();
       renderer.setClearColor(SCREEN_CLEAR_COLOR, 1);
       if (selected) paintInstance(runtime, selected, true);
       renderer.setPixelRatio(screenRatio);

@@ -56,7 +56,7 @@ Cambian solo el dibujo y la imagen PNG. No se guardan ni se exportan con la estr
 - **Distancias y ángulos sobre la imagen:** mide y pulsa **Anotar en la imagen**. El ángulo se dibuja con sus dos lados y un arco.
 - **Nombrar átomo** escribe el nombre del átomo seleccionado; el botón de al lado quita todos.
 - **Guardar ángulo** y **Usar ángulo guardado** repiten la misma vista en otra figura o estructura.
-- **Guardar imagen PNG** crea la imagen de la vista actual. **Tamaño** fija su lado largo (1000, 2000 o 4000 px) y **Fondo** puede ser blanco o transparente.
+- **Guardar imagen PNG** crea la imagen de la vista actual, recortada a lo dibujado. **Tamaño** fija su lado largo (1000, 2000 o 4000 px) y **Fondo** puede ser blanco o transparente.
 
 ## 5. Medir
 
