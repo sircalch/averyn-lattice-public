@@ -14,7 +14,7 @@ The screenshots were taken from the same interface running in a browser; the ins
 
 ![Start screen](images/en/01-start.png)
 
-Click **Open structure** and choose a file: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, a saved project (`.avlattice.json`) or an Averyn Lattice RO-Crate ZIP. The example buttons load a structure without any file of yours. **ES / EN** changes the language.
+Click **Open structure** and choose a file: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, an ORCA or Gaussian output (`.out`, `.log`; every geometry of an optimization becomes a frame), a saved project (`.avlattice.json`) or an Averyn Lattice RO-Crate ZIP. The example buttons load a structure without any file of yours. **ES / EN** changes the language.
 
 Files stay on your computer. A file that cannot be read is refused with a message that says why. What each format keeps and loses is listed in [FORMATS.md](FORMATS.md).
 

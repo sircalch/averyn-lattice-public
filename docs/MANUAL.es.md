@@ -14,7 +14,7 @@ Las capturas son de la misma interfaz abierta en un navegador; la ventana instal
 
 ![Pantalla inicial](images/es/01-start.png)
 
-Pulsa **Abrir estructura** y elige un archivo: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, un proyecto guardado (`.avlattice.json`) o un ZIP RO-Crate de Averyn Lattice. Los botones de ejemplo cargan una estructura sin usar archivos tuyos. **ES / EN** cambia el idioma.
+Pulsa **Abrir estructura** y elige un archivo: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, una salida de ORCA o Gaussian (`.out`, `.log`; cada geometría de una optimización es un cuadro), un proyecto guardado (`.avlattice.json`) o un ZIP RO-Crate de Averyn Lattice. Los botones de ejemplo cargan una estructura sin usar archivos tuyos. **ES / EN** cambia el idioma.
 
 Tus archivos no salen del equipo. Un archivo que no se puede leer se rechaza con un mensaje que dice por qué. Lo que conserva y pierde cada formato está en [FORMATS.md](FORMATS.md) (en inglés).
 
