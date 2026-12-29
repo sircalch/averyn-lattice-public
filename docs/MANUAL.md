@@ -40,6 +40,8 @@ Element colors are the traditional CPK/Jmol ones.
 
 A file with several frames (for example an optimization) opens on the last one; controls above the view move between frames. Measurements and exports use the frame you see.
 
+For an ORCA or Gaussian output, a plot under the view shows the energy of each geometry, in kcal/mol above the lowest. Click a point to see that geometry; **Download data (CSV)** saves the numbers. ORCA's is the final single point energy; Gaussian's is the SCF energy, which is not the optimized quantity in post-HF jobs.
+
 ## 4. Figures
 
 These change only the drawing and the PNG image. They are not saved or exported with the structure.

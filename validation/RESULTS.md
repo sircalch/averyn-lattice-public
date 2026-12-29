@@ -11,7 +11,7 @@ and the remaining differences are the ones listed above.
 Five public outputs from [cclib](https://github.com/cclib/cclib) (`data/`, BSD-3-Clause; not
 redistributed here): optimizations from ORCA 5.0 and 6.0 and Gaussian 09 and 16, and one Gaussian 16
 single point with molybdenum. Every geometry ASE 3.29.0 reads is among the ones Lattice loads, and the
-last one is identical. Not covered: interrupted jobs, scans, periodic calculations and other versions.
+last one is identical. The energy of every frame equals ASE's to 1e-8 hartree. Not covered: interrupted jobs, scans, periodic calculations and other versions.
 
 ## Damaged and oversized files
 

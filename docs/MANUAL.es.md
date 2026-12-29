@@ -40,6 +40,8 @@ Los colores de los elementos son los tradicionales CPK/Jmol.
 
 Un archivo con varios cuadros (por ejemplo, una optimización) se abre en el último; los controles encima de la vista permiten cambiar de cuadro. Las medidas y exportaciones usan el cuadro que ves.
 
+En una salida de ORCA o Gaussian, una gráfica bajo la vista muestra la energía de cada geometría, en kcal/mol sobre la más baja. Pulsa un punto para ver esa geometría; **Descargar datos (CSV)** guarda los números. En ORCA es la energía final *single point*; en Gaussian es la energía SCF, que no es la que se optimiza en cálculos post-HF.
+
 ## 4. Figuras
 
 Cambian solo el dibujo y la imagen PNG. No se guardan ni se exportan con la estructura.

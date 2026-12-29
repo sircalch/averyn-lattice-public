@@ -29,6 +29,7 @@ import { cartesianToFractional, ensureInputSize, MAX_HANDOFF_ARCHIVE_BYTES, MAX_
 import { parseXyz } from "./core/xyz";
 import { MAX_QC_OUTPUT_BYTES, parseQcOutput } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
+import { EnergyPlot } from "./components/EnergyPlot";
 import { writePoscar } from "./core/poscarWriter";
 import { angleDegrees, distanceAngstrom, minimumImageAngleDegrees, minimumImageDistanceAngstrom } from "./core/measurements";
 import { clearDraft, isDraftStorageAvailable, loadDraft, saveDraft, type DraftRecord } from "./core/draftStorage";
@@ -940,6 +941,7 @@ export default function App() {
               {structure.metadata.xyzFrameCount ? <FrameSelector frame={Number(structure.metadata.xyzFrame) - 1} count={Number(structure.metadata.xyzFrameCount)} locked={Boolean(structure.operations?.length)} language={language} onChange={showFrame} /> : null}
               <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando vista estructural…" : "Preparing structure view…"}</div>}>
                 <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} />
+              {structure.metadata.qcProgram && structure.metadata.xyzFrameCount ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
               </Suspense>
               <div className="scientific-note"><span className="note-icon">i</span><p>{text.noBonds}</p></div>
               <section className="panel atom-list-panel">
