@@ -587,3 +587,11 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .powder-footer label input { width: 44px; height: 24px; padding: 0 5px; border: 1px solid #b9bec3; border-radius: 3px; background: #fff; color: var(--ink); font: 12px var(--display); }
 .mode-picker { display: inline-flex; align-items: center; gap: 2px; }
 .mode-mark { cursor: pointer; }
+.symmetry-panel { padding: 8px 14px 12px; border-top: 1px solid var(--line-soft); font-size: 12px; }
+.symmetry-search { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.symmetry-search label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.symmetry-panel p { margin: 8px 0 0; color: var(--muted); line-height: 1.45; }
+.symmetry-panel dl { display: grid; grid-template-columns: auto auto; gap: 5px 8px; margin: 10px 0 0; }
+.symmetry-panel dt { color: var(--muted); }
+.symmetry-panel dd { margin: 0; text-align: right; }
+.symmetry-downloads { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }

@@ -1,5 +1,19 @@
 # Validation results (2026-12-26)
 
+## Space group found from the atoms (2026-12-30, not released)
+
+430 crystals compared with spglib 2.8.0 at a tolerance of 0.01 Å: one made for each of the 230 space groups (random
+orientation, cell and origin, noise of 1e-4 Å) and 200 COD entries. In 426 the number, symbol, inequivalent atoms and atoms
+in the primitive cell are the same. spglib gives no result for the other four; Lattice gives none for three COD entries and
+the right group for the other, made with atoms 0.006 Å apart.
+
+The CIF with symmetry and the primitive cell of the 399 crystals with a result and up to 400 atoms were read with gemmi 0.7.5:
+the group of the Hall symbol, the density and the interatomic distances up to 4.9 Å (largest change 0.0013 Å, from placing
+noisy atoms on their symmetric positions) are those of the original. Lattice reopens all with every atom, except six made
+with atoms closer than 0.1 Å, which its CIF reader joins.
+
+Not covered: tolerances above 0.01 Å against spglib, whose results depend on how each program applies them.
+
 ## Vibrations (2026-12-30, not released)
 
 48 outputs of ORCA 6.1.1 (copper complexes; not distributed) were read and compared with frequencies, intensities and modes
@@ -171,6 +185,9 @@ node validation/real.mjs lattice.json cod rcsb      # folders with downloaded .c
 python validation/compare_real.py lattice.json results.json
 node validation/symmetry.mjs out-symmetry cod
 python validation/compare_symmetry.py out-symmetry
+python validation/compare_found_symmetry.py generate powder.json cases.json      # after powder.mjs
+node validation/found_symmetry.mjs cases.json found.json
+python validation/compare_found_symmetry.py compare cases.json found.json
 node validation/vibrations.mjs vibrations.json FILE.out...      # with FILE.hess next to it
 python validation/compare_vibrations.py vibrations.json
 node validation/powder.mjs cod powder.json

@@ -21,7 +21,10 @@ choices and no indication of which (`F d -3 m`) is used only if the chemical for
 option. When the group is unknown, contradicts its number or the cell, or stays ambiguous, only the listed
 atoms are shown and a reader note says why. A note also says when the cell was completed this way.
 
-The CIF writer requires a cell, lists every atom in P 1 and declares periodicity on the three axes, as the
+**Find symmetry** (Inspect) writes two more CIF files: the conventional cell with the space group found, its operations
+and one atom per equivalent set (averaged onto its symmetric position), and the primitive cell in P 1.
+
+The general CIF writer requires a cell, lists every atom in P 1 and declares periodicity on the three axes, as the
 format implies. It keeps cell lengths and angles, elements, fractional coordinates (8 decimals), occupancies
 and deuterium/tritium. It does not keep the cell orientation, original labels, bonds, charges, other isotopes,
 residues, displacement parameters or publication data.

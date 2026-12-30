@@ -48,6 +48,7 @@ import { BrandMark } from "./components/BrandMark";
 import { Icon } from "./components/Icon";
 import { MenuBar, type Menu } from "./components/MenuBar";
 
+const SymmetryPanel = lazy(() => import("./components/SymmetryPanel").then((module) => ({ default: module.SymmetryPanel })));
 const VibrationPanel = lazy(() => import("./components/VibrationPanel").then((module) => ({ default: module.VibrationPanel })));
 const PowderPanel = lazy(() => import("./components/PowderPanel").then((module) => ({ default: module.PowderPanel })));
 const ProteinComparisonPanel = lazy(() =>
@@ -1142,6 +1143,7 @@ export default function App() {
                 {structure.metadata.spaceGroup && <div className="meta-line"><span>{text.spaceGroup}</span><strong>{structure.metadata.spaceGroup}</strong></div>}
                 {structure.metadata.formula && <div className="meta-line"><span>{text.formula}</span><strong>{structure.metadata.formula}</strong></div>}
                 {structure.metadata.codId && <div className="meta-line"><span>{text.source}</span><strong>COD {structure.metadata.codId}</strong></div>}
+                {structure.cell && structure.pbc.every(Boolean) && <Suspense fallback={null}><SymmetryPanel structure={structure} language={language} /></Suspense>}
               </section>
 
               {structure.sdProperties?.length ? <details className="panel sdf-properties-panel">
@@ -1236,7 +1238,7 @@ export default function App() {
                 <details className="export-details"><summary>{language === "es" ? "Qué se conserva y qué se pierde" : "What is kept and lost"}</summary>
                 <p>{language === "es" ? "Conserva la celda, los elementos, las posiciones, la ocupancia y el deuterio o tritio, con los cambios que hayas hecho." : "Keeps the cell, elements, positions, occupancy, and deuterium or tritium, with your changes."}</p>
                 <ul>
-                  <li>{language === "es" ? "Se escribe en P 1, con todos los átomos de la celda; no se busca ni se declara otra simetría." : "It is written in P 1, with every atom of the cell; no other symmetry is searched for or declared."}</li>
+                  <li>{language === "es" ? "Se escribe en P 1, con todos los átomos de la celda. Para un CIF con su grupo espacial, usa Buscar simetría en Inspeccionar." : "It is written in P 1, with every atom of the cell. For a CIF with its space group, use Find symmetry in Inspect."}</li>
                   <li>{language === "es" ? "Los átomos se numeran de nuevo por elemento. No se escriben enlaces, cargas, otros isótopos, residuos, desplazamientos térmicos ni datos de publicación." : "Atoms are renumbered by element. Bonds, charges, other isotopes, residues, thermal displacements, and publication data are not written."}</li>
                 </ul>
                 {!structure.cell && <p>{language === "es" ? "CIF necesita una celda." : "CIF requires a cell."}</p>}

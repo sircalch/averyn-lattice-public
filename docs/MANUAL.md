@@ -52,6 +52,17 @@ A file with several frames (for example an optimization) opens on the last one; 
 
 For an ORCA or Gaussian output, a plot under the view shows the energy of each geometry, in kcal/mol above the lowest. Click a point to see that geometry; **Download data (CSV)** saves the numbers. ORCA's is the final single point energy; Gaussian's is the SCF energy, which is not the optimized quantity in post-HF jobs.
 
+### Space group
+
+![Symmetry found in rutile](images/en/11-symmetry.png)
+
+In **Inspect**, **Find symmetry** works out the space group from the atomic positions, even if the file does not give it. It also shows the conventional cell, the inequivalent atoms and those in the primitive cell.
+
+- **Tolerance** is how far an atom may be from its symmetric position. Use 0.01 Å for experimental data or well optimized calculations and raise it if the geometry is noisy. A large value can give more symmetry than there is.
+- Two atoms are equivalent only if they have the same element, isotope and occupancy. Magnetism is not considered.
+- **CIF with symmetry** saves the conventional cell with its group, its operations and one atom of each equivalent set, placed exactly on its symmetric position. **Primitive cell (CIF)** saves the smallest cell, useful for faster calculations.
+- It works with crystals periodic along the three axes, up to 2000 atoms per cell.
+
 ### Vibrations and IR spectrum
 
 ![Vibration of water](images/en/10-vibrations.png)

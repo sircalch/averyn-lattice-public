@@ -52,6 +52,17 @@ Un archivo con varios cuadros (por ejemplo, una optimización) se abre en el úl
 
 En una salida de ORCA o Gaussian, una gráfica bajo la vista muestra la energía de cada geometría, en kcal/mol sobre la más baja. Pulsa un punto para ver esa geometría; **Descargar datos (CSV)** guarda los números. En ORCA es la energía final *single point*; en Gaussian es la energía SCF, que no es la que se optimiza en cálculos post-HF.
 
+### Grupo espacial
+
+![Simetría encontrada en el rutilo](images/es/11-symmetry.png)
+
+En **Inspeccionar**, **Buscar simetría** averigua el grupo espacial a partir de las posiciones de los átomos, aunque el archivo no lo diga. Muestra también la celda convencional, los átomos no equivalentes y los de la celda primitiva.
+
+- **Tolerancia** es cuánto puede apartarse un átomo de su posición simétrica. Usa 0.01 Å para datos experimentales o cálculos bien optimizados y súbela si la geometría tiene ruido. Un valor grande puede dar más simetría de la real.
+- Dos átomos solo se consideran equivalentes si tienen el mismo elemento, isótopo y ocupancia. No se tiene en cuenta el magnetismo.
+- **CIF con simetría** guarda la celda convencional con su grupo, las operaciones y un átomo de cada conjunto equivalente, colocado exactamente en su posición simétrica. **Celda primitiva (CIF)** guarda la celda más pequeña, útil para calcular más rápido.
+- Funciona con cristales periódicos en los tres ejes, de hasta 2000 átomos por celda.
+
 ### Vibraciones y espectro IR
 
 ![Vibración del agua](images/es/10-vibrations.png)
