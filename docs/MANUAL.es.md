@@ -109,6 +109,15 @@ Si cierras sin guardar, al volver puede ofrecer **Restaurar borrador**. No lo us
 
 ## 8. Otras herramientas
 
+![Difractograma de polvo](images/es/09-powder.png)
+
+- **Difractograma de polvo** (menú **Herramientas**, con un cristal abierto): simula el difractograma de rayos X y se actualiza al editar la estructura.
+  - Elige la radiación, el intervalo de 2θ, la anchura de los picos y el parámetro de desplazamiento atómico **B**, igual para todos los átomos. Con B = 0 los átomos no vibran y los picos de ángulo alto salen más intensos que en la realidad.
+  - Pasa el puntero sobre un pico para ver sus índices, 2θ, *d*, intensidad y multiplicidad. Si coinciden varias reflexiones, se nombra una de ellas; en una celda cúbica, una de cada familia.
+  - **Superponer medido…** dibuja encima tu difractograma: un archivo de texto con dos columnas, 2θ e intensidad. Cada curva se escala a su máximo; no se ajusta ni se resta el fondo.
+  - Puedes descargar la lista de picos, la curva y la gráfica (SVG).
+  - Es un polvo ideal: no incluye orientación preferente, absorción, dispersión anómala ni Kα₂. Sirve para identificar fases y comparar, no sustituye un refinamiento Rietveld.
+
 - **Comparar proteínas:** carga dos archivos CIF o PDB y muestra el alineamiento, la superposición y las diferencias por residuo.
 - **Espacio científico:** registra materiales, cálculos, informes y evidencia.
 - **Cálculos ASE/EMT:** experimentales. Necesitan un entorno de cálculo que descarga paquetes de terceros, y EMT solo tiene sentido para unos pocos metales.

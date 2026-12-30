@@ -109,6 +109,15 @@ If you close without saving, the program may offer **Restore draft** next time. 
 
 ## 8. Other tools
 
+![Powder pattern](images/en/09-powder.png)
+
+- **Powder pattern** (**Tools** menu, with a crystal open): simulates the X-ray pattern and follows your edits.
+  - Choose the radiation, the 2θ range, the peak width and the atomic displacement parameter **B**, the same for every atom. With B = 0 atoms do not vibrate, and high-angle peaks come out stronger than in reality.
+  - Rest the pointer on a peak to see its indices, 2θ, *d*, intensity and multiplicity. When several reflections coincide, one of them is named; in a cubic cell, one of each family.
+  - **Overlay measured…** draws your own pattern on top: a text file with two columns, 2θ and intensity. Each curve is scaled to its maximum; nothing is fitted and no background is subtracted.
+  - The list of peaks, the curve and the plot (SVG) can be downloaded.
+  - It is an ideal powder: no preferred orientation, absorption, anomalous dispersion or Kα₂. It serves to identify phases and compare, and does not replace a Rietveld refinement.
+
 - **Compare proteins:** loads two CIF or PDB files and shows the alignment, the overlay and the differences by residue.
 - **Scientific workspace:** records materials, calculations, reports and evidence.
 - **ASE/EMT calculations:** experimental. They need a calculation environment that downloads third-party packages, and EMT is only meaningful for a few metals.

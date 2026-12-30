@@ -1,5 +1,16 @@
 # Validation results (2026-12-26)
 
+## Powder patterns (2026-12-30, not released)
+
+The patterns of the 200 COD files of the third round (Cu Kα₁, 2θ from 5 to 90°, B = 0.5 Å²) were compared with structure
+factors calculated by gemmi 0.7.5: 256,803 peaks above 0.001 % of the strongest, the same number in every file. Largest
+differences: 1.2e-9 ° in position and 0.0014 % of the strongest peak in intensity. The slowest took 0.3 s.
+Both use the same tabulated scattering factors, and the comparison applies the same Lorentz-polarization factor
+and grouping of peaks, so it checks the structure factors and positions, not those choices. The positions, multiplicities
+and extinctions of silicon are checked in `src/core/powder.test.ts`.
+
+Not covered: comparison with a measured pattern or with another program's complete pattern.
+
 ## Grids and isosurfaces (2026-12-30, not released)
 
 Nine grids made with `compare_volumetric.py` (molecular densities, a benzene π orbital at both signs, an
@@ -150,6 +161,8 @@ node validation/real.mjs lattice.json cod rcsb      # folders with downloaded .c
 python validation/compare_real.py lattice.json results.json
 node validation/symmetry.mjs out-symmetry cod
 python validation/compare_symmetry.py out-symmetry
+node validation/powder.mjs cod powder.json
+python validation/compare_powder.py powder.json
 python validation/compare_volumetric.py generate out-grids
 node validation/volumetric.mjs out-grids
 python validation/compare_volumetric.py compare out-grids

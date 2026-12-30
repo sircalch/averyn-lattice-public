@@ -46,6 +46,7 @@ import { BrandMark } from "./components/BrandMark";
 import { Icon } from "./components/Icon";
 import { MenuBar, type Menu } from "./components/MenuBar";
 
+const PowderPanel = lazy(() => import("./components/PowderPanel").then((module) => ({ default: module.PowderPanel })));
 const ProteinComparisonPanel = lazy(() =>
   import("./components/ProteinComparisonPanel").then((module) => ({ default: module.ProteinComparisonPanel })),
 );
@@ -268,6 +269,7 @@ export default function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const moleculeExportDialog = useRef<HTMLDialogElement>(null);
   const text = copy[language];
+  const [powderOpen, setPowderOpen] = useState(false);
   const volumeIsOpen = Boolean(structure && volume && volume.file.structure.sourceText === structure.sourceText);
   // Once an atom moves, the density no longer belongs to the structure shown.
   const grids = volumeIsOpen && !structure?.operations?.length ? volume?.file.grids : undefined;
@@ -1012,6 +1014,7 @@ export default function App() {
     { title: es ? "Herramientas" : "Tools", items: [
       { label: es ? "Medir una distancia" : "Measure a distance", disabled: !editable, run: () => measure("distance") },
       { label: es ? "Medir un ángulo" : "Measure an angle", disabled: !editable, run: () => measure("angle") },
+      { label: es ? "Difractograma de polvo" : "Powder pattern", disabled: !editable || !structure?.cell || !structure.pbc.every(Boolean), run: () => setPowderOpen(true) },
       null,
       { label: es ? "Constructor de estructuras" : "Structure builder", disabled: inBuilder, run: () => setWorkspaceMode("builder") },
       { label: es ? "Comparación de proteínas" : "Protein comparison", disabled: workspaceMode === "protein-comparison", run: () => setWorkspaceMode("protein-comparison") },
@@ -1105,6 +1108,7 @@ export default function App() {
                 : `${overlaps.length === 1 ? "One pair" : `${overlaps.length} pairs`} of atoms overlap (closer than 0.5 Å).`}</strong> {overlaps.slice(0, 3).map(({ first, second, distance }) => `${first.label}–${second.label}: ${distance.toFixed(3)} Å`).join("; ")}{overlaps.length > 3 ? "…" : ""} {es ? "Revísalos antes de calcular." : "Check them before any calculation."}</p> : null}
               <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} optionsSlot={optionsSlot} grids={grids} />
               {structure.metadata.qcProgram && structure.metadata.xyzFrameCount ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
+              {powderOpen && structure.cell && structure.pbc.every(Boolean) ? <Suspense fallback={null}><PowderPanel structure={structure} language={language} onClose={() => setPowderOpen(false)} /></Suspense> : null}
               </Suspense>
             </section>
 
