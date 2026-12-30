@@ -173,3 +173,63 @@ describe("cases found in experimental files", () => {
     expect(structure.sites.map((site) => site.position)).toEqual([[1, 2, 3], [2.5, 2, 3]]);
   });
 });
+
+describe("symmetry from the space group when no operators are listed", () => {
+  const file = (group: string, atoms: string, cell = [5.43, 5.43, 5.43, 90, 90, 90]) => [
+    "data_x", ...["length_a", "length_b", "length_c", "angle_alpha", "angle_beta", "angle_gamma"].map((key, index) => `_cell_${key} ${cell[index]}`),
+    group, "loop_", "_atom_site_label", "_atom_site_type_symbol", "_atom_site_fract_x", "_atom_site_fract_y", "_atom_site_fract_z", atoms, "",
+  ].join("\n");
+
+  it("gives the same halite cell as the file with its operators", () => {
+    const withoutOperators = cif.replace(/loop_\s+_space_group_symop_operation_xyz[\s\S]*?(?=loop_)/, "");
+    expect(withoutOperators).not.toMatch(/symop|equiv_pos/);
+    const canonical = (text: string) => parseCif(text).sites.map((site) => `${site.element}:${site.position.map((n) => (n + 0).toFixed(5)).join(",")}`).sort();
+    expect(canonical(withoutOperators)).toEqual(canonical(cif));
+    expect(parseCif(withoutOperators).warnings.join(" ")).toMatch(/192 operations of its space group \(F m -3 m\) were used/);
+  });
+
+  it("does not guess the origin, unless the formula and Z decide it", () => {
+    const silicon = "Si1 Si 0 0 0";
+    const unknown = parseCif(file("_symmetry_space_group_name_H-M 'F d -3 m'", silicon));
+    expect(unknown.sites).toHaveLength(1);
+    expect(unknown.warnings.join(" ")).toMatch(/several origins or settings/);
+    expect(parseCif(file("_symmetry_space_group_name_H-M 'F d -3 m :1'", silicon)).sites).toHaveLength(8);
+    expect(parseCif(file("_symmetry_space_group_name_H-M 'F d -3 m'\n_chemical_formula_sum Si\n_cell_formula_units_Z 8", silicon)).sites).toHaveLength(8);
+    expect(parseCif(file("_symmetry_space_group_name_H-M 'F d -3 m'\n_chemical_formula_sum Si\n_cell_formula_units_Z 8", "Si1 Si 0.125 0.125 0.125")).sites).toHaveLength(8);
+  });
+
+  it("reads the Hall symbol and a number with a single setting", () => {
+    expect(parseCif(file("_space_group_name_Hall 'F 4d 2 3 -1d'", "Si1 Si 0 0 0")).sites).toHaveLength(8);
+    expect(parseCif(file("_space_group_IT_number 225", "Cu1 Cu 0 0 0")).sites).toHaveLength(4);
+  });
+
+  it("does not duplicate atoms when the whole cell is already listed", () => {
+    const all = "Cu1 Cu 0 0 0\nCu2 Cu 0.5 0.5 0\nCu3 Cu 0.5 0 0.5\nCu4 Cu 0 0.5 0.5";
+    expect(parseCif(file("_symmetry_space_group_name_H-M 'F m -3 m'", all)).sites).toHaveLength(4);
+  });
+
+  it("keeps two species of the same element that share a site", () => {
+    const shared = file("_symmetry_space_group_name_H-M 'F m -3 m'", "Fe1 Fe 0 0 0 0.3\nFe2 Fe 0 0 0 0.7").replace("_atom_site_fract_z", "_atom_site_fract_z\n_atom_site_occupancy");
+    expect(parseCif(shared).sites.map((site) => site.occupancy)).toEqual([0.3, 0.3, 0.3, 0.3, 0.7, 0.7, 0.7, 0.7]);
+    const halves = file("_symmetry_space_group_name_H-M 'P -1'", "H1 H 0.1 0.2 0.3 0.5\nH2 H 0.9 0.8 0.7 0.5").replace("_atom_site_fract_z", "_atom_site_fract_z\n_atom_site_occupancy");
+    expect(parseCif(halves).sites).toHaveLength(4);
+  });
+
+  it("shows only the listed atoms, and says why, when the group cannot be used", () => {
+    const cases: [string, RegExp, number[]?][] = [
+      ["_symmetry_space_group_name_H-M 'Q 9'", /was not recognized/],
+      ["_symmetry_space_group_name_H-M 'F m -3 m'\n_symmetry_Int_Tables_number 221", /disagree/],
+      ["_symmetry_space_group_name_H-M 'F m -3 m'", /does not have the symmetry/, [5, 5, 6, 90, 90, 90]],
+    ];
+    for (const [group, message, cell] of cases) {
+      const parsed = parseCif(file(group, "Cu1 Cu 0 0 0", cell));
+      expect(parsed.sites).toHaveLength(1);
+      expect(parsed.warnings.join(" ")).toMatch(message);
+    }
+  });
+
+  it("keeps listed operators above the name, also when there is only one", () => {
+    expect(parseCif(file("_symmetry_space_group_name_H-M 'F m -3 m'\n_symmetry_equiv_pos_as_xyz 'x,y,z'", "Cu1 Cu 0 0 0")).sites).toHaveLength(1);
+    expect(parseCif(file("_symmetry_space_group_name_H-M 'P 1'", "Cu1 Cu 0 0 0")).warnings).toEqual([]);
+  });
+});

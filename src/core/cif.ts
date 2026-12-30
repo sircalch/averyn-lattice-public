@@ -1,4 +1,5 @@
 import { normalizeElement } from "./elements";
+import { findSpaceGroup } from "./spaceGroup";
 import {
   cellFromParameters,
   cartesianToFractional,
@@ -247,6 +248,38 @@ function normalizeCifElement(value: string, isElementField: boolean): string | u
   return normalizeElement(canonical);
 }
 
+/** Positions of one listed site under the operators, counting images on a special position once. */
+function equivalentPositions(
+  fractional: Vec3,
+  operators: readonly ((fractional: Vec3) => Vec3)[],
+  mergeDistance: number,
+  cell: ReturnType<typeof cellFromParameters>,
+): Vec3[] {
+  const generated: Vec3[] = [];
+  for (const operation of operators) {
+    const transformed = operation(fractional);
+    if (!generated.some((existing) => periodicDistance(existing, transformed, cell) < mergeDistance)) generated.push(transformed);
+  }
+  return generated;
+}
+
+function mergeDistanceFor(occupancy: number | undefined): number {
+  return occupancy !== undefined && occupancy < 1 - 1e-6 ? PARTIAL_OCCUPANCY_MERGE_DISTANCE_ANGSTROM : SYMMETRY_MERGE_DISTANCE_ANGSTROM;
+}
+
+/** Atoms per cell that the file declares through its formula and Z, or nothing if either is missing or unreadable. */
+function declaredCellContents(formula: string, z: string): Map<string, number> | undefined {
+  const units = Number(z);
+  const parts = formula.trim().split(/\s+/).map((part) => /^([A-Z][a-z]?)(\d*\.?\d*)$/.exec(part));
+  if (!(units > 0) || parts.some((part) => !part)) return undefined;
+  const contents = new Map<string, number>();
+  for (const part of parts) {
+    const element = part![1] === "D" || part![1] === "T" ? "H" : part![1]!;
+    contents.set(element, (contents.get(element) ?? 0) + (part![2] ? Number(part![2]) : 1) * units);
+  }
+  return contents;
+}
+
 export function parseCif(text: string, filename = "structure.cif"): StructureData {
   ensureInputSize(text);
   const { scalars, loops } = parseDocument(tokenizeCif(text));
@@ -365,22 +398,29 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
       "_symmetry_equiv_pos_as_xyz",
     )
     : -1;
-  const rawOperators = symmetryLoop && symmetryIndex >= 0
-    ? symmetryLoop.rows.map((row) => row[symmetryIndex] ?? "")
-    : [IDENTITY];
+  const isDeclared = (value: string | undefined): value is string => Boolean(value?.trim() && value.trim() !== "." && value.trim() !== "?");
+  const scalar = (...tags: string[]) => tags.map((tag) => scalars.get(tag)).find(isDeclared)?.trim();
+  const singleOperator = scalar("_space_group_symop_operation_xyz", "_space_group_symop.operation_xyz", "_symmetry_equiv_pos_as_xyz");
+  const listedOperators = symmetryLoop && symmetryIndex >= 0
+    ? symmetryLoop.rows.map((row) => row[symmetryIndex]).filter(isDeclared)
+    : singleOperator ? [singleOperator] : [];
+  const listsOperators = listedOperators.length > 0;
+  const rawOperators = listsOperators ? listedOperators : [IDENTITY];
   if (rawOperators.length > MAX_SYMMETRY_OPERATORS) {
     throw new StructureInputError("CIF symmetry-operation count exceeds the 384-operation safety limit.");
   }
-  const operators = [...new Set(rawOperators.map((operator) => operator.replaceAll("'", "").replaceAll('"', "").trim()))]
+  let operators = [...new Set(rawOperators.map((operator) => operator.replaceAll("'", "").replaceAll('"', "").trim()))]
     .map(parseSymmetryOperator);
   if (operators.length === 0) throw new StructureInputError("CIF provides no usable symmetry operations.");
 
   const warnings: string[] = [];
-  const spaceGroup = scalars.get("_space_group_name_h-m_alt")
-    ?? scalars.get("_symmetry_space_group_name_h-m")
-    ?? scalars.get("_symmetry.space_group_name_h-m")
-    ?? scalars.get("_space_group.name_h-m_alt")
-    ?? "";
+  const spaceGroup = scalar(
+    "_space_group_name_h-m_alt", "_symmetry_space_group_name_h-m", "_symmetry.space_group_name_h-m",
+    "_space_group.name_h-m_alt", "_space_group_name_h-m_full", "_space_group.name_h-m_full",
+  ) ?? "";
+  const hallSymbol = scalar("_space_group_name_hall", "_symmetry_space_group_name_hall", "_space_group.name_hall", "_symmetry.space_group_name_hall");
+  const groupNumberText = scalar("_space_group_it_number", "_symmetry_int_tables_number", "_space_group.it_number", "_symmetry.int_tables_number");
+  const groupNumber = groupNumberText && /^\d{1,3}$/.test(groupNumberText) ? Number(groupNumberText) : undefined;
   if (modelNumbers.length > 1) {
     warnings.push(`Multiple coordinate models are present; only model ${selectedModel} is displayed.`);
   }
@@ -389,14 +429,55 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
   } else if (!hasFractionalCoordinates) {
     warnings.push("Cartesian CIF coordinates were converted to fractional coordinates using the declared transform or unit cell.");
   }
-  if (!symmetryLoop && spaceGroup && !/^p\s*1$/i.test(spaceGroup.trim().replaceAll("'", ""))) {
-    warnings.push("No symmetry operators were supplied; only listed atom sites are displayed (the asymmetric unit may be incomplete).");
+  let symmetryFromName = false;
+  const groupLabel = spaceGroup || hallSymbol || (groupNumber === undefined ? "" : `No. ${groupNumber}`);
+  if (!listsOperators && groupLabel && !/^p\s*1$/i.test(spaceGroup) && !(groupNumber === 1 && !spaceGroup && !hallSymbol)) {
+    // Cartesian mmCIF files list a deposited model, whose asymmetric unit is shown as it is.
+    const lookup = cell && hasFractionalCoordinates
+      ? findSpaceGroup({ ...(spaceGroup ? { name: spaceGroup } : {}), ...(hallSymbol ? { hall: hallSymbol } : {}), ...(groupNumber === undefined ? {} : { number: groupNumber }) }, cell)
+      : undefined;
+    const onlyListed = "Only the listed atoms are shown, so the cell may be incomplete.";
+    if (!lookup) {
+      warnings.push("No symmetry operators were supplied; only listed atom sites are displayed (the asymmetric unit may be incomplete).");
+    } else if ("problem" in lookup) {
+      if (lookup.problem === "unknown") warnings.push(`The file lists no symmetry operators and its space group (${groupLabel}) was not recognized. ${onlyListed}`);
+      else if (lookup.problem === "cell") warnings.push(`The file lists no symmetry operators and its cell does not have the symmetry of its space group (${groupLabel}). ${onlyListed}`);
+      else warnings.push(`The file lists no symmetry operators and its space-group name (${groupLabel}) and number (${groupNumber}) disagree. ${onlyListed}`);
+    } else {
+      let candidates = lookup.candidates.map((candidate) => ({ ...candidate, operations: candidate.operators.map(parseSymmetryOperator) }));
+      const contents = candidates.length > 1 && cell
+        ? declaredCellContents(scalar("_chemical_formula_sum", "_chemical_formula.sum") ?? "", scalar("_cell_formula_units_z", "_cell.formula_units_z") ?? "")
+        : undefined;
+      if (contents && cell) {
+        // Origins put different numbers of atoms on special positions: keep those that give the declared contents.
+        candidates = candidates.filter(({ operations }) => {
+          const counts = new Map<string, number>();
+          for (const row of atomRows) {
+            const rawElement = (typeIndex >= 0 ? row[typeIndex] : undefined) || row[labelIndex] || "";
+            const element = /^\s*[DT](?![A-Za-z])/.test(rawElement) ? "H" : normalizeCifElement(rawElement, typeIndex >= 0);
+            if (!element) return false;
+            const occupancyText = occupancyIndex >= 0 ? row[occupancyIndex] : undefined;
+            const occupancy = isDeclared(occupancyText) ? parseCifNumber(occupancyText, "occupancy") : undefined;
+            const position = coordinateIndices.map((index) => parseCifNumber(row[index] ?? "", "coordinate")) as unknown as Vec3;
+            counts.set(element, (counts.get(element) ?? 0) + equivalentPositions(position, operations, mergeDistanceFor(occupancy), cell).length * (occupancy ?? 1));
+          }
+          return counts.size === contents.size && [...contents].every(([element, count]) => Math.abs((counts.get(element) ?? 0) - count) <= 0.02 * count + 1e-6);
+        });
+      }
+      if (candidates.length === 1) {
+        operators = candidates[0]!.operations;
+        symmetryFromName = true;
+        warnings.push(`The file lists no symmetry operators; the ${operators.length} operations of its space group (${groupLabel}) were used to complete the cell.`);
+      } else {
+        warnings.push(`The file lists no symmetry operators and its space group (${groupLabel}) has several origins or settings; the file does not say which one it uses. ${onlyListed}`);
+      }
+    }
   }
   if (occupancyIndex >= 0 && atomRows.some((row) => {
     const value = row[occupancyIndex];
     return value !== undefined && value !== "." && value !== "?" && Math.abs(parseCifNumber(value, "occupancy") - 1) > 1e-6;
   })) {
-    warnings.push("Partial occupancies are retained only in source text and are not represented as probabilistic atoms.");
+    warnings.push("Some sites are partially occupied; every listed species is shown at its position.");
   }
   if (loops.some((loop) => loop.tags.some((tag) => tag.startsWith("_atom_site_anisotrop.")))) {
     warnings.push("Anisotropic displacement parameters are preserved in the source but are not represented in this view.");
@@ -460,19 +541,20 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
     };
     const occupancyValue = occupancyIndex >= 0 ? row[occupancyIndex] : undefined;
     const occupancy = isValue(occupancyValue) ? parseCifNumber(occupancyValue!, `${label} occupancy`) : undefined;
-    const mergeDistance = occupancy !== undefined && occupancy < 1 - 1e-6 ? PARTIAL_OCCUPANCY_MERGE_DISTANCE_ANGSTROM : SYMMETRY_MERGE_DISTANCE_ANGSTROM;
+    const mergeDistance = mergeDistanceFor(occupancy);
     const generated: Vec3[] = [];
     if (!cell) {
       // Non-periodic: the Cartesian coordinates are the positions.
-    } else if (!hasFractionalCoordinates && !symmetryLoop) {
+    } else if (!hasFractionalCoordinates && !listsOperators) {
       // Preserve the protein's declared asymmetric-unit image; wrapping each
       // Cartesian atom independently can split bonded chains at cell edges.
       generated.push(fractional);
     } else {
-      for (const operation of operators) {
-        const transformed = operation(fractional);
-        if (!generated.some((existing) => periodicDistance(existing, transformed, cell!) < mergeDistance)) generated.push(transformed);
-      }
+      // A file without operators may already list the whole cell: skip an atom that symmetry generated from an
+      // earlier one. Species and disordered halves that share a site up to full occupancy are all kept.
+      const alreadyPresent = symmetryFromName && sites.some((site) => site.element === element && !site.id.endsWith(":0")
+        && (site.occupancy ?? 1) + (occupancy ?? 1) > 1.001 && periodicDistance(site.fractional!, fractional, cell) < mergeDistance);
+      if (!alreadyPresent) generated.push(...equivalentPositions(fractional, operators, mergeDistance, cell));
     }
     if (!cell) {
       if (sites.length >= MAX_RENDER_SITES) throw new StructureInputError("Structures are limited to 5,000 sites in this version.");

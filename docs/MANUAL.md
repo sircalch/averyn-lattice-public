@@ -18,6 +18,8 @@ Click **Open structure** and choose a file: CIF, XYZ, extended XYZ, POSCAR/CONTC
 
 Files stay on your computer. A file that cannot be read is refused with a message that says why. What each format keeps and loses is listed in [FORMATS.md](FORMATS.md).
 
+If a CIF names its space group but lists no symmetry operations, the cell is completed from the name. When the name is not enough to do it safely, only the listed atoms are shown. **Reader notes** says what was done in each case.
+
 ## 2. The window
 
 ![Main window](images/en/02-window.png)
@@ -91,7 +93,7 @@ Edits are geometric: overlaps, chemical validity, energy and stability are not c
 
 - **Save project** keeps the structure, the original file and the edit history in `.avlattice.json`. Use this to continue later.
 - **Export original source** gives back the file you opened, without your edits.
-- **Export** tab: extXYZ, POSCAR, MOL/SDF or a handoff package with the edited structure. Open **What is kept and lost** before choosing a format.
+- **Export** tab: CIF, extXYZ, POSCAR, MOL/SDF or a handoff package with the edited structure. Open **What is kept and lost** before choosing a format.
 
 If you close without saving, the program may offer **Restore draft** next time. Do not rely on it as a backup.
 

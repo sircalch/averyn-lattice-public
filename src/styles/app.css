@@ -368,6 +368,7 @@ h2 { margin: 0; color: #333436; font: 700 14px var(--display); }
 .tool-panel { display: flex; flex-direction: column; gap: 11px; }
 .tool-panel[hidden] { display: none; }
 .tool-panel .export-panel { margin-top: 0; }
+.export-details > p { margin: 2px 14px 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .export-details > summary { padding: 8px 14px; cursor: pointer; color: var(--muted); font-size: 12px; }
 @media (max-width: 1020px) { .inspector-column { position: static; max-height: none; overflow: visible; padding-right: 0; } }
 .energy-plot { margin: 12px 0 0; padding: 10px 12px; border: 1px solid #e9eaec; border-radius: 3px; background: rgba(255,255,255,.6); }
@@ -463,6 +464,7 @@ select { height: 26px; min-width: 0; padding: 0 4px; border: 1px solid #b9bec3; 
 .tool-tabs button:hover { color: var(--ink); }
 .tool-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); background: #fff; color: var(--ink); font-weight: 600; }
 .tool-panel { flex: 1; min-height: 0; overflow-y: auto; }
+.tool-panel > * { flex-shrink: 0; }
 .tool-panel[hidden] { display: none; }
 .panel { border: 0; background: none; }
 .inspector-column .panel, .inspector-column .export-panel { margin: 0; border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: none; }

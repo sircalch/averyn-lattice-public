@@ -1,5 +1,29 @@
 # Validation results (2026-12-26)
 
+## CIF symmetry from the space-group name, and CIF export (2026-12-29, not released)
+
+Lattice's own decoder gives the same operations as spglib 2.8.0 for the 530 settings of International
+Tables, and as gemmi 0.7.5 for 34 further settings (`src/core/spaceGroup.test.ts`).
+
+On the 200 COD files of the third round, the symmetry operators were hidden and the completed cell was
+compared with the one the listed operators give (largest distance allowed 0.01 Å):
+
+| Left in the file | Same atoms | Not completed, with a note | Wrong |
+|---|---|---|---|
+| Name and Hall symbol | 200 | 0 | 0 |
+| Name only | 200 | 0 | 0 |
+| Name without its origin or axes (`:1`, `:2`, `:H`, `:R`) | 197 | 3 | 0 |
+
+The first run found a defect, fixed before any release: atoms of one element sharing a site (Fe²⁺/Fe³⁺, or
+two disordered halves) were lost in 8 files.
+
+The same 200 structures were written as CIF and read back. gemmi: 200 with the same elements, occupancies, cell
+and positions (largest difference 1.3e-7 Å). ASE 3.29.0: 144 the same; in 55 it merges the species of shared
+sites, as in the third round, and in one (4020256) it merges two hydrogens the original lists twice.
+Cells of more than 300 atoms were read with ASE without its symmetry step, which P 1 does not need.
+
+Not covered: files whose name and operators disagree, and names written in ways COD does not use.
+
 ## Repeat with 0.5.0 (2026-12-29)
 
 All the comparisons above were run again on the same generated cases (3,853) and the same 220
@@ -104,9 +128,12 @@ node validation/mmcif.mjs out
 python validation/compare_edits.py out
 node validation/real.mjs lattice.json cod rcsb      # folders with downloaded .cif files
 python validation/compare_real.py lattice.json results.json
+node validation/symmetry.mjs out-symmetry cod
+python validation/compare_symmetry.py out-symmetry
 ```
 
-Requires Node with the project's dependencies, Python with ASE 3.29.0 and NumPy.
+Requires Node with the project's dependencies, Python with ASE 3.29.0 and NumPy; the symmetry comparison also
+needs gemmi and SciPy, and `make_space_groups.py` needs spglib and gemmi.
 
 ---
 

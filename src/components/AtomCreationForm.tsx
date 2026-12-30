@@ -29,7 +29,7 @@ export function AtomCreationForm({ language, onAdd }: Props) {
     </label>
     <p className="field-label">{language === "es" ? "Coordenadas cartesianas (Å)" : "Cartesian coordinates (Å)"}</p>
     <div className="coordinate-inputs">
-      {values.map((value, axis) => <label key={axis}><span>{["x", "y", "z"][axis]}</span><input aria-label={`${["x", "y", "z"][axis]} nuevo (Å)`} type="number" step="any" value={value} onChange={(event) => setValues((previous) => previous.map((item, index) => index === axis ? event.target.value : item) as [string, string, string])} /></label>)}
+      {values.map((value, axis) => <label key={axis}><span>{["x", "y", "z"][axis]}</span><input aria-label={language === "es" ? `${["x", "y", "z"][axis]} nuevo (Å)` : `New ${["x", "y", "z"][axis]} (Å)`} type="number" step="any" value={value} onChange={(event) => setValues((previous) => previous.map((item, index) => index === axis ? event.target.value : item) as [string, string, string])} /></label>)}
     </div>
     {error && <p className="coordinate-error" role="alert">{error}</p>}
     <button className="button button-secondary coordinate-apply" type="submit">{language === "es" ? "Añadir átomo" : "Add atom"}</button>

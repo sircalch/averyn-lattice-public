@@ -2,7 +2,7 @@
 
 | Format | Current input behavior | Export behavior | Important limits |
 |---|---|---|---|
-| CIF / PDBx-mmCIF subset | Bounded single-block reader; underscore/dotted cell tags; fractional or Cartesian atom-site coordinates; PDBx Cartesian transform; explicit affine symmetry operators are applied when present. Protein-comparison panel additionally accepts gzip-compressed CIF/PDB inputs via bounded local decompression; the main Builder accepts uncompressed files. | Original source bytes unchanged, or edited explicit-coordinate extXYZ | 4 MiB compressed and expanded input bounds in comparison; 250,000 tokens, 5,000 displayed sites; first model only; alternate conformers fail closed; anisotropic data and macromolecular connections are not modeled; no full CIF 1.1/2.0 conformance or edited CIF writer |
+| CIF / PDBx-mmCIF subset | Bounded single-block reader; underscore/dotted cell tags; fractional or Cartesian atom-site coordinates; PDBx Cartesian transform; explicit affine symmetry operators are applied when present; without them, the cell of a file with fractional coordinates is completed from its Hall symbol, Hermann–Mauguin name or number (see below). Protein-comparison panel additionally accepts gzip-compressed CIF/PDB inputs via bounded local decompression; the main Builder accepts uncompressed files. | Original source bytes unchanged, or the edited structure as CIF in P 1, extXYZ or POSCAR | 4 MiB compressed and expanded input bounds in comparison; 250,000 tokens, 5,000 displayed sites; first model only; alternate conformers fail closed; anisotropic data and macromolecular connections are not modeled; no full CIF 1.1/2.0 conformance; the CIF writer does not search for or write symmetry |
 | XYZ | Element and Cartesian coordinates in Å | Original source bytes, or edited XYZ | No cell/PBC is invented; site labels and comments are not written to derived XYZ |
 | Extended XYZ | Element/position fields plus declared lattice and PBC | Original source bytes, or edited extXYZ with cell vectors/PBC | Extra properties remain only in original source; no implicit properties are inferred |
 | POSCAR/CONTCAR | Named species, counts, lattice scaling (one, negative target-volume, or three component factors), Direct/Cartesian coordinates | Original source bytes; edited POSCAR when full 3D PBC, or XYZ/extXYZ | Counts-only legacy headers fail closed; writer groups sites by first-seen species; selective-dynamics flags and trailing velocity records are not modeled |
@@ -10,6 +10,19 @@
 | MOL/SDF | Bounded CTfile V2000 first molecule; Cartesian atom coordinates, elements, explicit single/double/triple/aromatic bonds, formal charges, absolute `M ISO`, and relative atom-line mass differences resolved to absolute isotope numbers | Original source bytes; edited MOL/SDF V2000 when all connections have explicit bond order; edited isotope identities are written as absolute `M ISO` | V3000, stereochemistry, radicals, query atoms/bonds, S-groups, implicit-hydrogen interpretation, cell/PBC, and arbitrary SDF properties are not modeled; only the first SDF record is loaded; isotope records do not enable isotope-dependent calculations |
 | ORCA / Gaussian output (`.out`, `.log`, up to 64 MiB) | Cartesian geometries only (ORCA `CARTESIAN COORDINATES (ANGSTROEM)`; Gaussian `Input orientation`, else `Standard orientation`), loaded as the frames of a trajectory; ghost and dummy atoms skipped | Saved and exported as XYZ; the output itself is not kept | The energy of each geometry is plotted (ORCA final single point, Gaussian SCF); charges, orbitals and frequencies are not read; only the last geometries that fit in 4 MiB are loaded |
 | `.avlattice.json` | Versioned native project; schema-v5 writer and v1–v5 reader, validated on reopen | Saves canonical current sites/cell, original source text/bytes, warnings/metadata, and typed edit-operation log | Private prototype schema, 12 MiB maximum, 5,000 sites, 10,000 operations; not a general interchange standard |
+
+## CIF symmetry and CIF export
+
+Symmetry operators listed in the file always take precedence. If there are none, the space group is looked
+up in a table of 564 settings, and only a setting that the cell metric allows is used. A name with two origin
+choices and no indication of which (`F d -3 m`) is used only if the chemical formula and Z leave a single
+option. When the group is unknown, contradicts its number or the cell, or stays ambiguous, only the listed
+atoms are shown and a reader note says why. A note also says when the cell was completed this way.
+
+The CIF writer requires a cell, lists every atom in P 1 and declares periodicity on the three axes, as the
+format implies. It keeps cell lengths and angles, elements, fractional coordinates (8 decimals), occupancies
+and deuterium/tritium. It does not keep the cell orientation, original labels, bonds, charges, other isotopes,
+residues, displacement parameters or publication data.
 
 ## Loss and provenance rules
 

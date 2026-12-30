@@ -30,7 +30,7 @@ Sigue la [guía de inicio](docs/GUIA.md). Todo lo demás está en el [manual](do
 - Muestra la estructura en 3D, con inspector de celda y átomos.
 - Edita átomos, genera superceldas, deshace y rehace.
 - Mide distancias y ángulos.
-- Guarda proyectos y exporta. Algunos formatos pierden información al convertir.
+- Guarda proyectos y exporta a CIF, extended XYZ, POSCAR y MOL/SDF. Algunos formatos pierden información al convertir.
 - Cálculos ASE/EMT: **experimentales** y opcionales. Requieren crear un entorno de cálculo que descarga paquetes de terceros.
 
 ## Requisitos

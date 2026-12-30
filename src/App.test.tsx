@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { parseProject } from "./core/project";
+import { parseCif } from "./core/cif";
 import { parsePoscar } from "./core/poscar";
 import { parseXyz } from "./core/xyz";
 
@@ -116,7 +117,7 @@ _atom_site.Cartn_z
     });
     await screen.findByRole("heading", { name: "demo.cif" });
     expect(screen.getByText("Fe", { selector: ".metric-card strong" })).toBeTruthy();
-    expect(screen.getByText("Cartesian CIF coordinates were converted to fractional coordinates using the declared transform or unit cell.")).toBeTruthy();
+    expect(screen.getByText(/coordenadas cartesianas del CIF se convirtieron a fraccionarias/)).toBeTruthy();
   });
 
   it("opens PDB locally, reports the geometry-only scope, and preserves its native project data", async () => {
@@ -130,6 +131,21 @@ _atom_site.Cartn_z
     expect(screen.getByText(/Conectividad PDB · tipo no especificado/)).toBeTruthy();
     expect(document.querySelectorAll(".declared-connection-edge")).toHaveLength(2);
     expect(screen.getByText(/Se omiten nombres de residuo\/cadena, B-factors, cargas, conectividad/i)).toBeTruthy();
+  });
+
+  it("exports the current cell as CIF", async () => {
+    render(<App />);
+    fireEvent.change(screen.getByLabelText("Abrir estructura"), { target: { files: [new File([fixture], "halite.extxyz", { type: "text/plain" })] } });
+    await screen.findByRole("heading", { name: "halite.extxyz" });
+    let downloaded: Blob | undefined;
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: (blob: Blob) => { downloaded = blob; return "blob:cif-test"; }, revokeObjectURL: () => {} }));
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      openTab("Exportar");
+      fireEvent.click(screen.getByRole("button", { name: "Exportar CIF · .cif" }));
+      expect(anchorClick).toHaveBeenCalledOnce();
+      expect(parseCif(await downloaded!.text()).sites).toHaveLength(8);
+    } finally { anchorClick.mockRestore(); }
   });
 
   it("opens a conventional extensionless POSCAR and exposes the limitations", async () => {

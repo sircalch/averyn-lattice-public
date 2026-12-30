@@ -18,6 +18,8 @@ Pulsa **Abrir estructura** y elige un archivo: CIF, XYZ, extended XYZ, POSCAR/CO
 
 Tus archivos no salen del equipo. Un archivo que no se puede leer se rechaza con un mensaje que dice por qué. Lo que conserva y pierde cada formato está en [FORMATS.md](FORMATS.md) (en inglés).
 
+Si un CIF dice su grupo espacial pero no trae las operaciones de simetría, la celda se completa a partir del nombre. Cuando el nombre no basta para hacerlo con seguridad, solo se muestran los átomos escritos. **Notas del lector** dice qué se hizo en cada caso.
+
 ## 2. La ventana
 
 ![Ventana principal](images/es/02-window.png)
@@ -91,7 +93,7 @@ Las ediciones son geométricas: no se comprueban solapamientos, validez química
 
 - **Guardar proyecto** conserva la estructura, el archivo original y el historial de cambios en `.avlattice.json`. Úsalo para continuar después.
 - **Exportar fuente original** devuelve el archivo que abriste, sin tus cambios.
-- Pestaña **Exportar:** extXYZ, POSCAR, MOL/SDF o un paquete de intercambio con la estructura editada. Abre **Qué se conserva y qué se pierde** antes de elegir formato.
+- Pestaña **Exportar:** CIF, extXYZ, POSCAR, MOL/SDF o un paquete de intercambio con la estructura editada. Abre **Qué se conserva y qué se pierde** antes de elegir formato.
 
 Si cierras sin guardar, al volver puede ofrecer **Restaurar borrador**. No lo uses como copia de seguridad.
 

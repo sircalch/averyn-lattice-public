@@ -31,6 +31,7 @@ import { MAX_QC_OUTPUT_BYTES, parseQcOutput } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
 import { EnergyPlot } from "./components/EnergyPlot";
 import { writePoscar } from "./core/poscarWriter";
+import { writeCif } from "./core/cifWriter";
 import { angleDegrees, distanceAngstrom, minimumImageAngleDegrees, minimumImageDistanceAngstrom } from "./core/measurements";
 import { clearDraft, isDraftStorageAvailable, loadDraft, saveDraft, type DraftRecord } from "./core/draftStorage";
 import referenceFixtureText from "../fixtures/halite.extxyz?raw";
@@ -111,6 +112,29 @@ function localizeReaderWarning(warning: string, language: Language): string {
   if (warning === "CTfile import rejects clear explicit over-coordination for selected H/C/N/O/F/P/S charge states; aromatic atoms and atoms with encoded H-count query constraints are exempt. Display-only implicit hydrogen estimates are available only for neutral H/C/N/O/F atoms with at least one incident bond, when all incident bonds are explicitly single, double, or triple; other valence states, stereochemistry, and overall chemical validity are not inferred.") {
     return "La importación CTfile rechaza sobrecoordinación explícita clara en estados seleccionados de H/C/N/O/F/P/S; se omiten átomos aromáticos y con consultas H-count codificadas. Las estimaciones visuales de H implícitos solo se muestran para H/C/N/O/F neutros con al menos un enlace local y todos sus enlaces explícitos simples, dobles o triples; otros estados de valencia, estereoquímica y validez química general no se infieren.";
   }
+  const fixedWarnings: Readonly<Record<string, string>> = {
+    "Some sites are partially occupied; every listed species is shown at its position.": "Hay sitios con ocupación parcial; cada especie escrita en el archivo se muestra en su posición.",
+    "No unit cell is declared; the model is shown as a non-periodic molecule.": "El archivo no declara celda unitaria; el modelo se muestra como molécula no periódica.",
+    "Cartesian CIF coordinates were converted to fractional coordinates using the declared transform or unit cell.": "Las coordenadas cartesianas del CIF se convirtieron a fraccionarias con la transformación o la celda declaradas.",
+    "No symmetry operators were supplied; only listed atom sites are displayed (the asymmetric unit may be incomplete).": "El archivo no trae operaciones de simetría; solo se muestran los átomos escritos en él.",
+    "Anisotropic displacement parameters are preserved in the source but are not represented in this view.": "Los desplazamientos anisótropos se conservan en la fuente, pero no se muestran en esta vista.",
+    "Explicit CIF connection records are preserved in the source but are not represented as bonds in this view.": "Las conexiones declaradas en el CIF se conservan en la fuente, pero no se muestran como enlaces en esta vista.",
+    "Additional atom-site fields are preserved in the source file but are not interpreted in this view.": "Los demás datos de cada átomo se conservan en el archivo original, pero no se interpretan en esta vista.",
+  };
+  if (fixedWarnings[warning]) return fixedWarnings[warning];
+  const models = /^Multiple coordinate models are present; only model (\S+) is displayed\.$/.exec(warning);
+  if (models) return `El archivo contiene varios modelos; solo se muestra el modelo ${models[1]}.`;
+  const symmetryUsed = /^The file lists no symmetry operators; the (\d+) operations of its space group \((.+)\) were used to complete the cell\.$/.exec(warning);
+  if (symmetryUsed) return `El archivo no trae operaciones de simetría; se usaron las ${symmetryUsed[1]} operaciones de su grupo espacial (${symmetryUsed[2]}) para completar la celda.`;
+  const onlyListed = "Solo se muestran los átomos escritos en el archivo, así que la celda puede estar incompleta.";
+  const symmetryUnknown = /^The file lists no symmetry operators and its space group \((.+)\) was not recognized\./.exec(warning);
+  if (symmetryUnknown) return `El archivo no trae operaciones de simetría y no se reconoce su grupo espacial (${symmetryUnknown[1]}). ${onlyListed}`;
+  const symmetryCell = /^The file lists no symmetry operators and its cell does not have the symmetry of its space group \((.+)\)\./.exec(warning);
+  if (symmetryCell) return `El archivo no trae operaciones de simetría y su celda no tiene la simetría de su grupo espacial (${symmetryCell[1]}). ${onlyListed}`;
+  const symmetryConflict = /^The file lists no symmetry operators and its space-group name \((.+)\) and number \((\d+)\) disagree\./.exec(warning);
+  if (symmetryConflict) return `El archivo no trae operaciones de simetría y el nombre de su grupo espacial (${symmetryConflict[1]}) no corresponde a su número (${symmetryConflict[2]}). ${onlyListed}`;
+  const symmetryAmbiguous = /^The file lists no symmetry operators and its space group \((.+)\) has several origins or settings;/.exec(warning);
+  if (symmetryAmbiguous) return `El archivo no trae operaciones de simetría y su grupo espacial (${symmetryAmbiguous[1]}) admite varios orígenes o ejes; el archivo no dice cuál usa. ${onlyListed}`;
   const outputFile = /^Geometries read from an? (\S+) output\. The output itself is not kept/.exec(warning);
   if (outputFile) return `Geometrías leídas de una salida de ${outputFile[1]}. La salida en sí no se conserva: al guardar y exportar se usan estas coordenadas.`;
   const sdfHeader = /^SDF data outside the supported '> <FIELD_NAME>' header subset on line (\d+) remains only in the original source\.$/.exec(warning);
@@ -581,6 +605,22 @@ export default function App() {
       setError(undefined);
     } catch (caught) {
       setError(errorMessage(caught, "Could not export POSCAR."));
+    }
+  };
+
+  const exportCif = () => {
+    if (!structure) return;
+    try {
+      const output = writeCif(structure);
+      const blobUrl = URL.createObjectURL(new Blob([output.content], { type: output.mimeType }));
+      const anchor = document.createElement("a");
+      anchor.href = blobUrl;
+      anchor.download = output.filename;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      setError(undefined);
+    } catch (caught) {
+      setError(errorMessage(caught, "Could not export CIF."));
     }
   };
 
@@ -1095,8 +1135,8 @@ export default function App() {
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-export" aria-labelledby="tool-tab-export" hidden={toolTab !== "export"}>
               {structure.sites.some(isPartialSite) && <p className="muted-line" role="alert"><strong>{language === "es"
-                ? "Cuidado: esta estructura tiene sitios mixtos o parciales. Los archivos exportados (XYZ, POSCAR, MOL) no guardan la ocupancia: cada especie sale como un átomo completo, con átomos encimados. No los uses para calcular sin elegir antes una sola especie por posición."
-                : "Warning: this structure has mixed or partial sites. Exported files (XYZ, POSCAR, MOL) do not store occupancy: every species is written as a full atom, with overlapping atoms. Do not use them in calculations before choosing one species per position."}</strong></p>}
+                ? "Cuidado: esta estructura tiene sitios mixtos o parciales. Solo el CIF guarda la ocupancia. En XYZ, POSCAR y MOL cada especie sale como un átomo completo, con átomos encimados. No los uses para calcular sin elegir antes una sola especie por posición."
+                : "Warning: this structure has mixed or partial sites. Only CIF stores occupancy. In XYZ, POSCAR and MOL every species is written as a full atom, with overlapping atoms. Do not use them in calculations before choosing one species per position."}</strong></p>}
               <section className="export-panel" aria-labelledby="edited-export-heading">
                 <div className="panel-heading"><div><h2 id="edited-export-heading">{text.exportEdited} · {structure.cell ? "extXYZ" : "XYZ"}</h2></div></div>
                 <details className="export-details"><summary>{language === "es" ? "Qué se conserva y qué se pierde" : "What is kept and lost"}</summary>
@@ -1113,6 +1153,18 @@ export default function App() {
                 <button className="button button-secondary" type="button" onClick={() => void exportHandoff()} disabled={isExportingHandoff}>
                   {isExportingHandoff ? text.exportPackageBusy : text.exportPackage}
                 </button>
+              </section>
+              <section className="export-panel" aria-labelledby="cif-export-heading">
+                <div className="panel-heading"><div><h2 id="cif-export-heading">{language === "es" ? "Exportar CIF" : "Export CIF"}</h2></div></div>
+                <details className="export-details"><summary>{language === "es" ? "Qué se conserva y qué se pierde" : "What is kept and lost"}</summary>
+                <p>{language === "es" ? "Conserva la celda, los elementos, las posiciones, la ocupancia y el deuterio o tritio, con los cambios que hayas hecho." : "Keeps the cell, elements, positions, occupancy, and deuterium or tritium, with your changes."}</p>
+                <ul>
+                  <li>{language === "es" ? "Se escribe en P 1, con todos los átomos de la celda; no se busca ni se declara otra simetría." : "It is written in P 1, with every atom of the cell; no other symmetry is searched for or declared."}</li>
+                  <li>{language === "es" ? "Los átomos se numeran de nuevo por elemento. No se escriben enlaces, cargas, otros isótopos, residuos, desplazamientos térmicos ni datos de publicación." : "Atoms are renumbered by element. Bonds, charges, other isotopes, residues, thermal displacements, and publication data are not written."}</li>
+                </ul>
+                {!structure.cell && <p>{language === "es" ? "CIF necesita una celda." : "CIF requires a cell."}</p>}
+                </details>
+                <button className="button button-secondary" type="button" onClick={exportCif} disabled={!structure.cell}>{language === "es" ? "Exportar CIF" : "Export CIF"} · .cif</button>
               </section>
               <section className="export-panel" aria-labelledby="poscar-export-heading">
                 <div className="panel-heading"><div><h2 id="poscar-export-heading">{text.exportPoscar}</h2></div></div>
