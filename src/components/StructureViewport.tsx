@@ -1,7 +1,12 @@
 import { bondsByDistance } from "../core/bonds";
-import { coordinationPolyhedra } from "../core/polyhedra";
+import { boundaryImages, boundaryPolyhedra } from "../core/boundaryImages";
+import { coordinationPolyhedra, withoutMetalContacts } from "../core/polyhedra";
 import { viewAlong } from "../core/viewAngles";
 import { angleDegrees, distanceAngstrom } from "../core/measurements";
+import { createPortal } from "react-dom";
+import { axisTriad } from "../core/axisTriad";
+import type { Representation } from "../core/atomRadii";
+import { Icon, type IconName } from "./Icon";
 import { Fragment, lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { elementColor } from "../core/elements";
 import { projectStructure } from "../core/viewportProjection";
@@ -18,11 +23,18 @@ interface Props {
   readonly onSelect: (id: string) => void;
   readonly language: "es" | "en";
   readonly distancePairs?: readonly (readonly string[])[];
+  /** Where the display options go; without it they stay above the drawing. */
+  readonly optionsSlot?: HTMLElement | null;
 }
 
+const MIN_ZOOM = 0.2;
+const MAX_ZOOM = 10;
+/** Above this size the bond search is left for the user to start. */
+const AUTO_BOND_SITES = 2000;
+
 const labels = {
-  es: { rotateLeft: "Girar a la izquierda", rotateRight: "Girar a la derecha", pan: "Mover vista", reset: "Ajustar y centrar", savePng: "Guardar imagen PNG", zoom: "Zoom", view: "Vista 3D de la estructura", rotateHint: "Arrastra para rotar · selecciona un átomo · usa la lista con teclado", panHint: "Arrastra para desplazar · selecciona un átomo · usa la lista con teclado", representation: "Representación", spaceFilling: "Esferas", ballAndStick: "Bolas y varillas", wireframe: "Alambre", renderer: "Renderizador", instanced: "3D instanciado (WebGL)", svg: "SVG compatible" },
-  en: { rotateLeft: "Rotate left", rotateRight: "Rotate right", pan: "Pan view", reset: "Fit and center", savePng: "Save PNG image", zoom: "Zoom", view: "3D structure view", rotateHint: "Drag to rotate · select an atom · use the list for keyboard navigation", panHint: "Drag to pan · select an atom · use the list for keyboard navigation", representation: "Representation", spaceFilling: "Space filling", ballAndStick: "Ball and stick", wireframe: "Wireframe", renderer: "Renderer", instanced: "Instanced 3D (WebGL)", svg: "Compatible SVG" },
+  es: { rotateLeft: "Girar a la izquierda", rotateRight: "Girar a la derecha", pan: "Mover vista", reset: "Ajustar y centrar", savePng: "Guardar imagen PNG", zoom: "Zoom", view: "Vista 3D de la estructura", rotateHint: "Arrastrar: girar · botón derecho: mover · rueda: zoom", panHint: "Arrastrar: mover · rueda: zoom", representation: "Representación", spaceFilling: "Esferas", ballAndStick: "Bolas y varillas", wireframe: "Alambre", renderer: "Renderizador", instanced: "3D instanciado (WebGL)", svg: "SVG compatible" },
+  en: { rotateLeft: "Rotate left", rotateRight: "Rotate right", pan: "Pan view", reset: "Fit and center", savePng: "Save PNG image", zoom: "Zoom", view: "3D structure view", rotateHint: "Drag: rotate · right button: pan · wheel: zoom", panHint: "Drag: pan · wheel: zoom", representation: "Representation", spaceFilling: "Space filling", ballAndStick: "Ball and stick", wireframe: "Wireframe", renderer: "Renderer", instanced: "Instanced 3D (WebGL)", svg: "Compatible SVG" },
 } as const;
 
 const SAVED_VIEW_KEY = "averyn.savedView";
@@ -37,14 +49,17 @@ function readSavedView(): SavedView | undefined {
   }
 }
 
-export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, optionsSlot }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panMode, setPanMode] = useState(false);
-  const [representation, setRepresentation] = useState<"space-filling" | "ball-and-stick" | "wireframe">("space-filling");
-  const [showBonds, setShowBonds] = useState(false);
+  const [representation, setRepresentation] = useState<Representation>("ball-and-stick");
+  const [showBonds, setShowBonds] = useState(fullStructure.sites.length <= AUTO_BOND_SITES);
+  const [metalContacts, setMetalContacts] = useState(false);
+  const [completeCell, setCompleteCell] = useState(true);
+  const [depthCue, setDepthCue] = useState(false);
   const [hideHydrogens, setHideHydrogens] = useState(false);
   // Display only: measurements, edits and exports keep every site. Choices belong to the loaded file.
   const [hidden, setHidden] = useState<{ source: string; atoms: string[]; polyhedra: string[] }>({ source: "", atoms: [], polyhedra: [] });
@@ -80,6 +95,11 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const allPolyhedra = useMemo(() => showPolyhedra ? coordinationPolyhedra(bondsByDistance(fullStructure.sites, fullStructure.cell, fullStructure.pbc)) : undefined, [showPolyhedra, fullStructure.sites, fullStructure.cell, fullStructure.pbc]);
   const centres = useMemo(() => [...new Set((allPolyhedra ?? []).map((item) => item.element))], [allPolyhedra]);
   const polyhedra = useMemo(() => allPolyhedra?.filter((item) => !hiddenPolyhedra.includes(item.element)), [allPolyhedra, hiddenPolyhedra]);
+  const images = useMemo(() => completeCell && structure.cell ? boundaryImages(structure.sites, structure.cell, structure.pbc) : [], [completeCell, structure]);
+  const originals = useMemo(() => new Map(images.map((item) => [item.site.id, item.original])), [images]);
+  const drawn = useMemo(() => images.length ? { ...structure, sites: [...structure.sites, ...images.map((item) => item.site)] } : structure, [structure, images]);
+  const drawnPolyhedra = useMemo(() => polyhedra && images.length && structure.cell ? [...polyhedra, ...boundaryPolyhedra(polyhedra, structure.cell, structure.pbc)] : polyhedra, [polyhedra, images, structure]);
+  const selectDrawn = useCallback((id: string) => onSelect(originals.get(id) ?? id), [onSelect, originals]);
   const [savedView, setSavedView] = useState(readSavedView);
   // Atom names written on the view. Tied to the loaded file, like the distance labels.
   const [named, setNamed] = useState<{ source: string; ids: string[] }>({ source: "", ids: [] });
@@ -113,7 +133,11 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     setZoom(savedView.zoom);
     setPan(savedView.pan);
   };
-  const bonds = useMemo(() => showBonds ? bondsByDistance(structure.sites, structure.cell, structure.pbc) : undefined, [showBonds, structure.sites, structure.cell, structure.pbc]);
+  // With the cell completed, bonds join the atoms that are drawn; otherwise they reach across the faces.
+  const allBonds = useMemo(() => !showBonds ? undefined : completeCell ? bondsByDistance(drawn.sites) : bondsByDistance(structure.sites, structure.cell, structure.pbc), [showBonds, completeCell, drawn, structure]);
+  const compoundBonds = useMemo(() => allBonds && withoutMetalContacts(allBonds), [allBonds]);
+  const bonds = metalContacts ? allBonds : compoundBonds;
+  const hasMetalContacts = (allBonds?.length ?? 0) > (compoundBonds?.length ?? 0);
   const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
   const drag = useRef<{ x: number; y: number; moved: boolean; mode: "rotate" | "pan" } | undefined>(undefined);
   const suppressAtomClick = useRef(false);
@@ -161,6 +185,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
       onSelect(id);
     }
   };
+  const zoomBy = useCallback((factor: number) => setZoom((value) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value * factor))), []);
+  const triad = useMemo(() => axisTriad(structure.cell, yaw, pitch), [structure.cell, yaw, pitch]);
   const reset = () => {
     setYaw(0.72);
     setPitch(-0.48);
@@ -179,44 +205,75 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const es = language === "es";
+  const instanced = rendererMode === "instanced";
+  const colourOf = (element: string) => <i className="swatch" style={{ background: elementColor(element) }} aria-hidden="true" />;
+  const tool = (icon: IconName, label: string, run: () => void, state: { pressed?: boolean; disabled?: boolean } = {}) =>
+    <button type="button" className="tool" title={label} aria-label={label} {...(state.pressed === undefined ? {} : { "aria-pressed": state.pressed })} disabled={state.disabled ?? false} onClick={run}><Icon name={icon} /></button>;
+
+  const options = <div className="display-options">
+    <label className="option-row"><span>{text.representation}</span><select aria-label={text.representation} value={representation} onChange={(event) => setRepresentation(event.target.value as Representation)}><option value="space-filling">{text.spaceFilling}</option><option value="ball-and-stick">{text.ballAndStick}</option><option value="wireframe">{text.wireframe}</option></select></label>
+    {instanced ? <label className="option-check"><input type="checkbox" checked={showBonds} onChange={(event) => { setShowBonds(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Enlaces por distancia" : "Bonds by distance"}</span></label> : null}
+    {instanced && hasMetalContacts ? <label className="option-check option-nested"><input type="checkbox" checked={metalContacts} onChange={(event) => setMetalContacts(event.target.checked)} /><span>{es ? "También entre metales" : "Between metals too"}</span></label> : null}
+    {instanced && structure.cell ? <label className="option-check"><input type="checkbox" checked={completeCell} onChange={(event) => setCompleteCell(event.target.checked)} /><span>{es ? "Repetir átomos en las caras" : "Repeat atoms on cell faces"}</span></label> : null}
+    {instanced ? <label className="option-check"><input type="checkbox" checked={showPolyhedra} onChange={(event) => { setShowPolyhedra(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Poliedros" : "Polyhedra"}</span></label> : null}
+    {instanced ? <label className="option-check"><input type="checkbox" checked={depthCue} onChange={(event) => setDepthCue(event.target.checked)} /><span>{es ? "Profundidad" : "Depth cueing"}</span></label> : null}
+    {canHide ? <label className="option-check"><input type="checkbox" checked={hideHydrogens} onChange={(event) => setHideHydrogens(event.target.checked)} /><span>{es ? "Ocultar hidrógenos" : "Hide hydrogens"}</span></label> : null}
+    {elements.length > 1 ? <fieldset className="element-toggles"><legend>{es ? "Átomos visibles" : "Visible atoms"}</legend>{elements.map((element) => <label key={element}><input type="checkbox" checked={!hiddenElements.includes(element)} disabled={!hiddenElements.includes(element) && elements.length - hiddenElements.length === 1} onChange={() => toggle("atoms", element)} />{colourOf(element)}<span>{element}</span></label>)}</fieldset> : null}
+    {instanced && centres.length > 1 ? <fieldset className="element-toggles"><legend>{es ? "Poliedros de" : "Polyhedra of"}</legend>{centres.map((element) => <label key={element}><input type="checkbox" checked={!hiddenPolyhedra.includes(element)} onChange={() => toggle("polyhedra", element)} />{colourOf(element)}<span>{element}</span></label>)}</fieldset> : null}
+    {bonds && instanced ? <p className="option-note" role="status">{es
+      ? `${bonds.length} enlaces dibujados por distancia (radios covalentes + 0.4 Å). No se guardan ni se exportan.`
+      : `${bonds.length} bonds drawn by distance (covalent radii + 0.4 Å). They are not saved or exported.`}</p> : null}
+    {hiddenCount ? <p className="option-note" role="status">{es
+      ? `${hiddenCount} ${hiddenElements.length ? "átomos" : "hidrógenos"} ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
+      : `${hiddenCount} ${hiddenElements.length ? "atoms" : "hydrogens"} hidden in the view and image only. Measurements and exports keep them.`}</p> : null}
+    {polyhedra && instanced ? <p className="option-note" role="status">{es
+      ? `${polyhedra.length} poliedros de coordinación (4 o más vecinos por distancia). No se guardan ni se exportan.`
+      : `${polyhedra.length} coordination polyhedra (4 or more neighbours by distance). They are not saved or exported.`}</p> : null}
+    <details className="option-details">
+      <summary>{es ? "Imagen y renderizador" : "Image and renderer"}</summary>
+      {instanced ? <label className="option-row"><span>{es ? "Fondo" : "Background"}</span><select aria-label={es ? "Fondo de la imagen" : "Image background"} value={background} onChange={(event) => setBackground(event.target.value as typeof background)}><option value="white">{es ? "Blanco" : "White"}</option><option value="transparent">{es ? "Transparente" : "Transparent"}</option></select></label> : null}
+      {instanced ? <label className="option-row"><span>{es ? "Tamaño" : "Size"}</span><select aria-label={es ? "Tamaño de la imagen" : "Image size"} value={longSide} onChange={(event) => setLongSide(Number(event.target.value))}>{EXPORT_SIZES.map((size) => <option key={size} value={size}>{size} px</option>)}</select></label> : null}
+      <label className="option-row"><span>{text.renderer}</span><select aria-label={text.renderer} value={rendererMode} onChange={(event) => setRendererMode(event.target.value as typeof rendererMode)}><option value="instanced">{text.instanced}</option><option value="svg">{text.svg}</option></select></label>
+    </details>
+  </div>;
+
   return (
     <section className="viewport-card" aria-label={text.view}>
-      <div className="viewport-toolbar">
-        <div className="viewport-button-group">
-          <button type="button" aria-label={text.rotateLeft} onClick={() => setYaw((value) => value - 0.18)}>↶</button>
-          <button type="button" aria-label={text.rotateRight} onClick={() => setYaw((value) => value + 0.18)}>↷</button>
-          <button type="button" aria-label={text.pan} aria-pressed={panMode} className={panMode ? "active" : ""} onClick={() => setPanMode((value) => !value)}>{text.pan}</button>
-          <button type="button" aria-label={text.reset} onClick={reset}>{language === "es" ? "Ajustar" : "Fit"}</button>
-          {rendererMode === "instanced" ? <button type="button" onClick={() => void savePng()}>{text.savePng}</button> : null}
+      <div className="viewport-toolbar" role="group" aria-label={es ? "Herramientas de la vista" : "View tools"}>
+        <div className="tool-group">
+          {tool("rotateLeft", text.rotateLeft, () => setYaw((value) => value - 0.18))}
+          {tool("rotateRight", text.rotateRight, () => setYaw((value) => value + 0.18))}
+          {tool("pan", text.pan, () => setPanMode((value) => !value), { pressed: panMode })}
+          {tool("fit", text.reset, reset)}
         </div>
-        {rendererMode === "instanced" ? <label className="representation-control"><span>{language === "es" ? "Fondo" : "Background"}</span><select aria-label={language === "es" ? "Fondo de la imagen" : "Image background"} value={background} onChange={(event) => setBackground(event.target.value as typeof background)}><option value="white">{language === "es" ? "Blanco" : "White"}</option><option value="transparent">{language === "es" ? "Transparente" : "Transparent"}</option></select></label> : null}
-        {rendererMode === "instanced" ? <label className="representation-control"><span>{language === "es" ? "Tamaño" : "Size"}</span><select aria-label={language === "es" ? "Tamaño de la imagen" : "Image size"} value={longSide} onChange={(event) => setLongSide(Number(event.target.value))}>{EXPORT_SIZES.map((size) => <option key={size} value={size}>{size} px</option>)}</select></label> : null}
-        <label className="representation-control"><span>{language === "es" ? "Mirar por" : "Look along"}</span><select aria-label={language === "es" ? "Mirar por" : "Look along"} value="" onChange={(event) => lookAlong(event.target.value)}>
-          <option value="">—</option>
-          {["x", "y", "z", ...(structure.cell ? ["a", "b", "c"] : [])].map((axis) => <option key={axis} value={axis}>{language === "es" ? "Eje " : "Axis "}{axis}</option>)}
-        </select></label>
-        <div className="viewport-button-group">
-          <button type="button" onClick={saveView}>{language === "es" ? "Guardar ángulo" : "Save angle"}</button>
-          <button type="button" onClick={applySavedView} disabled={!savedView}>{language === "es" ? "Usar ángulo guardado" : "Use saved angle"}</button>
-          {rendererMode === "instanced" ? <button type="button" onClick={toggleName} disabled={!selectedId}>{selectedId && namedIds.includes(selectedId) ? (language === "es" ? "Quitar nombre" : "Remove name") : (language === "es" ? "Nombrar átomo" : "Label atom")}</button> : null}
-          {namedIds.length ? <button type="button" onClick={() => setNamed({ source: "", ids: [] })}>{language === "es" ? `Quitar nombres (${namedIds.length})` : `Remove names (${namedIds.length})`}</button> : null}
+        <div className="tool-group" role="group" aria-label={es ? "Mirar por" : "Look along"}>
+          {["x", "y", "z", ...(structure.cell ? ["a", "b", "c"] : [])].map((axis) => {
+            const label = es ? `Mirar por el eje ${axis}` : `Look along ${axis}`;
+            return <button key={axis} type="button" className="tool tool-axis" title={label} aria-label={label} onClick={() => lookAlong(axis)}>{axis}</button>;
+          })}
         </div>
-        <label className="zoom-control">
-          <span>{text.zoom}</span>
-          <input aria-label={text.zoom} type="range" min="0.5" max="2.5" step="0.1" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
+        <div className="tool-group">
+          {tool("keepView", es ? "Guardar ángulo" : "Save angle", saveView)}
+          {tool("useView", es ? "Usar ángulo guardado" : "Use saved angle", applySavedView, { disabled: !savedView })}
+        </div>
+        <label className="zoom-control" title={text.zoom}>
+          <input aria-label={text.zoom} type="range" min={Math.log(MIN_ZOOM)} max={Math.log(MAX_ZOOM)} step="0.01" value={Math.log(zoom)} aria-valuetext={`${Math.round(zoom * 100)} %`} onChange={(event) => setZoom(Math.exp(Number(event.target.value)))} />
+          <span className="zoom-value" aria-hidden="true">{Math.round(zoom * 100)} %</span>
         </label>
-        <label className="representation-control"><span>{text.representation}</span><select aria-label={text.representation} value={representation} onChange={(event) => setRepresentation(event.target.value as typeof representation)}><option value="space-filling">{text.spaceFilling}</option><option value="ball-and-stick">{text.ballAndStick}</option><option value="wireframe">{text.wireframe}</option></select></label>
-        {rendererMode === "instanced" ? <label className="representation-control"><input type="checkbox" checked={showBonds} onChange={(event) => { setShowBonds(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{language === "es" ? "Enlaces por distancia" : "Bonds by distance"}</span></label> : null}
-        {rendererMode === "instanced" ? <label className="representation-control"><input type="checkbox" checked={showPolyhedra} onChange={(event) => { setShowPolyhedra(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{language === "es" ? "Poliedros" : "Polyhedra"}</span></label> : null}
-        {canHide ? <label className="representation-control"><input type="checkbox" checked={hideHydrogens} onChange={(event) => setHideHydrogens(event.target.checked)} /><span>{language === "es" ? "Ocultar hidrógenos" : "Hide hydrogens"}</span></label> : null}
-        {elements.length > 1 ? <fieldset className="element-toggles"><legend>{language === "es" ? "Átomos visibles" : "Visible atoms"}</legend>{elements.map((element) => <label key={element}><input type="checkbox" checked={!hiddenElements.includes(element)} disabled={!hiddenElements.includes(element) && elements.length - hiddenElements.length === 1} onChange={() => toggle("atoms", element)} /><span>{element}</span></label>)}</fieldset> : null}
-        {rendererMode === "instanced" && centres.length > 1 ? <fieldset className="element-toggles"><legend>{language === "es" ? "Poliedros de" : "Polyhedra of"}</legend>{centres.map((element) => <label key={element}><input type="checkbox" checked={!hiddenPolyhedra.includes(element)} onChange={() => toggle("polyhedra", element)} /><span>{element}</span></label>)}</fieldset> : null}
-        <label className="representation-control"><span>{text.renderer}</span><select aria-label={text.renderer} value={rendererMode} onChange={(event) => setRendererMode(event.target.value as typeof rendererMode)}><option value="instanced">{text.instanced}</option><option value="svg">{text.svg}</option></select></label>
+        {instanced ? <div className="tool-group">
+          {tool("tag", selectedId && namedIds.includes(selectedId) ? (es ? "Quitar nombre" : "Remove name") : (es ? "Nombrar átomo" : "Label atom"), toggleName, { disabled: !selectedId })}
+          {namedIds.length ? <button type="button" className="tool tool-text" onClick={() => setNamed({ source: "", ids: [] })}>{es ? `Quitar nombres (${namedIds.length})` : `Remove names (${namedIds.length})`}</button> : null}
+        </div> : null}
+        {instanced ? <button type="button" className="tool tool-text tool-end" title={text.savePng} aria-label={text.savePng} onClick={() => void savePng()}><Icon name="image" /><span className="tool-label">{text.savePng}</span></button> : null}
       </div>
+      {optionsSlot ? createPortal(options, optionsSlot) : options}
+      <div className="viewport-stage">
       {rendererMode === "instanced" ? (
         <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando renderizador 3D…" : "Preparing 3D renderer…"}</div>}>
         <InstancedStructureViewport
-          structure={structure}
+          structure={drawn}
+          imageCount={images.length}
           selectedId={selectedId}
           representation={representation}
           yaw={yaw}
@@ -225,7 +282,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           pan={pan}
           panMode={panMode}
           language={language}
-          onSelect={onSelect}
+          onSelect={selectDrawn}
           onRotate={rotateByPointer}
           onPan={panByPointer}
           captureRef={capture}
@@ -234,8 +291,10 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           angles={angles}
           hiddenElements={hiddenElements}
           names={names}
-          polyhedra={polyhedra}
+          polyhedra={drawnPolyhedra}
           onUnavailable={disableInstancedRenderer}
+          onZoom={zoomBy}
+          depthCue={depthCue}
         />
         </Suspense>
       ) : <svg
@@ -294,16 +353,15 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           </Fragment>
         ))}
       </svg>}
-      {bonds && rendererMode === "instanced" ? <p className="muted-line" role="status">{language === "es"
-        ? `${bonds.length} enlaces dibujados por distancia (radios covalentes + 0.4 Å). Son una ayuda visual: no se guardan ni se exportan.`
-        : `${bonds.length} bonds drawn by distance (covalent radii + 0.4 Å). A display aid: they are not saved or exported.`}</p> : null}
-      {hiddenCount ? <p className="muted-line" role="status">{language === "es"
-        ? `${hiddenCount} ${hiddenElements.length ? "átomos" : "hidrógenos"} ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
-        : `${hiddenCount} ${hiddenElements.length ? "atoms" : "hydrogens"} hidden in the view and image only. Measurements and exports keep them.`}</p> : null}
-      {polyhedra && rendererMode === "instanced" ? <p className="muted-line" role="status">{language === "es"
-        ? `${polyhedra.length} poliedros de coordinación (4 o más vecinos por distancia). Son una ayuda visual: no se guardan ni se exportan.`
-        : `${polyhedra.length} coordination polyhedra (4 or more neighbours by distance). A display aid: they are not saved or exported.`}</p> : null}
-      <div className="viewport-caption"><span className="atom-legend"><i />{language === "es" ? "Átomo" : "Atom"}</span>{structure.connections?.length ? <span className="connection-legend">{structure.connections.some((edge) => edge.bondOrder !== undefined) ? (language === "es" ? "Órdenes de enlace CTfile explícitos; no validados" : "Explicit CTfile bond orders; not validated") : (language === "es" ? "Conectividad PDB · tipo no especificado" : "PDB connectivity · type unspecified")}</span> : null}<span id="structure-viewport-hint">{panMode ? text.panHint : text.rotateHint}</span></div>
+      <svg className="axis-triad" viewBox="-40 -40 80 80" role="img" aria-label={es ? "Orientación de los ejes" : "Axis orientation"}>
+        {triad.map((axis) => <g key={axis.name} stroke={axis.color} fill={axis.color}>
+          <line x1="0" y1="0" x2={axis.x * 25} y2={axis.y * 25} strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx={axis.x * 25} cy={axis.y * 25} r="2.6" stroke="none" />
+          <text x={axis.x * 33} y={axis.y * 33 + 4} textAnchor="middle" stroke="none">{axis.name}</text>
+        </g>)}
+      </svg>
+      </div>
+      <div className="viewport-caption">{structure.connections?.length ? <span className="connection-legend">{structure.connections.some((edge) => edge.bondOrder !== undefined) ? (language === "es" ? "Órdenes de enlace CTfile explícitos; no validados" : "Explicit CTfile bond orders; not validated") : (language === "es" ? "Conectividad PDB · tipo no especificado" : "PDB connectivity · type unspecified")}</span> : null}<span id="structure-viewport-hint">{panMode ? text.panHint : text.rotateHint}</span></div>
     </section>
   );
 }

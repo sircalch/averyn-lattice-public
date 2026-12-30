@@ -40,6 +40,8 @@ import siliconDiamondFixtureText from "../fixtures/si-diamond-primitive.extxyz?r
 import "./styles/app.css";
 import { errorMessage } from "./core/errorMessage";
 import { BrandMark } from "./components/BrandMark";
+import { Icon } from "./components/Icon";
+import { MenuBar, type Menu } from "./components/MenuBar";
 
 const ProteinComparisonPanel = lazy(() =>
   import("./components/ProteinComparisonPanel").then((module) => ({ default: module.ProteinComparisonPanel })),
@@ -109,6 +111,8 @@ function localizeReaderWarning(warning: string, language: Language): string {
   if (warning === "CTfile import rejects clear explicit over-coordination for selected H/C/N/O/F/P/S charge states; aromatic atoms and atoms with encoded H-count query constraints are exempt. Display-only implicit hydrogen estimates are available only for neutral H/C/N/O/F atoms with at least one incident bond, when all incident bonds are explicitly single, double, or triple; other valence states, stereochemistry, and overall chemical validity are not inferred.") {
     return "La importación CTfile rechaza sobrecoordinación explícita clara en estados seleccionados de H/C/N/O/F/P/S; se omiten átomos aromáticos y con consultas H-count codificadas. Las estimaciones visuales de H implícitos solo se muestran para H/C/N/O/F neutros con al menos un enlace local y todos sus enlaces explícitos simples, dobles o triples; otros estados de valencia, estereoquímica y validez química general no se infieren.";
   }
+  const outputFile = /^Geometries read from an? (\S+) output\. The output itself is not kept/.exec(warning);
+  if (outputFile) return `Geometrías leídas de una salida de ${outputFile[1]}. La salida en sí no se conserva: al guardar y exportar se usan estas coordenadas.`;
   const sdfHeader = /^SDF data outside the supported '> <FIELD_NAME>' header subset on line (\d+) remains only in the original source\.$/.exec(warning);
   if (sdfHeader) {
     return `Los datos SDF fuera del subconjunto admitido de encabezados '> <FIELD_NAME>' en la línea ${sdfHeader[1]} solo se conservan en el archivo original.`;
@@ -190,6 +194,7 @@ function compositionOf(structure: StructureData): string {
 }
 
 export default function App() {
+  const [optionsSlot, setOptionsSlot] = useState<HTMLDivElement | null>(null);
   const [toolTab, setToolTab] = useState<ToolTab>("inspect");
   const [language, setLanguage] = useState<Language>("es");
   const [workspaceMode, setWorkspaceMode] = useState<"builder" | "protein-comparison" | "scientific">("builder");
@@ -890,36 +895,96 @@ export default function App() {
     setUndoStack((history) => [...history, operation].slice(-MAX_UNDO_STEPS));
   };
 
+  const es = language === "es";
+  const openPicker = () => fileInput.current?.click();
+  const measure = (mode: MeasurementMode) => { setToolTab("measure"); setMeasurementMode(mode); setMeasurementIds([]); };
+  const toggleEngine = () => { setEnginePilotRequested(true); setEnginePilotOpen((open) => !open); };
+  const inBuilder = workspaceMode === "builder";
+  const editable = inBuilder && Boolean(structure);
+  const canUndo = editable && undoStack.length > 0;
+  const canRedo = editable && redoStack.length > 0;
+  const menus: Menu[] = [
+    { title: es ? "Archivo" : "File", items: [
+      { label: es ? "Abrir…" : "Open…", shortcut: "Ctrl+O", disabled: !inBuilder, run: openPicker },
+      { label: es ? "Guardar proyecto" : "Save project", shortcut: "Ctrl+S", disabled: !editable, run: saveProject },
+      null,
+      { label: es ? "Descargar archivo original" : "Download original file", disabled: !editable, run: exportOriginal },
+      { label: es ? "Exportar como…" : "Export as…", disabled: !editable, run: () => setToolTab("export") },
+      null,
+      { label: es ? "Ejemplo: halita" : "Example: halite", disabled: !inBuilder, run: () => void loadExample() },
+      { label: es ? "Ejemplo: cobre" : "Example: copper", disabled: !inBuilder, run: () => void loadCopperExample() },
+      { label: es ? "Ejemplo: silicio" : "Example: silicon", disabled: !inBuilder, run: () => void loadSiliconExample() },
+    ] },
+    { title: es ? "Edición" : "Edit", items: [
+      { label: text.undo, shortcut: "Ctrl+Z", disabled: !canUndo, run: undoEdit },
+      { label: text.redo, shortcut: "Ctrl+Y", disabled: !canRedo, run: redoEdit },
+      null,
+      { label: es ? "Añadir átomo, supercelda o lámina…" : "Add atom, supercell or slab…", disabled: !editable, run: () => setToolTab("edit") },
+      { label: es ? "Eliminar el átomo seleccionado" : "Delete the selected atom", disabled: !editable || !selected, run: deleteSelectedAtom },
+    ] },
+    { title: es ? "Herramientas" : "Tools", items: [
+      { label: es ? "Medir una distancia" : "Measure a distance", disabled: !editable, run: () => measure("distance") },
+      { label: es ? "Medir un ángulo" : "Measure an angle", disabled: !editable, run: () => measure("angle") },
+      null,
+      { label: es ? "Constructor de estructuras" : "Structure builder", disabled: inBuilder, run: () => setWorkspaceMode("builder") },
+      { label: es ? "Comparación de proteínas" : "Protein comparison", disabled: workspaceMode === "protein-comparison", run: () => setWorkspaceMode("protein-comparison") },
+      { label: es ? "Estudios y cálculos" : "Studies and calculations", disabled: workspaceMode === "scientific", run: () => setWorkspaceMode("scientific") },
+    ] },
+  ];
+  const shortcuts = useRef<(event: KeyboardEvent) => void>(() => {});
+  shortcuts.current = (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || document.querySelector("dialog[open]")) return;
+    const key = event.key.toLowerCase();
+    // Inside a field, Ctrl+Z belongs to the text being typed.
+    const typing = event.target instanceof HTMLElement && event.target.matches("input:not([type=checkbox]):not([type=range]), textarea, select");
+    const action = key === "o" && inBuilder ? openPicker
+      : key === "s" && editable ? () => void saveProject()
+      : typing ? undefined
+      : key === "z" && !event.shiftKey && canUndo ? undoEdit
+      : (key === "y" || (key === "z" && event.shiftKey)) && canRedo ? redoEdit : undefined;
+    if (!action) return;
+    event.preventDefault();
+    action();
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => shortcuts.current(event);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
-    <div className="app-shell" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
-      <header className="topbar">
-        <div className="brand-lockup"><BrandMark /><div><p className="eyebrow">{text.eyebrow}</p><div className="brand-name">{text.app}</div></div></div>
-        <div className="topbar-actions"><span className="local-badge"><i />{language === "es" ? "LOCAL · PRIVADO" : "LOCAL · PRIVATE"}</span>{installPrompt && <button className="language-button install-button" type="button" onClick={() => void installApp()}>{text.install}</button>}<button className="language-button" type="button" onClick={() => setLanguage((value) => value === "es" ? "en" : "es")} aria-label={language === "es" ? "Switch to English" : "Cambiar a español"}>{language === "es" ? "ES / EN" : "EN / ES"}</button></div>
+    <div className={`app-shell${inBuilder && structure ? " has-structure" : ""}`} onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
+      <header className="title-bar">
+        <BrandMark size={18} />
+        <MenuBar menus={menus} label={es ? "Menú principal" : "Main menu"} />
+        <div className="document-title"><h1>{workspaceMode === "protein-comparison" ? (es ? "Comparación de proteínas" : "Protein comparison") : workspaceMode === "scientific" ? (es ? "Estudios y cálculos" : "Studies and calculations") : structure?.name ?? "Averyn Lattice"}</h1>{inBuilder && structure && structure.filename !== structure.name && <span>{structure.filename}</span>}{inBuilder && isDirty && <b title={es ? "Cambios sin guardar" : "Unsaved changes"} aria-hidden="true">●</b>}</div>
+        <div className="title-actions">{installPrompt && <button className="tool tool-text" type="button" onClick={() => void installApp()}>{text.install}</button>}<button className="tool tool-text" type="button" onClick={() => setLanguage((value) => value === "es" ? "en" : "es")} aria-label={es ? "Switch to English" : "Cambiar a español"}>{es ? "English" : "Español"}</button></div>
       </header>
+      <div className="main-toolbar" role="group" aria-label={es ? "Barra de herramientas" : "Toolbar"}>
+        {inBuilder ? <>
+          <button className="tool tool-text" type="button" title="Ctrl+O" onClick={openPicker}><Icon name="open" />{text.open}</button>
+          <input ref={fileInput} className="visually-hidden" type="file" accept="*/*" onChange={onInputChange} aria-label={text.open} tabIndex={-1} />
+          {structure && <>
+            <button className="tool" type="button" title={`${text.save} (Ctrl+S)`} aria-label={text.save} onClick={saveProject}><Icon name="save" /></button>
+            <button className="tool" type="button" title={text.export} aria-label={text.export} onClick={exportOriginal}><Icon name="export" /></button>
+            <i className="tool-separator" />
+            <button className="tool" type="button" title={`${text.undo} (Ctrl+Z)`} aria-label={text.undo} onClick={undoEdit} disabled={!canUndo}><Icon name="undo" /></button>
+            <button className="tool" type="button" title={`${text.redo} (Ctrl+Y)`} aria-label={text.redo} onClick={redoEdit} disabled={!canRedo}><Icon name="redo" /></button>
+          </>}
+          <span className="tool-end" />
+          <button className="tool tool-text" type="button" onClick={() => setWorkspaceMode("protein-comparison")}><Icon name="proteins" />{es ? "Comparar proteínas" : "Compare proteins"}</button>
+          <button className="tool tool-text" type="button" onClick={() => setWorkspaceMode("scientific")}><Icon name="workspace" />{es ? "Espacio científico" : "Scientific workspace"}</button>
+        </> : <>{workspaceMode === "scientific" && <button className="tool tool-text" type="button" onClick={() => setWorkspaceMode("builder")}>← {es ? "Volver al constructor" : "Back to builder"}</button>}<span className="tool-end" /></>}
+        <button className="tool tool-text engine-pilot-toggle" type="button" aria-expanded={enginePilotOpen} aria-pressed={enginePilotOpen} aria-controls="engine-pilot-lazy-region" onClick={toggleEngine}><Icon name="engine" />{enginePilotOpen ? text.enginePilotClose : text.enginePilotOpen}</button>
+      </div>
 
-      <main className="workspace">
-        <section className="project-heading">
-          <div><p className="section-kicker">{workspaceMode === "protein-comparison" ? (language === "es" ? "ANÁLISIS ESTRUCTURAL" : "STRUCTURAL ANALYSIS") : language === "es" ? "CONSTRUCTOR DE ESTRUCTURAS" : "STRUCTURE BUILDER"}</p><h1>{workspaceMode === "protein-comparison" ? (language === "es" ? "Comparación de proteínas" : "Protein comparison") : structure?.name ?? text.welcomeTitle}</h1><p className="subheading">{workspaceMode === "protein-comparison" ? (language === "es" ? "Alineamiento, superposición y diferencias por residuo" : "Alignment, overlay, and residue-level differences") : structure ? (structure.filename === structure.name ? "" : structure.filename) : text.welcomeBody}</p></div>
-          <div className="project-actions">
-            {workspaceMode === "builder" && <button className="button button-secondary" type="button" onClick={() => setWorkspaceMode("protein-comparison")}>{language === "es" ? "Comparar proteínas" : "Compare proteins"}</button>}
-            {workspaceMode === "builder" && <button className="button button-secondary" type="button" onClick={() => setWorkspaceMode("scientific")}>{language === "es" ? "Espacio científico" : "Scientific workspace"}</button>}
-            {workspaceMode === "builder" && <>
-            {structure && <button className="button button-secondary" type="button" onClick={undoEdit} disabled={undoStack.length === 0} aria-label={text.undo}>↶</button>}
-            {structure && <button className="button button-secondary" type="button" onClick={redoEdit} disabled={redoStack.length === 0} aria-label={text.redo}>↷</button>}
-            {structure && <button className="button button-secondary" type="button" onClick={saveProject}>{text.save}</button>}
-            <button className="button button-secondary" type="button" onClick={() => fileInput.current?.click()}><span aria-hidden="true">＋</span>{text.open}</button>
-            {structure && <button className="button button-primary" type="button" onClick={exportOriginal}><span aria-hidden="true">↓</span>{text.export}</button>}
-            <input ref={fileInput} className="visually-hidden" type="file" accept="*/*" onChange={onInputChange} aria-label={text.open} />
-            </>}
-          </div>
-        </section>
-
+      <main className={inBuilder && structure ? "workspace" : "workspace workspace-page"}>
         {workspaceMode === "scientific" ? <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando espacio científico…" : "Preparing scientific workspace…"}</div>}>
           <ScientificWorkbench language={language} structure={structure} />
-          <button className="button button-secondary" type="button" onClick={() => setWorkspaceMode("builder")}>{language === "es" ? "Volver al constructor" : "Back to builder"}</button>
         </Suspense> : workspaceMode === "protein-comparison" ? <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando comparación de proteínas…" : "Preparing protein comparison…"}</div>}>
           <ProteinComparisonPanel language={language} onBack={() => setWorkspaceMode("builder")} />
         </Suspense> : <>
+        <div className="messages">
         {error && <div className="error-banner" role="alert"><strong>{text.error}:</strong> {error}</div>}
         {pendingDraft && <section className="draft-recovery" role="region" aria-labelledby="draft-recovery-heading">
           <div><strong id="draft-recovery-heading">{text.draftRecovery}</strong><span>{pendingDraft.filename} · {new Date(pendingDraft.savedAt).toLocaleString(language === "es" ? "es-MX" : "en-US")}</span></div>
@@ -928,38 +993,34 @@ export default function App() {
         {draftError && <div className="error-banner" role="alert"><strong>{text.error}:</strong> {text.draftError}</div>}
         {downloadRecoveryPending && <div className="edit-status" role="status">{downloadRecoveryNotice[language][downloadRecoveryPending]}</div>}
         {isDirty && <div className="edit-status" role="status">{draftSavedAt ? text.draftSaved : text.unsaved}</div>}
+        </div>
 
         {structure ? (
           <div className="content-grid">
-            <section className="main-column">
-              <div className="metric-row">
-                <div className="metric-card"><span>{text.atoms}</span><strong>{structure.sites.length.toLocaleString(language)}</strong></div>
-                <div className="metric-card"><span>{structure.format === "mol" || structure.format === "sdf" ? text.molecularExplicitSites : text.composition}</span><strong className="metric-composition">{composition}</strong></div>
-                <div className="metric-card"><span>{text.cell}</span><strong className="metric-cell">{structure.cell ? `${structure.cell.lengths.map((value) => value.toFixed(3)).join(" × ")} Å` : "—"}</strong></div>
-              </div>
-              <div className="section-title-row"><div><h2>{language === "es" ? "Vista estructural" : "Structure view"}</h2></div><span className="read-only-pill">{structure.operations?.length ? `${structure.operations.length} ${language === "es" ? structure.operations.length === 1 ? "cambio" : "cambios" : structure.operations.length === 1 ? "edit" : "edits"}` : text.readOnly}</span></div>
-              {structure.metadata.xyzFrameCount ? <FrameSelector frame={Number(structure.metadata.xyzFrame) - 1} count={Number(structure.metadata.xyzFrameCount)} locked={Boolean(structure.operations?.length)} language={language} onChange={showFrame} /> : null}
-              <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando vista estructural…" : "Preparing structure view…"}</div>}>
-                <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} />
-              {structure.metadata.qcProgram && structure.metadata.xyzFrameCount ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
-              </Suspense>
-              <div className="scientific-note"><span className="note-icon">i</span><p>{text.noBonds}</p></div>
-              <section className="panel atom-list-panel">
-                <div className="panel-heading"><div><h2>{language === "es" ? "Sitios atómicos" : "Atomic sites"}</h2></div></div>
-                <p className="muted-line group-selection-hint">{language === "es" ? "Marca átomos para trasladarlos o rotarlos juntos." : "Check atoms to translate or rotate together."}</p>
+            <section className="side-dock" aria-label={es ? "Vista y átomos" : "Display and atoms"}>
+              <h2 className="dock-title">{es ? "Vista" : "Display"}</h2>
+              <div ref={setOptionsSlot} />
+              <h2 className="dock-title">{es ? "Átomos" : "Atoms"}<span>{groupSiteIds.length ? `${groupSiteIds.length} ${es ? "marcados" : "checked"}` : ""}</span></h2>
+              <AtomList sites={structure.sites} selectedId={selectedId} selectedGroupIds={groupSiteIds} language={language} onSelect={selectSite} onToggleGroupSite={toggleGroupSite} />
+              {groupSiteIds.length ? <div className="group-tools">
                 <GroupTranslationForm language={language} selectedCount={groupSiteIds.length} onApply={translateSelectedGroup} />
                 <GroupRotationForm language={language} selectedCount={groupSiteIds.length} onApply={rotateSelectedGroup} />
                 <GroupDuplicationForm language={language} selectedCount={groupSiteIds.length} onApply={duplicateSelectedGroup} />
-                <AtomList sites={structure.sites} selectedId={selectedId} selectedGroupIds={groupSiteIds} language={language} onSelect={selectSite} onToggleGroupSite={toggleGroupSite} />
-              </section>
-
+              </div> : <p className="option-note">{es ? "Marca átomos para trasladarlos, rotarlos o duplicarlos juntos." : "Check atoms to translate, rotate or duplicate them together."}</p>}
+            </section>
+            <section className="main-column">
+              {structure.metadata.xyzFrameCount ? <FrameSelector frame={Number(structure.metadata.xyzFrame) - 1} count={Number(structure.metadata.xyzFrameCount)} locked={Boolean(structure.operations?.length)} language={language} onChange={showFrame} /> : null}
+              <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando vista estructural…" : "Preparing structure view…"}</div>}>
+                <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} optionsSlot={optionsSlot} />
+              {structure.metadata.qcProgram && structure.metadata.xyzFrameCount ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
+              </Suspense>
             </section>
 
             <aside className="inspector-column" aria-label={language === "es" ? "Inspector de estructura" : "Structure inspector"}>
               <ToolTabs language={language} active={toolTab} onSelect={setToolTab} />
               <div className="tool-panel" role="tabpanel" id="tool-panel-inspect" aria-labelledby="tool-tab-inspect" hidden={toolTab !== "inspect"}>
               <section className="panel inspector-panel">
-                <div className="panel-heading"><div><h2>{language === "es" ? "Inspector" : "Inspector"}</h2></div><span className="panel-count">{structure.sites.length} {language === "es" ? "sitios" : "sites"}</span></div>
+                <div className="panel-heading"><div><h2>{language === "es" ? "Celda y origen" : "Cell and source"}</h2></div><span className="panel-count">{structure.sites.length} {language === "es" ? "sitios" : "sites"}</span></div>
                 {structure.cell ? <div className="cell-detail-block"><p className="field-label">{text.cellLength}</p><div className="cell-parameter-grid"><div><span>a</span><strong>{structure.cell.lengths[0].toFixed(5)}</strong></div><div><span>b</span><strong>{structure.cell.lengths[1].toFixed(5)}</strong></div><div><span>c</span><strong>{structure.cell.lengths[2].toFixed(5)}</strong></div><div><span>α</span><strong>{structure.cell.angles[0].toFixed(2)}°</strong></div><div><span>β</span><strong>{structure.cell.angles[1].toFixed(2)}°</strong></div><div><span>γ</span><strong>{structure.cell.angles[2].toFixed(2)}°</strong></div></div><div className="volume-line"><span>{text.volume}</span><strong>{structure.cell.volume.toFixed(3)} Å³</strong></div></div> : <p className="muted-line">{text.noCell}</p>}
                 {structure.metadata.spaceGroup && <div className="meta-line"><span>{text.spaceGroup}</span><strong>{structure.metadata.spaceGroup}</strong></div>}
                 {structure.metadata.formula && <div className="meta-line"><span>{text.formula}</span><strong>{structure.metadata.formula}</strong></div>}
@@ -992,7 +1053,7 @@ export default function App() {
                 </> : <p className="muted-line">{text.noSite}</p>}
               </section>
 
-              <section className="panel warnings-panel"><div className="panel-heading"><div><h2>{text.warnings}</h2></div></div>{structure.warnings.length ? <ul>{structure.warnings.map((warning) => <li key={warning}>{localizeReaderWarning(warning, language)}</li>)}</ul> : <p className="muted-line">{text.noWarnings}</p>}</section>
+              <section className="panel warnings-panel"><div className="panel-heading"><div><h2>{text.warnings}</h2></div></div>{structure.warnings.length ? <ul>{structure.warnings.map((warning) => <li key={warning}>{localizeReaderWarning(warning, language)}</li>)}</ul> : <p className="muted-line">{text.noWarnings}</p>}<p className="muted-line">{text.noBonds}</p></section>
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-edit" aria-labelledby="tool-tab-edit" hidden={toolTab !== "edit"}>
               <section className="panel atom-create-panel">
@@ -1084,25 +1145,27 @@ export default function App() {
             </aside>
           </div>
         ) : (
-          <section className="empty-state" aria-label={text.welcomeTitle}>
-            <div className="empty-illustration" aria-hidden="true"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><i className="crystal crystal-one"/><i className="crystal crystal-two"/><i className="crystal crystal-three"/><i className="crystal crystal-four"/><i className="crystal crystal-five"/></div>
-            <div className="empty-copy"><p className="section-kicker">{language === "es" ? "NUEVO ESPACIO DE TRABAJO" : "NEW STRUCTURE WORKSPACE"}</p><h2>{language === "es" ? "Empieza aquí" : "Start here"}</h2><p>{language === "es" ? "Abre un archivo tuyo o carga un ejemplo para probar." : "Open one of your files, or load an example to try it out."}</p><div className="empty-actions"><button className="button button-primary" type="button" onClick={() => fileInput.current?.click()}>{text.open}</button><button className="text-button" type="button" onClick={() => void loadExample()}>{text.example}<span aria-hidden="true">→</span></button><button className="text-button" type="button" onClick={() => void loadCopperExample()}>{text.cuExample}<span aria-hidden="true">→</span></button><button className="text-button" type="button" onClick={() => void loadCopperDisplacedExample()}>{text.cuDisplacedExample}<span aria-hidden="true">→</span></button></div><div className="format-note"><span>↳</span><div><strong>{text.supported}</strong><small>{text.local}</small></div></div></div>
+          <section className="start-page" aria-labelledby="start-heading">
+            <h2 id="start-heading">{es ? "Abrir una estructura" : "Open a structure"}</h2>
+            <p>{es ? "Arrastra un archivo a esta ventana o búscalo en tu equipo." : "Drop a file on this window or browse for one."}</p>
+            <button className="button button-primary" type="button" onClick={openPicker}>{es ? "Buscar archivo…" : "Browse…"}</button>
+            <div className="start-columns">
+              <div><h3>{es ? "Ejemplos" : "Examples"}</h3><ul>
+                <li><button className="text-button" type="button" onClick={() => void loadExample()}>{text.example}</button><small>{es ? "Halita, NaCl (COD 9008678)" : "Halite, NaCl (COD 9008678)"}</small></li>
+                <li><button className="text-button" type="button" onClick={() => void loadCopperExample()}>{text.cuExample}</button><small>{es ? "Celda convencional, 4 átomos" : "Conventional cell, 4 atoms"}</small></li>
+                <li><button className="text-button" type="button" onClick={() => void loadCopperDisplacedExample()}>{text.cuDisplacedExample}</button><small>{es ? "Un átomo fuera de su sitio" : "One atom off its site"}</small></li>
+              </ul></div>
+              <div><h3>{es ? "Formatos" : "Formats"}</h3><dl>
+                <dt>{es ? "Cristales" : "Crystals"}</dt><dd>CIF, POSCAR/CONTCAR, XYZ {es ? "extendido" : "extended"}</dd>
+                <dt>{es ? "Moléculas" : "Molecules"}</dt><dd>XYZ, MOL/SDF V2000, PDB, mmCIF</dd>
+                <dt>{es ? "Salidas" : "Outputs"}</dt><dd>ORCA, Gaussian</dd>
+                <dt>{es ? "Proyectos" : "Projects"}</dt><dd>.avlattice.json, RO-Crate ZIP</dd>
+              </dl><small>{text.local}</small></div>
+            </div>
           </section>
         )}
         </>}
       </main>
-      <button
-        className="button button-secondary engine-pilot-toggle"
-        type="button"
-        aria-expanded={enginePilotOpen}
-        aria-controls="engine-pilot-lazy-region"
-        onClick={() => {
-          setEnginePilotRequested(true);
-          setEnginePilotOpen((open) => !open);
-        }}
-      >
-        {enginePilotOpen ? text.enginePilotClose : text.enginePilotOpen}
-      </button>
       <div id="engine-pilot-lazy-region" hidden={!enginePilotOpen}>
         {enginePilotRequested && (
           <Suspense fallback={<div className="viewport-loading" role="status">{text.enginePilotLoading}</div>}>
@@ -1110,7 +1173,16 @@ export default function App() {
           </Suspense>
         )}
       </div>
-      <footer className="app-footer"><span>AVERYN LATTICE <b>BETA</b></span><span>{language === "es" ? "Edición geométrica · cálculos experimentales en escritorio" : "Geometric editing · experimental desktop calculations"}</span>{isTauri() && <ThirdPartyNotices language={language} />}</footer>
+      <footer className="status-bar">
+        {inBuilder && structure ? <>
+          <div className="metric-card"><span>{text.atoms}</span><strong>{structure.sites.length.toLocaleString(language)}</strong></div>
+          <div className="metric-card"><span>{structure.format === "mol" || structure.format === "sdf" ? text.molecularExplicitSites : text.composition}</span><strong className="metric-composition">{composition}</strong></div>
+          <div className="metric-card"><span>{text.cell}</span><strong className="metric-cell">{structure.cell ? `${structure.cell.lengths.map((value) => value.toFixed(3)).join(" × ")} Å` : "—"}</strong></div>
+          {selected && <div className="metric-card"><span>{es ? "Selección" : "Selected"}</span><b>{selected.label}</b></div>}
+          <span className="read-only-pill">{structure.operations?.length ? `${structure.operations.length} ${language === "es" ? structure.operations.length === 1 ? "cambio" : "cambios" : structure.operations.length === 1 ? "edit" : "edits"}` : text.readOnly}</span>
+        </> : <span>{es ? "Los archivos se procesan en este equipo." : "Files are processed on this computer."}</span>}
+        <span className="status-end">Averyn Lattice beta</span>{isTauri() && <ThirdPartyNotices language={language} />}
+      </footer>
     </div>
   );
 }

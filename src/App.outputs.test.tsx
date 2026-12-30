@@ -11,9 +11,9 @@ describe("opening a program output", () => {
     const { container } = render(<App />);
     const file = new File([readFileSync("fixtures/synthetic-orca-opt.out", "utf8")], "water.out");
     fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
-    await screen.findByText(/Geometries read from an ORCA output/);
+    await screen.findByText(/Geometrías leídas de una salida de ORCA/);
     expect(container.querySelectorAll(".atom-list-row")).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: /^(Primero|First)$/ }));
-    expect(screen.getByText(/Geometries read from an ORCA/)).toBeTruthy();
+    expect(screen.getByText(/Geometrías leídas de una salida de ORCA/)).toBeTruthy();
   });
 });

@@ -12,7 +12,7 @@ Open source under [Apache-2.0](LICENSE).
 
 ## Download
 
-1. Open this repository's **Releases** section and download `Averyn.Lattice_0.9.0_x64-setup.exe` (about 3 MB).
+1. Open this repository's **Releases** section and download `Averyn.Lattice_0.10.0_x64-setup.exe` (about 3 MB).
 2. Check the file before opening it. In PowerShell, inside your downloads folder:
 
    ```powershell
@@ -40,7 +40,7 @@ Then follow the [getting started guide](docs/GUIDE.md). Everything else is in th
 - Microsoft Edge WebView2 (included in Windows 11). If it is missing, the installer downloads it and needs an internet connection.
 - No administrator rights needed.
 
-The installer and uninstaller are in English. The application is in Spanish and English (**ES / EN** button).
+The installer and uninstaller are in English. The application is in Spanish and English (button at the top right).
 
 ## Reporting a problem
 

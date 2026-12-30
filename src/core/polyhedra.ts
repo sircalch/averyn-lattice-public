@@ -4,11 +4,23 @@ import type { Vec3 } from "./structure";
 const NONMETALS = new Set("H He B C N O F Ne P S Cl Ar As Se Br Kr Te I Xe At Rn".split(" "));
 /** Nonmetals that also sit at the centre of a polyhedron when surrounded only by O or F. */
 const OXO_CENTRES = new Set(["P", "S", "As", "Se"]);
+const METALLOIDS = new Set(["Si", "Ge", "Sb"]);
 const MAXIMUM_NEIGHBOURS = 16;
+
+/**
+ * In a compound, metal atoms closer than the sum of their radii are usually neighbours, not bonded.
+ * Leaves them out when some metal is bonded to a nonmetal; in a pure metal every contact stays.
+ */
+export function withoutMetalContacts(bonds: readonly Bond[]): Bond[] {
+  const isMetal = (element: string) => !NONMETALS.has(element) && !METALLOIDS.has(element);
+  if (!bonds.some(([first, second]) => isMetal(first.element) !== isMetal(second.element))) return [...bonds];
+  return bonds.filter(([first, second]) => !isMetal(first.element) || !isMetal(second.element));
+}
 
 export interface Ligand { readonly element: string; readonly position: Vec3; readonly image: boolean }
 export interface Polyhedron {
   readonly element: string;
+  readonly centre: Vec3;
   readonly ligands: readonly Ligand[];
   /** Flat polygons of the outer surface, as ordered indices into `ligands`. */
   readonly faces: readonly (readonly number[])[];
@@ -54,9 +66,9 @@ export function coordinationPolyhedra(bonds: readonly Bond[]): Polyhedron[] {
       neighbours.set(centre.id, entry);
     }
   }
-  return [...neighbours.values()].flatMap(({ element, ligands }) => {
+  return [...neighbours.values()].flatMap(({ element, position, ligands }) => {
     if (ligands.length < 4 || ligands.length > MAXIMUM_NEIGHBOURS) return [];
     const faces = hullFaces(ligands.map((ligand) => ligand.position));
-    return faces.length ? [{ element, ligands, faces }] : [];
+    return faces.length ? [{ element, centre: position, ligands, faces }] : [];
   });
 }

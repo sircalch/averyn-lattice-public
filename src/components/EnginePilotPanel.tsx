@@ -1002,7 +1002,7 @@ export function EnginePilotPanel({ language, structure, onApplyRelaxedGeometry, 
   return (
     <section className="engine-pilot panel" aria-labelledby="engine-pilot-heading" data-testid="engine-pilot-panel">
       <div className="panel-heading">
-        <div><span className="section-index">10</span><h2 id="engine-pilot-heading">{text.heading}</h2></div>
+        <div><h2 id="engine-pilot-heading">{text.heading}</h2></div>
         <span className="engine-status-badge">{text.badge}</span>
       </div>
       <p className="engine-pilot-intro">{text.intro}</p>

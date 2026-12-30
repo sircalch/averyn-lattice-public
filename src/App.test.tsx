@@ -634,6 +634,6 @@ _atom_site.Cartn_z
     expect(await screen.findByRole("heading", { level: 1, name: "Comparación de proteínas" })).toBeTruthy();
     expect(await screen.findByText("Carga dos archivos CIF o PDB. Los archivos originales no se modifican.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Volver al constructor" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Inspecciona una estructura" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Abrir una estructura" })).toBeTruthy();
   });
 });
