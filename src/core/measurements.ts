@@ -87,3 +87,29 @@ function angleFromVectors(left: Vec3, right: Vec3): number {
   const cosine = (left[0] * right[0] + left[1] * right[1] + left[2] * right[2]) / (leftNorm * rightNorm);
   return Math.acos(Math.max(-1, Math.min(1, cosine))) * (180 / Math.PI);
 }
+
+/** Signed dihedral angle in degrees, −180 to 180: positive when, looking from the second point to the third, the fourth is clockwise from the first (IUPAC). */
+export function dihedralDegrees(first: Vec3, second: Vec3, third: Vec3, fourth: Vec3): number {
+  return dihedralFromVectors(vectorBetween(first, second), vectorBetween(second, third), vectorBetween(third, fourth));
+}
+
+/** Dihedral angle along the chain of closest periodic images. */
+export function minimumImageDihedralDegrees(first: Vec3, second: Vec3, third: Vec3, fourth: Vec3, cell: Cell, pbc: readonly [boolean, boolean, boolean]): number {
+  return dihedralFromVectors(minimumImageDisplacement(first, second, cell, pbc), minimumImageDisplacement(second, third, cell, pbc), minimumImageDisplacement(third, fourth, cell, pbc));
+}
+
+function dihedralFromVectors(a: Vec3, b: Vec3, c: Vec3): number {
+  const cross = (u: Vec3, v: Vec3): Vec3 => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const dot = (u: Vec3, v: Vec3) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const left = cross(a, b);
+  const right = cross(b, c);
+  // The sine of each bond angle: three atoms on a line leave the plane undefined.
+  if (!(norm(left) > 1e-6 * norm(a) * norm(b)) || !(norm(right) > 1e-6 * norm(b) * norm(c))) throw new StructureInputError("A dihedral angle requires that no three consecutive atoms are on a line.");
+  return Math.atan2(norm(b) * dot(a, right), dot(left, right)) * (180 / Math.PI);
+}
+
+/** Text of a dihedral; −180° and 180° are the same angle and are written as 180. */
+export function dihedralText(degrees: number, digits: number): string {
+  const text = degrees.toFixed(digits);
+  return `${Number(text) === -180 ? text.slice(1) : Number(text) === 0 ? (0).toFixed(digits) : text}°`;
+}

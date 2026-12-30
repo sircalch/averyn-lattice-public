@@ -2,7 +2,7 @@ import { bondsByDistance } from "../core/bonds";
 import { boundaryImages, boundaryPolyhedra } from "../core/boundaryImages";
 import { coordinationPolyhedra, withoutMetalContacts } from "../core/polyhedra";
 import { viewAlong } from "../core/viewAngles";
-import { angleDegrees, distanceAngstrom } from "../core/measurements";
+import { angleDegrees, dihedralDegrees, dihedralText, distanceAngstrom } from "../core/measurements";
 import { createPortal } from "react-dom";
 import { axisTriad } from "../core/axisTriad";
 import type { Representation } from "../core/atomRadii";
@@ -92,7 +92,11 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     const first = structure.sites.find((site) => site.id === firstId);
     const second = structure.sites.find((site) => site.id === secondId);
     return first && second ? [{ from: first.position, to: second.position, text: `${distanceAngstrom(first.position, second.position).toFixed(3)} Å` }] : [];
-  }), [distancePairs, structure.sites]);
+  }).concat((distancePairs ?? []).filter((item) => item.length === 4).flatMap((item) => {
+    // A dihedral is drawn as its three arms, with the value on the middle one.
+    const [a, b, c, d] = item.map((id) => structure.sites.find((site) => site.id === id)?.position);
+    return a && b && c && d ? [{ from: a, to: b, text: "" }, { from: b, to: c, text: dihedralText(dihedralDegrees(a, b, c, d), 1) }, { from: c, to: d, text: "" }] : [];
+  })), [distancePairs, structure.sites]);
   const angles = useMemo(() => (distancePairs ?? []).filter((item) => item.length === 3).flatMap((item) => {
     const [from, vertex, to] = item.map((id) => structure.sites.find((site) => site.id === id)?.position);
     return from && vertex && to ? [{ from, vertex, to, text: `${angleDegrees(from, vertex, to).toFixed(2)}°` }] : [];

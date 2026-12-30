@@ -121,9 +121,19 @@ Cambian solo el dibujo y la imagen PNG. No se guardan ni se exportan con la estr
 
 ![Medir una distancia](images/es/04-measure.png)
 
-En **Medir**, pulsa **Medir distancia** y elige dos átomos, o **Medir ángulo** y elige tres (el segundo es el vértice). Las distancias van en Å y los ángulos en grados.
+En **Medir**, pulsa **Medir distancia** y elige dos átomos, **Medir ángulo** y elige tres (el segundo es el vértice), o **Medir diedro** y elige cuatro seguidos. Las distancias van en Å y los ángulos en grados; el diedro va de −180° a 180°.
 
 Por defecto la medida es directa, entre las posiciones que se ven. **Usar imágenes periódicas** toma la distancia más corta a través de los bordes periódicos.
+
+**Entorno del átomo** muestra los vecinos del átomo seleccionado, también los de las celdas vecinas:
+
+![Entorno de un átomo de zinc](images/es/14-environment.png)
+
+- El **número de coordinación**, cada distancia y cada ángulo. Los vecinos se eligen por distancia (suma de radios covalentes + 0.4 Å); si no te convence el criterio, escribe tu **distancia máxima**.
+- **Distorsión de distancias**: media de |l − l̄| / l̄. Es 0 si todas son iguales.
+- **τ₄**, con cuatro vecinos: 1 es un tetraedro y 0 un plano cuadrado. **τ₅**, con cinco: 1 es una bipirámide trigonal y 0 una pirámide cuadrada.
+- **Varianza angular**, en un octaedro: desviación de sus 12 ángulos respecto a 90°.
+- **Distancias (CSV)** y **Ángulos (CSV)** guardan las tablas para Excel u otro programa; con **Todos los átomos**, las de la estructura completa. No incluyen las incertidumbres del CIF.
 
 ## 6. Editar
 

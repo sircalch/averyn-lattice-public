@@ -604,3 +604,15 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .calculation-files, .calculation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 4px 14px; }
 .calculation-files [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
 .calculation-input .calculation-error { color: #9b1c1c; }
+.coordination-limit { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 14px; font-size: 12px; }
+.coordination-limit input { width: 90px; height: 26px; padding: 0 6px; border: 1px solid #b9bec3; border-radius: 3px; background: #fff; color: var(--ink); font: 12px var(--display); }
+.coordination-summary { margin: 0 14px 8px; font-size: 12px; }
+.coordination-summary > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.coordination-summary dt { color: var(--muted); }
+.coordination-summary dd { margin: 0; font-variant-numeric: tabular-nums; }
+.coordination-table { width: calc(100% - 28px); margin: 0 14px 8px; border-collapse: collapse; font-size: 12px; }
+.coordination-table th { color: var(--muted); font-weight: 400; text-align: left; }
+.coordination-table th, .coordination-table td { padding: 3px 0; border-bottom: 1px solid var(--line-soft); overflow-wrap: anywhere; }
+.coordination-table :is(th, td):last-child { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.coordination-export { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 14px 12px; font-size: 12px; }
+.coordination-export label { display: inline-flex; align-items: center; gap: 5px; }

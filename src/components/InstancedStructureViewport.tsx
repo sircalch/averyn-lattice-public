@@ -511,6 +511,7 @@ export function InstancedStructureViewport({
         const b = centred(to);
         const count = Math.max(3, Math.round(a.distanceTo(b) / 0.3));
         for (let index = 0; index < count; index += 1) dashes.push([a.clone().lerp(b, index / count), a.clone().lerp(b, (index + 0.55) / count)]);
+        if (!label) continue;
         const sprite = textSprite(label);
         // Places along the line where the label may sit, the middle first.
         sprite.userData.anchors = [0.5, 0.3, 0.7, 0.15, 0.85].map((t) => a.clone().lerp(b, t));

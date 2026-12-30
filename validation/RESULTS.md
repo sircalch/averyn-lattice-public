@@ -1,5 +1,20 @@
 # Validation results (2026-12-26)
 
+## Dihedrals and environment of an atom (2026-12-30, not released)
+
+With 200 COD crystals:
+
+- **Neighbours**: 14,462 environments (automatic rule and 3.5 Å) hold the same atoms and periodic images as ASE 3.29.0:
+  162,237 distances, largest difference 7.5e-15 Å; 939,283 angles against NumPy, 1.9e-6°.
+- **τ₄** (1,273), **τ₅** (311), **octahedral angle variance** (626) and **distance distortion** (6,615) agree with a separate
+  NumPy script within 2e-8.
+- **Dihedrals**: 3,937 agree with gemmi 0.7.5 within 2.3e-13°, and with ASE through periodic boundaries within 7e-12°. In 897
+  of them two images are equally close, so the periodic value is not unique and was not compared.
+- **Published distances**: the CIFs of 104 articles list 8,313 distances. Lattice gives 96.5 % within 0.002 Å and 99.94 %
+  within 0.01 Å; the largest difference is 0.015 Å, for a C–H published as 1.02(5) Å.
+
+Not covered: uncertainties are not calculated.
+
 ## Molecules, alternate positions and files with several structures (2026-12-30, not released)
 
 **MOL/SDF**: 446 molecules read with the same elements, charges, isotopes, bonds and coordinates as RDKit 2026.03.5: the 200
@@ -217,6 +232,8 @@ node validation/real.mjs lattice.json cod rcsb      # folders with downloaded .c
 python validation/compare_real.py lattice.json results.json
 node validation/symmetry.mjs out-symmetry cod
 python validation/compare_symmetry.py out-symmetry
+node validation/geometry.mjs cod geometry.json
+python validation/compare_geometry.py geometry.json cod
 python validation/compare_readers.py generate readers fixtures rcsb
 node validation/readers.mjs readers
 python validation/compare_readers.py compare readers

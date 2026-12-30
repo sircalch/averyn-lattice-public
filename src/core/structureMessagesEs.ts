@@ -326,6 +326,7 @@ export const STRUCTURE_MESSAGES_ES: ReadonlyArray<readonly [string, string]> = [
   ["Periodic image shift exceeds supported numeric precision; use direct Cartesian mode.", "Los átomos están demasiado lejos para buscar la imagen más cercana; desactiva las imágenes periódicas."],
   ["Periodic measurement could not establish a safe lattice search bound; use direct Cartesian mode.", "No se puede buscar la imagen más cercana en esta celda; desactiva las imágenes periódicas."],
   ["Periodic measurement is unsupported for this ill-conditioned cell; use direct Cartesian mode.", "La celda es demasiado inclinada para buscar la imagen más cercana; desactiva las imágenes periódicas."],
+  ["A dihedral angle requires that no three consecutive atoms are on a line.", "El diedro no está definido: tres átomos seguidos están en línea."],
   ["An angle requires three points with nonzero vertex arms.", "El ángulo necesita tres átomos en posiciones distintas."],
   // Proteins
   ["Protein files must be 4 MiB or smaller in this version.", "Cada archivo de proteína debe tener como máximo 4 MiB en esta versión."],

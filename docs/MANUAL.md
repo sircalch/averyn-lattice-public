@@ -121,9 +121,19 @@ These change only the drawing and the PNG image. They are not saved or exported 
 
 ![Measuring a distance](images/en/04-measure.png)
 
-In **Measure**, click **Measure distance** and pick two atoms, or **Measure angle** and pick three (the second is the vertex). Distances are in Å, angles in degrees.
+In **Measure**, click **Measure distance** and pick two atoms, **Measure angle** and pick three (the second is the vertex), or **Measure dihedral** and pick four in a row. Distances are in Å, angles in degrees; a dihedral goes from −180° to 180°.
 
 By default the measurement is direct, between the positions shown. **Use periodic images** takes the shortest distance through the periodic boundaries.
+
+**Atom environment** shows the neighbours of the selected atom, also those in neighbouring cells:
+
+![Environment of a zinc atom](images/en/14-environment.png)
+
+- The **coordination number**, every distance and every angle. Neighbours are chosen by distance (sum of covalent radii + 0.4 Å); if that rule does not suit your case, type your own **maximum distance**.
+- **Distance distortion**: mean of |l − l̄| / l̄. It is 0 when all are equal.
+- **τ₄**, with four neighbours: 1 is a tetrahedron and 0 is square planar. **τ₅**, with five: 1 is a trigonal bipyramid and 0 a square pyramid.
+- **Angle variance**, in an octahedron: how far its 12 angles are from 90°.
+- **Distances (CSV)** and **Angles (CSV)** save the tables for Excel or another program; with **Every atom**, those of the whole structure. They do not include the uncertainties of the CIF.
 
 ## 6. Editing
 

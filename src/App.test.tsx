@@ -367,7 +367,7 @@ _atom_site.Cartn_z
     fireEvent.click(within(sites[0]!).getByRole("button"));
     fireEvent.click(within(sites[1]!).getByRole("button"));
     expect(screen.getByRole("status").textContent).toContain("3.988 Å");
-    expect(screen.getByText(/Distancia cartesiana directa/)).toBeTruthy();
+    expect(screen.getByText(/Distancia \(Å\), ángulo y diedro/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Medir ángulo" }));
     fireEvent.click(within(sites[0]!).getByRole("button"));

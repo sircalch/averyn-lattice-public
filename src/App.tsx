@@ -26,19 +26,20 @@ import { parseProject, serializeProject } from "./core/project";
 import { base64ToBytes, bytesToBase64 } from "./core/sourceIntegrity";
 import { writeEditedStructure } from "./core/xyzWriter";
 import { ELEMENT_SYMBOLS, elementColor } from "./core/elements";
-import { cartesianToFractional, ensureInputSize, MAX_HANDOFF_ARCHIVE_BYTES, MAX_RENDER_SITES, StructureInputError, type Mat3, type StructureData, type StructureOperation } from "./core/structure";
+import { cartesianToFractional, ensureInputSize, MAX_HANDOFF_ARCHIVE_BYTES, MAX_RENDER_SITES, StructureInputError, type Mat3, type StructureData, type StructureOperation, type Vec3 } from "./core/structure";
 import { parseXyz } from "./core/xyz";
 import { parseVibrations, vibrationsFit, type Vibrations } from "./core/vibrations";
 import type { VibrationView } from "./components/VibrationPanel";
 import { MAX_QC_OUTPUT_BYTES, parseQcOutput } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
+import { CoordinationPanel } from "./components/CoordinationPanel";
 import { RecordSelector } from "./components/RecordSelector";
 import { EnergyPlot } from "./components/EnergyPlot";
 import { isVolumetricFilename, MAX_GRID_FILE_BYTES, parseVolumetric, type VolumetricFile } from "./core/volumetric";
 import { overlappingAtoms } from "./core/bonds";
 import { writePoscar } from "./core/poscarWriter";
 import { writeCif } from "./core/cifWriter";
-import { angleDegrees, distanceAngstrom, minimumImageAngleDegrees, minimumImageDistanceAngstrom } from "./core/measurements";
+import { angleDegrees, dihedralDegrees, dihedralText, distanceAngstrom, minimumImageAngleDegrees, minimumImageDihedralDegrees, minimumImageDistanceAngstrom } from "./core/measurements";
 import { clearDraft, isDraftStorageAvailable, loadDraft, saveDraft, type DraftRecord } from "./core/draftStorage";
 import referenceFixtureText from "../fixtures/halite.extxyz?raw";
 import copperReferenceFixtureText from "../fixtures/fcc-cu.extxyz?raw";
@@ -69,7 +70,8 @@ const EnginePilotPanel = lazy(() =>
 );
 
 type Language = "es" | "en";
-type MeasurementMode = "distance" | "angle";
+type MeasurementMode = "distance" | "angle" | "dihedral";
+const MEASURED_ATOMS = { distance: 2, angle: 3, dihedral: 4 } as const;
 type MoleculeExportPreview = ReturnType<typeof writeMolfile>;
 type SaveProjectPickerOptions = {
   suggestedName: string;
@@ -332,7 +334,7 @@ export default function App() {
   const selectSite = (id: string) => {
     setSelectedId(id);
     if (!measurementMode) return;
-    const needed = measurementMode === "distance" ? 2 : 3;
+    const needed = MEASURED_ATOMS[measurementMode];
     const next = measurementIds.includes(id) ? measurementIds : [...measurementIds, id].slice(-needed);
     setMeasurementIds(next);
     if (next.length === needed) setMeasurementMode(undefined);
@@ -341,14 +343,14 @@ export default function App() {
   const annotateMeasurement = () => {
     const [first, second] = measurementIds;
     if (!structure || !first || !second) return;
-    // Two atoms make a distance, three an angle whose vertex is the middle one.
-    if (annotatedPairs.some((item) => item.length === measurementIds.length && measurementIds.every((id) => item.includes(id)) && (item.length === 2 || item[1] === measurementIds[1]))) return;
+    // Two atoms make a distance, three an angle whose vertex is the middle one, four a dihedral.
+    if (annotatedPairs.some((item) => item.length === measurementIds.length && measurementIds.every((id) => item.includes(id)) && (item.length === 2 || (item.length === 3 ? item[1] === measurementIds[1] : [item.join(), [...item].reverse().join()].includes(measurementIds.join()))))) return;
     setAnnotations({ source: structure.sourceText, pairs: [...annotatedPairs, [...measurementIds]] });
   };
   const toggleGroupSite = (id: string) => setGroupSiteIds((current) => current.includes(id) ? current.filter((siteId) => siteId !== id) : [...current, id]);
   let measurementResult: { value: string; labels: string } | undefined;
   let measurementError: string | undefined;
-  if (!measurementMode && (measurementIds.length === 2 || measurementIds.length === 3) && structure) {
+  if (!measurementMode && measurementIds.length >= 2 && measurementIds.length <= 4 && structure) {
     const sites = measurementIds.map((id) => structure.sites.find((site) => site.id === id));
     if (sites.every((site) => site !== undefined)) {
       try {
@@ -359,6 +361,10 @@ export default function App() {
             ? minimumImageDistanceAngstrom(first.position, second.position, structure.cell, structure.pbc)
             : distanceAngstrom(first.position, second.position);
           measurementResult = { value: `${value.toFixed(3)} Å`, labels: `${first.label} — ${second.label}` };
+        } else if (sites.length === 4) {
+          const points = sites.map((site) => site!.position) as [Vec3, Vec3, Vec3, Vec3];
+          const value = usePeriodicImages && structure.cell ? minimumImageDihedralDegrees(...points, structure.cell, structure.pbc) : dihedralDegrees(...points);
+          measurementResult = { value: dihedralText(value, 2), labels: `${sites.map((site) => site!.label).join(" — ")} · ${language === "es" ? "diedro" : "dihedral"}` };
         } else {
           const last = sites[2]!;
           const value = usePeriodicImages && structure.cell
@@ -985,6 +991,8 @@ export default function App() {
     { title: es ? "Herramientas" : "Tools", items: [
       { label: es ? "Medir una distancia" : "Measure a distance", disabled: !editable, run: () => measure("distance") },
       { label: es ? "Medir un ángulo" : "Measure an angle", disabled: !editable, run: () => measure("angle") },
+      { label: es ? "Medir un diedro" : "Measure a dihedral", disabled: !editable, run: () => measure("dihedral") },
+      { label: es ? "Entorno de un átomo" : "Atom environment", disabled: !editable, run: () => setToolTab("measure") },
       { label: es ? "Vibraciones y espectro IR" : "Vibrations and IR spectrum", disabled: !editable || !vibrations, run: () => setVibrationsOpen(true) },
       { label: es ? "Difractograma de polvo" : "Powder pattern", disabled: !editable || !structure?.cell || !structure.pbc.every(Boolean), run: () => setPowderOpen(true) },
       null,
@@ -1148,14 +1156,17 @@ export default function App() {
               <div className="tool-panel" role="tabpanel" id="tool-panel-measure" aria-labelledby="tool-tab-measure" hidden={toolTab !== "measure"}>
               <section className="panel measurements-panel" aria-labelledby="measurements-heading">
                 <div className="panel-heading"><div><h2 id="measurements-heading">{language === "es" ? "Mediciones geométricas" : "Geometry measurements"}</h2></div></div>
-                <p className="muted-line">{usePeriodicImages ? (language === "es" ? "Imagen periódica mínima por búsqueda del vector de red más cercano en ejes periódicos." : "Minimum periodic image by closest-lattice-vector search along periodic axes.") : (language === "es" ? "Distancia cartesiana directa (Å) y ángulo cartesiano (°)." : "Direct Cartesian distance (Å) and angle (°).")}</p>
+                <p className="muted-line">{usePeriodicImages ? (language === "es" ? "Imagen periódica mínima por búsqueda del vector de red más cercano en ejes periódicos." : "Minimum periodic image by closest-lattice-vector search along periodic axes.") : (language === "es" ? "Distancia (Å), ángulo y diedro (°) directos, sin buscar imágenes periódicas." : "Direct distance (Å), angle and dihedral (°), without looking for periodic images.")}</p>
                 <label className="periodic-measure-toggle"><input type="checkbox" checked={usePeriodicImages} disabled={!structure.cell || !structure.pbc.some(Boolean)} onChange={(event) => setUsePeriodicImages(event.target.checked)} />{language === "es" ? "Usar imágenes periódicas" : "Use periodic images"}</label>
                 <div className="measurement-actions">
                   <button className={`button button-secondary${measurementMode === "distance" ? " active" : ""}`} type="button" aria-pressed={measurementMode === "distance"} onClick={() => { setMeasurementMode("distance"); setMeasurementIds([]); }}>{language === "es" ? "Medir distancia" : "Measure distance"}</button>
                   <button className={`button button-secondary${measurementMode === "angle" ? " active" : ""}`} type="button" aria-pressed={measurementMode === "angle"} onClick={() => { setMeasurementMode("angle"); setMeasurementIds([]); }}>{language === "es" ? "Medir ángulo" : "Measure angle"}</button>
+                  <button className={`button button-secondary${measurementMode === "dihedral" ? " active" : ""}`} type="button" aria-pressed={measurementMode === "dihedral"} onClick={() => { setMeasurementMode("dihedral"); setMeasurementIds([]); }}>{language === "es" ? "Medir diedro" : "Measure dihedral"}</button>
                   <button className="text-button" type="button" onClick={() => { setMeasurementMode(undefined); setMeasurementIds([]); }}>{language === "es" ? "Limpiar" : "Clear"}</button>
                 </div>
-                {measurementMode && <p className="measurement-prompt" role="status">{language === "es" ? `Selecciona ${measurementMode === "distance" ? "2 átomos" : "3 átomos; el segundo es el vértice"} en la vista o lista (${measurementIds.length}/${measurementMode === "distance" ? 2 : 3}).` : `Select ${measurementMode === "distance" ? "2 atoms" : "3 atoms; the second is the vertex"} in the view or list (${measurementIds.length}/${measurementMode === "distance" ? 2 : 3}).`}</p>}
+                {measurementMode && <p className="measurement-prompt" role="status">{language === "es"
+                  ? `Selecciona ${{ distance: "2 átomos", angle: "3 átomos; el segundo es el vértice", dihedral: "4 átomos seguidos; gira alrededor de los dos del medio" }[measurementMode]} en la vista o lista (${measurementIds.length}/${MEASURED_ATOMS[measurementMode]}).`
+                  : `Select ${{ distance: "2 atoms", angle: "3 atoms; the second is the vertex", dihedral: "4 atoms in a row; it turns about the middle two" }[measurementMode]} in the view or list (${measurementIds.length}/${MEASURED_ATOMS[measurementMode]}).`}</p>}
                 {measurementError && <p className="coordinate-error" role="alert">{localizeStructureError(measurementError, language)}</p>}
                 {measurementResult && <p className="measurement-result" role="status"><strong>{measurementResult.value}</strong><span>{measurementResult.labels}</span></p>}
                 {measurementResult && (usePeriodicImages
@@ -1163,6 +1174,7 @@ export default function App() {
                   : <button className="button button-secondary" type="button" onClick={annotateMeasurement}>{language === "es" ? "Anotar en la imagen" : "Label on image"}</button>)}
                 {annotatedPairs.length ? <button className="text-button" type="button" onClick={() => setAnnotations({ source: "", pairs: [] })}>{language === "es" ? `Quitar anotaciones (${annotatedPairs.length})` : `Remove labels (${annotatedPairs.length})`}</button> : null}
               </section>
+              {toolTab === "measure" && <CoordinationPanel structure={structure} selectedId={selectedId} language={language} />}
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-export" aria-labelledby="tool-tab-export" hidden={toolTab !== "export"}>
               {structure.sites.some(isPartialSite) && <p className="muted-line" role="alert"><strong>{language === "es"

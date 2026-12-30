@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { angleDegrees, distanceAngstrom, minimumImageAngleDegrees, minimumImageDisplacement, minimumImageDistanceAngstrom } from "./measurements";
+import { angleDegrees, dihedralDegrees, dihedralText, distanceAngstrom, minimumImageAngleDegrees, minimumImageDihedralDegrees, minimumImageDisplacement, minimumImageDistanceAngstrom } from "./measurements";
 import { cellFromParameters } from "./structure";
 
 describe("Cartesian geometry measurements", () => {
@@ -15,6 +15,16 @@ describe("Cartesian geometry measurements", () => {
 
   it("rejects an undefined angle with a zero-length arm", () => {
     expect(() => angleDegrees([0, 0, 0], [0, 0, 0], [1, 0, 0])).toThrow(/nonzero vertex arms/i);
+  });
+
+  it("measures signed dihedrals, also across the cell boundary, and refuses atoms on a line", () => {
+    // Looking down the page (from the second atom to the third), the fourth is a quarter turn clockwise.
+    expect(dihedralDegrees([1, 0, 0], [0, 0, 0], [0, 0, 1], [0, 1, 1])).toBeCloseTo(90, 12);
+    expect(dihedralDegrees([1, 0, 0], [0, 0, 0], [0, 0, 1], [0, -1, 1])).toBeCloseTo(-90, 12);
+    expect(dihedralDegrees([1, 0, 0], [0, 0, 0], [0, 0, 1], [1, 0, 1])).toBeCloseTo(0, 12);
+    expect(minimumImageDihedralDegrees([1, 0, 0], [0, 0, 0], [0, 0, 9], [0, 1, 9], cellFromParameters([10, 10, 10], [90, 90, 90]), [true, true, true])).toBeCloseTo(-90, 10);
+    expect([-179.999, -0.001, -60].map((value) => dihedralText(value, 2))).toEqual(["180.00°", "0.00°", "-60.00°"]);
+    expect(() => dihedralDegrees([0, 0, 0], [0, 0, 1], [0, 0, 2], [0, 1, 2])).toThrow(/on a line/);
   });
 
   it("finds the minimum image only along enabled periodic axes", () => {

@@ -6,13 +6,13 @@ const NONMETALS = new Set("H He B C N O F Ne P S Cl Ar As Se Br Kr Te I Xe At Rn
 const OXO_CENTRES = new Set(["P", "S", "As", "Se"]);
 const METALLOIDS = new Set(["Si", "Ge", "Sb"]);
 const MAXIMUM_NEIGHBOURS = 16;
+export const isMetal = (element: string): boolean => !NONMETALS.has(element) && !METALLOIDS.has(element);
 
 /**
  * In a compound, metal atoms closer than the sum of their radii are usually neighbours, not bonded.
  * Leaves them out when some metal is bonded to a nonmetal; in a pure metal every contact stays.
  */
 export function withoutMetalContacts(bonds: readonly Bond[]): Bond[] {
-  const isMetal = (element: string) => !NONMETALS.has(element) && !METALLOIDS.has(element);
   if (!bonds.some(([first, second]) => isMetal(first.element) !== isMetal(second.element))) return [...bonds];
   return bonds.filter(([first, second]) => !isMetal(first.element) || !isMetal(second.element));
 }
