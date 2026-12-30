@@ -2,7 +2,7 @@
 
 **English** · [Español](MANUAL.es.md)
 
-For version 0.10.0 beta. New here? Start with the [5-minute guide](GUIDE.md).
+For version 0.11.0 beta. New here? Start with the [5-minute guide](GUIDE.md).
 
 The screenshots were taken from the same interface running in a browser; the installed window may differ slightly.
 

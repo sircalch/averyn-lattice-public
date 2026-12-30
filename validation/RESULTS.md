@@ -1,6 +1,6 @@
 # Validation results (2026-12-26)
 
-## Space group found from the atoms (2026-12-30, not released)
+## Space group found from the atoms (2026-12-30, version 0.11.0)
 
 430 crystals compared with spglib 2.8.0 at a tolerance of 0.01 Å: one made for each of the 230 space groups (random
 orientation, cell and origin, noise of 1e-4 Å) and 200 COD entries. In 426 the number, symbol, inequivalent atoms and atoms
@@ -14,7 +14,7 @@ with atoms closer than 0.1 Å, which its CIF reader joins.
 
 Not covered: tolerances above 0.01 Å against spglib, whose results depend on how each program applies them.
 
-## Vibrations (2026-12-30, not released)
+## Vibrations (2026-12-30, version 0.11.0)
 
 48 outputs of ORCA 6.1.1 (copper complexes; not distributed) were read and compared with frequencies, intensities and modes
 calculated with NumPy from the Hessian and dipole derivatives of their `.hess` files: 1,248 modes. Largest differences:
@@ -24,7 +24,7 @@ degenerate), and 7.1e-7 Å in the positions, apart from the origin of the coordi
 Not covered: real Gaussian outputs (only a synthetic file with its layout, made by `make_vibration_fixtures.py`),
 ORCA 5 or older, and numerical frequencies with frozen atoms.
 
-## Powder patterns (2026-12-30, not released)
+## Powder patterns (2026-12-30, version 0.11.0)
 
 The patterns of the 200 COD files of the third round (Cu Kα₁, 2θ from 5 to 90°, B = 0.5 Å²) were compared with structure
 factors calculated by gemmi 0.7.5: 256,803 peaks above 0.001 % of the strongest, the same number in every file. Largest
@@ -35,7 +35,7 @@ and extinctions of silicon are checked in `src/core/powder.test.ts`.
 
 Not covered: comparison with a measured pattern or with another program's complete pattern.
 
-## Grids and isosurfaces (2026-12-30, not released)
+## Grids and isosurfaces (2026-12-30, version 0.11.0)
 
 Nine grids made with `compare_volumetric.py` (molecular densities, a benzene π orbital at both signs, an
 oblique grid, one of 6.8 million points, and two CHGCAR files) were read and drawn at one isovalue.
@@ -55,7 +55,7 @@ lists two hydrogens twice, and 4HHB, where CG and CD of proline D58 are 0.23 Å 
 
 Not covered: the grids come from analytic functions written by ASE, not from ORCA, Gaussian or VASP runs.
 
-## CIF symmetry from the space-group name, and CIF export (2026-12-29, not released)
+## CIF symmetry from the space-group name, and CIF export (2026-12-29, version 0.11.0)
 
 Lattice's own decoder gives the same operations as spglib 2.8.0 for the 530 settings of International
 Tables, and as gemmi 0.7.5 for 33 further settings (`src/core/spaceGroup.test.ts`).
@@ -110,7 +110,7 @@ and polyhedra. This tests the readers, not the window: it does not measure drawi
    line was taken as the cell key.
 4. **PDB files written by ASE were rejected** (20 of 20): the reader required 66 characters in CRYST1.
 
-## After the fixes (branch `fix/validacion-0.1.1`, not released)
+## After the fixes (branch `fix/validacion-0.1.1`, version 0.11.0)
 
 All four are fixed, each with a regression test. The tables below are from the fixed code.
 
