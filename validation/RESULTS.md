@@ -110,7 +110,7 @@ and polyhedra. This tests the readers, not the window: it does not measure drawi
    line was taken as the cell key.
 4. **PDB files written by ASE were rejected** (20 of 20): the reader required 66 characters in CRYST1.
 
-## After the fixes (branch `fix/validacion-0.1.1`, version 0.11.0)
+## After the fixes (branch `fix/validacion-0.1.1`, released in 0.1.1)
 
 All four are fixed, each with a regression test. The tables below are from the fixed code.
 
