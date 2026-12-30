@@ -74,7 +74,7 @@ By default the measurement is direct, between the positions shown. **Use periodi
 
 - **Add atom** by element and Cartesian position; delete or change the selected one in **Inspect**.
 - **Supercell:** repeats a fully periodic cell along a, b and c, or with a 3×3 integer matrix.
-- **Surfaces:** builds a slab from Miller indices, with the number of layers and the vacuum per side.
+- **Surfaces:** builds a slab from Miller indices, with the number of layers and the vacuum per side. When more than one cut is possible, **Termination** lets you choose it: each option names the bottom and top atomic planes. Some options can be equivalent by symmetry, and their stability is not evaluated.
 - **Groups:** check atoms in the list to translate, rotate or duplicate them together.
 
 Edits are geometric: overlaps, chemical validity, energy and stability are not checked. Undo and redo cover them.

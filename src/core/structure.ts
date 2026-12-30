@@ -116,7 +116,7 @@ export type StructureOperation =
   /** Project-v1 legacy: `layers` records Miller-basis cell repeats using the original cut convention. */
   | { readonly type: "make-slab"; readonly miller: Vec3; readonly layers: number; readonly vacuumAngstrom: number; readonly previousCell: Cell; readonly previousSites: readonly AtomicSite[]; readonly previousMetadata: Readonly<Record<string, string>>; readonly previousConnections?: readonly AtomConnection[] }
   /** Project-v2: deterministic equivalent-layer surface construction with explicit vacuum per side. */
-  | { readonly type: "make-slab-equivalent-layers"; readonly miller: Vec3; readonly layers: number; readonly vacuumPerSideAngstrom: number; readonly previousCell: Cell; readonly previousSites: readonly AtomicSite[]; readonly previousMetadata: Readonly<Record<string, string>>; readonly previousConnections?: readonly AtomConnection[] };
+  | { readonly type: "make-slab-equivalent-layers"; readonly miller: Vec3; readonly layers: number; readonly vacuumPerSideAngstrom: number; readonly termination?: number; readonly previousCell: Cell; readonly previousSites: readonly AtomicSite[]; readonly previousMetadata: Readonly<Record<string, string>>; readonly previousConnections?: readonly AtomConnection[] };
 
 export interface StructureData {
   readonly name: string;

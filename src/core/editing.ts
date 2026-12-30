@@ -437,11 +437,44 @@ function buildLegacySlab(structure: StructureData, millerInput: Vec3, cellRepeat
   return { ...structure, sites, cell, pbc: [true, true, true], ...(connections === undefined ? {} : { connections }), metadata: { ...structure.metadata, generatedSurface: `(${indices.join(" ")}) · ${cellRepeats} Miller-cell repeats · ${vacuumAngstrom} Å vacuum`, surfaceInterplanarSpacingAngstrom: String(interplanarSpacing) } };
 }
 
-function buildEquivalentLayerSlab(structure: StructureData, millerInput: Vec3, layers: number, vacuumPerSideAngstrom: number): StructureData {
-  if (!structure.cell || !structure.pbc.every(Boolean)) throw new StructureInputError("Slab generation requires a fully periodic source cell.");
-  if (!Number.isSafeInteger(layers) || layers < 1 || layers > 128) throw new StructureInputError("Equivalent slab layers must be an integer from 1 to 128.");
-  if (!Number.isFinite(vacuumPerSideAngstrom) || vacuumPerSideAngstrom < 1 || vacuumPerSideAngstrom > 100) throw new StructureInputError("Vacuum on each surface side must be from 1 to 100 Å.");
-  if (structure.sites.length * layers > MAX_RENDER_SITES) throw new StructureInputError(`Slab would exceed the ${MAX_RENDER_SITES}-site viewport limit.`);
+/** Atoms closer than this along the surface normal belong to the same atomic plane. */
+const SLAB_PLANE_TOLERANCE_ANGSTROM = 0.05;
+
+/**
+ * Distinct atomic planes of one surface repeat, as fractions of its height in ascending order.
+ * Cutting below a different plane gives a different termination; index 0 is the default cut.
+ */
+function surfacePlanes(sites: readonly AtomicSite[], basisCell: Cell, layerHeight: number): { start: number; elements: string[] }[] {
+  const tolerance = SLAB_PLANE_TOLERANCE_ANGSTROM / layerHeight;
+  const heights = sites.map((site) => {
+    const value = cartesianToFractional(site.position, basisCell)[2];
+    const wrapped = value - Math.floor(value + 1e-10);
+    return { wrapped: Math.abs(wrapped) < 1e-10 ? 0 : wrapped, element: site.element };
+  }).sort((left, right) => left.wrapped - right.wrapped);
+  const planes: { start: number; end: number; elements: string[] }[] = [];
+  for (const { wrapped, element } of heights) {
+    const last = planes[planes.length - 1];
+    if (last && wrapped - last.end <= tolerance) { last.end = wrapped; last.elements.push(element); }
+    else planes.push({ start: wrapped, end: wrapped, elements: [element] });
+  }
+  // A plane split by the periodic boundary is one plane that starts just below it.
+  const first = planes[0]!, last = planes[planes.length - 1]!;
+  if (planes.length > 1 && first.start + 1 - last.end <= tolerance) {
+    first.elements.push(...last.elements);
+    first.start = last.start - 1;
+    planes.pop();
+  }
+  return planes;
+}
+
+function planeFormula(elements: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const element of elements) counts.set(element, (counts.get(element) ?? 0) + 1);
+  return [...counts].sort(([left], [right]) => left.localeCompare(right)).map(([element, count]) => count === 1 ? element : `${element}${count}`).join("");
+}
+
+function equivalentLayerGeometry(structure: StructureData, millerInput: Vec3) {
+  if (!structure.cell) throw new StructureInputError("Slab generation requires a fully periodic source cell.");
   const { indices, matrix } = equivalentLayerMillerBasis(millerInput, structure.cell);
   const [surfaceA, surfaceB, sourceLayerVector] = matrix.map((row) => [0, 1, 2].map((axis) => row.reduce((sum, factor, basis) => sum + factor * structure.cell!.vectors[basis]![axis]!, 0)) as unknown as Vec3) as unknown as readonly [Vec3, Vec3, Vec3];
   const cross: Vec3 = [
@@ -458,6 +491,26 @@ function buildEquivalentLayerSlab(structure: StructureData, millerInput: Vec3, l
     throw new StructureInputError("Miller basis does not produce a positive primitive equivalent-layer height.");
   }
   const basisCell = cellFromVectors([surfaceA, surfaceB, sourceLayerVector], structure.cell.volume);
+  return { indices, surfaceA, surfaceB, sourceLayerVector, area, normal, layerHeight, expectedLayerHeight, basisCell };
+}
+
+/** The bottom and top atomic planes of every termination the builder offers, the default first. */
+export function slabTerminations(structure: StructureData, miller: Vec3): { bottom: string; top: string }[] {
+  const { basisCell, layerHeight } = equivalentLayerGeometry(structure, miller);
+  const planes = surfacePlanes(structure.sites, basisCell, layerHeight);
+  return planes.map((plane, index) => ({ bottom: planeFormula(plane.elements), top: planeFormula(planes[(index + planes.length - 1) % planes.length]!.elements) }));
+}
+
+function buildEquivalentLayerSlab(structure: StructureData, millerInput: Vec3, layers: number, vacuumPerSideAngstrom: number, termination = 0): StructureData {
+  if (!structure.cell || !structure.pbc.every(Boolean)) throw new StructureInputError("Slab generation requires a fully periodic source cell.");
+  if (!Number.isSafeInteger(layers) || layers < 1 || layers > 128) throw new StructureInputError("Equivalent slab layers must be an integer from 1 to 128.");
+  if (!Number.isFinite(vacuumPerSideAngstrom) || vacuumPerSideAngstrom < 1 || vacuumPerSideAngstrom > 100) throw new StructureInputError("Vacuum on each surface side must be from 1 to 100 Å.");
+  if (structure.sites.length * layers > MAX_RENDER_SITES) throw new StructureInputError(`Slab would exceed the ${MAX_RENDER_SITES}-site viewport limit.`);
+  const { indices, surfaceA, surfaceB, sourceLayerVector, area, normal, layerHeight, expectedLayerHeight, basisCell } = equivalentLayerGeometry(structure, millerInput);
+  const planes = surfacePlanes(structure.sites, basisCell, layerHeight);
+  if (!Number.isSafeInteger(termination) || termination < 0 || termination >= planes.length) throw new StructureInputError(`Slab termination must be from 1 to ${planes.length}.`);
+  // Index 0 keeps the default window [0, 1); the others start it at the chosen plane.
+  const windowStart = termination === 0 ? 0 : planes[termination]!.start - 1e-10;
   const periodicNormalHeight = layerHeight * layers;
   const periodicCell = cellFromVectors([surfaceA, surfaceB, normal.map((value) => value * periodicNormalHeight) as unknown as Vec3], area * periodicNormalHeight);
   const unshiftedSites: { readonly source: AtomicSite; readonly id: string; readonly label: string; readonly position: Vec3 }[] = [];
@@ -469,7 +522,9 @@ function buildEquivalentLayerSlab(structure: StructureData, millerInput: Vec3, l
       const fractional = cartesianToFractional(source.position, basisCell).map((value) => {
         const wrapped = value - Math.floor(value + 1e-10);
         return Math.abs(wrapped) < 1e-10 ? 0 : wrapped;
-      }) as unknown as Vec3;
+      }) as [number, number, number];
+      // Atoms below the cut move up one surface repeat, which is a lattice translation.
+      if (fractional[2] < windowStart) fractional[2] += 1;
       const id = layer === 0 ? source.id : `${source.id}@surface${layer + 1}`;
       if (id.length > 200 || identifiers.has(id)) throw new StructureInputError("Slab cannot generate unique site identifiers within the project limit.");
       identifiers.add(id);
@@ -520,7 +575,7 @@ function buildEquivalentLayerSlab(structure: StructureData, millerInput: Vec3, l
     ...(connections === undefined ? {} : { connections }),
     metadata: {
       ...structure.metadata,
-      generatedSurface: `(${indices.join(" ")}) · ${layers} equivalent layers · ${vacuumPerSideAngstrom} Å vacuum per side`,
+      generatedSurface: `(${indices.join(" ")}) · ${layers} equivalent layers · ${vacuumPerSideAngstrom} Å vacuum per side${termination ? ` · termination ${termination + 1}` : ""}`,
       surfaceInterplanarSpacingAngstrom: String(expectedLayerHeight),
       surfaceVacuumPerSideAngstrom: String(vacuumPerSideAngstrom),
       surfaceConstruction: "miller-equivalent-layers-v1",
@@ -796,7 +851,7 @@ export function applyStructureOperation(
       if (operation.type === "make-matrix-supercell") return buildMatrixSupercell(source, operation.matrix);
       return operation.type === "make-slab"
         ? buildLegacySlab(source, operation.miller, operation.layers, operation.vacuumAngstrom)
-        : buildEquivalentLayerSlab(source, operation.miller, operation.layers, operation.vacuumPerSideAngstrom);
+        : buildEquivalentLayerSlab(source, operation.miller, operation.layers, operation.vacuumPerSideAngstrom, operation.termination);
     };
     if (direction === "forward") {
       if (!structure.cell || !equalCell(structure.cell, operation.previousCell) || structure.sites.length !== operation.previousSites.length
@@ -1129,7 +1184,7 @@ export function makeSupercellFromMatrix(structure: StructureData, matrix: Mat3):
   });
 }
 
-export function makeSlab(structure: StructureData, miller: Vec3, layers: number, vacuumPerSideAngstrom: number): StructureData {
+export function makeSlab(structure: StructureData, miller: Vec3, layers: number, vacuumPerSideAngstrom: number, termination = 0): StructureData {
   if (!structure.cell) throw new StructureInputError("Slab generation requires a fully periodic source cell.");
   const basis = equivalentLayerMillerBasis(miller, structure.cell);
   if (!structure.pbc.every(Boolean)) throw new StructureInputError("Slab generation requires a fully periodic source cell.");
@@ -1137,7 +1192,7 @@ export function makeSlab(structure: StructureData, miller: Vec3, layers: number,
   if (!Number.isFinite(vacuumPerSideAngstrom) || vacuumPerSideAngstrom < 1 || vacuumPerSideAngstrom > 100) throw new StructureInputError("Vacuum on each surface side must be from 1 to 100 Å.");
   if (structure.sites.length * layers > MAX_RENDER_SITES) throw new StructureInputError(`Slab would exceed the ${MAX_RENDER_SITES}-site viewport limit.`);
   return commitOperation(structure, {
-    type: "make-slab-equivalent-layers", miller: basis.indices, layers, vacuumPerSideAngstrom,
+    type: "make-slab-equivalent-layers", miller: basis.indices, layers, vacuumPerSideAngstrom, ...(termination ? { termination } : {}),
     previousCell: structure.cell, previousSites: structure.sites, previousMetadata: structure.metadata,
     ...(structure.connections === undefined ? {} : { previousConnections: structure.connections }),
   });

@@ -29,7 +29,7 @@ const OPERATION_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "make-supercell": ["type", "factors", "previousCell", "previousSites", "previousConnections"],
   "make-matrix-supercell": ["type", "matrix", "previousCell", "previousSites", "previousConnections"],
   "make-slab": ["type", "miller", "layers", "vacuumAngstrom", "previousCell", "previousSites", "previousMetadata", "previousConnections"],
-  "make-slab-equivalent-layers": ["type", "miller", "layers", "vacuumPerSideAngstrom", "previousCell", "previousSites", "previousMetadata", "previousConnections"],
+  "make-slab-equivalent-layers": ["type", "miller", "layers", "vacuumPerSideAngstrom", "termination", "previousCell", "previousSites", "previousMetadata", "previousConnections"],
 };
 
 function record(value: unknown, label: string): Record<string, unknown> {
@@ -433,6 +433,10 @@ function parseOperation(value: unknown, index: number, projectVersion: number): 
       || typeof vacuumAngstrom !== "number" || !Number.isFinite(vacuumAngstrom) || vacuumAngstrom < 1 || vacuumAngstrom > 100) {
       throw new StructureInputError(`Operation ${index + 1} has invalid ${raw.type === "make-slab" ? "legacy Miller-cell repeats or total vacuum" : "equivalent layers or per-side vacuum"}.`);
     }
+    const termination = raw.type === "make-slab" ? undefined : raw.termination;
+    if (termination !== undefined && (typeof termination !== "number" || !Number.isSafeInteger(termination) || termination < 1 || termination >= MAX_RENDER_SITES)) {
+      throw new StructureInputError(`Operation ${index + 1} has an invalid slab termination.`);
+    }
     const previousCell = parseCell(raw.previousCell);
     if (!previousCell || !Array.isArray(raw.previousSites) || raw.previousSites.length < 1 || raw.previousSites.length > MAX_RENDER_SITES) {
       throw new StructureInputError(`Operation ${index + 1} has an invalid slab source snapshot.`);
@@ -445,7 +449,7 @@ function parseOperation(value: unknown, index: number, projectVersion: number): 
     const snapshot = { miller, layers, previousCell, previousSites, previousMetadata: previousMetadata as Record<string, string>, ...(previousConnections === undefined ? {} : { previousConnections }) };
     return raw.type === "make-slab"
       ? { type: "make-slab", ...snapshot, vacuumAngstrom: vacuumAngstrom as number }
-      : { type: "make-slab-equivalent-layers", ...snapshot, vacuumPerSideAngstrom: vacuumAngstrom as number };
+      : { type: "make-slab-equivalent-layers", ...snapshot, vacuumPerSideAngstrom: vacuumAngstrom as number, ...(termination === undefined ? {} : { termination }) };
   }
   throw new StructureInputError(`Operation ${index + 1} has an unsupported type.`);
 }

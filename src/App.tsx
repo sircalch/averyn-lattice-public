@@ -20,7 +20,7 @@ import { parsePdb } from "./core/pdb";
 import { parseMolfile } from "./core/mol";
 import { writeMolfile } from "./core/molWriter";
 import { estimateImplicitHydrogenCounts } from "./core/molecularHydrogens";
-import { addAtom, addExplicitHydrogens, applyEngineOptimizedGeometry, applyEngineRelaxedGeometry, applyStructureOperation, type EngineOptimizationOutcome, changeAtomElement, duplicateSites, makeSlab, makeSupercell, makeSupercellFromMatrix, MAX_UNDO_STEPS, removeAtom, rotateSites, setAtomBondOrder, setAtomConnection, setSiteCartesianPosition, setSiteFractionalPosition, setSiteFormalCharge, translateSites, type EngineRelaxationDetails } from "./core/editing";
+import { addAtom, addExplicitHydrogens, applyEngineOptimizedGeometry, applyEngineRelaxedGeometry, applyStructureOperation, type EngineOptimizationOutcome, changeAtomElement, duplicateSites, makeSlab, slabTerminations, makeSupercell, makeSupercellFromMatrix, MAX_UNDO_STEPS, removeAtom, rotateSites, setAtomBondOrder, setAtomConnection, setSiteCartesianPosition, setSiteFractionalPosition, setSiteFormalCharge, translateSites, type EngineRelaxationDetails } from "./core/editing";
 import { parseProject, serializeProject } from "./core/project";
 import { base64ToBytes, bytesToBase64 } from "./core/sourceIntegrity";
 import { writeEditedStructure } from "./core/xyzWriter";
@@ -801,9 +801,9 @@ export default function App() {
     try { recordStructureUpdate(makeSupercellFromMatrix(structure, matrix), selectedId); }
     catch (caught) { setError(errorMessage(caught, "Matrix supercell generation failed.")); }
   };
-  const createSlab = (miller: readonly [number, number, number], layers: number, vacuumPerSideAngstrom: number) => {
+  const createSlab = (miller: readonly [number, number, number], layers: number, vacuumPerSideAngstrom: number, termination?: number) => {
     if (!structure) return;
-    try { recordStructureUpdate(makeSlab(structure, miller, layers, vacuumPerSideAngstrom), selectedId); }
+    try { recordStructureUpdate(makeSlab(structure, miller, layers, vacuumPerSideAngstrom, termination), selectedId); }
     catch (caught) { setError(errorMessage(caught, "Slab generation failed.")); }
   };
 
@@ -1010,7 +1010,7 @@ export default function App() {
               <section className="panel slab-panel">
                 <div className="panel-heading"><div><h2>{text.slab}</h2></div></div>
                 <p className="muted-line">{text.slabNote}</p>
-                <SlabForm language={language} disabled={!structure.cell || !structure.pbc.every(Boolean)} onApply={createSlab} />
+                <SlabForm language={language} disabled={!structure.cell || !structure.pbc.every(Boolean)} terminationsFor={(miller) => slabTerminations(structure, miller)} onApply={createSlab} />
               </section>
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-measure" aria-labelledby="tool-tab-measure" hidden={toolTab !== "measure"}>

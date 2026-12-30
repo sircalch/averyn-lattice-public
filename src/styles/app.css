@@ -175,8 +175,10 @@ h2 { margin: 0; color: #26373e; font: 700 14px var(--display); letter-spacing: -
 .slab-miller-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .slab-miller-grid label, .slab-parameters label { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 5px; color: var(--muted); font: 12px var(--mono); }
 .slab-miller-grid input, .slab-parameters input { width: 100%; min-width: 0; height: 30px; padding: 0 6px; border: 1px solid #e5ebec; border-radius: 5px; color: #40535a; background: #fbfcfc; font: 12px var(--mono); }
-.slab-parameters { display: grid; grid-template-columns: 1fr 1.4fr; gap: 7px; margin-top: 9px; }
-.slab-parameters label { grid-template-columns: auto minmax(0, 1fr); }
+.slab-parameters { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px; }
+.slab-parameters label { grid-template-columns: minmax(0, 1fr); align-content: end; }
+.slab-form .slab-termination { display: grid; gap: 4px; margin-top: 9px; }
+.slab-form .slab-termination select { width: 100%; max-width: none; height: 30px; }
 .slab-layer-help { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .measurement-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 14px; }
 .measurement-actions .button { flex: 1; min-height: 34px; padding: 0 9px; font-size: 12px; }

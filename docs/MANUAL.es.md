@@ -74,7 +74,7 @@ Por defecto la medida es directa, entre las posiciones que se ven. **Usar imáge
 
 - **Añadir átomo** con su elemento y posición cartesiana; en **Inspeccionar** se cambia o elimina el seleccionado.
 - **Supercelda:** repite una celda totalmente periódica en a, b y c, o con una matriz entera 3×3.
-- **Superficies:** construye una lámina (slab) a partir de índices de Miller, con número de capas y vacío por lado.
+- **Superficies:** construye una lámina (slab) a partir de índices de Miller, con número de capas y vacío por lado. Si hay más de un corte posible, **Terminación** permite elegirlo: cada opción indica los planos de átomos de abajo y de arriba. Algunas opciones pueden ser equivalentes por simetría y no se evalúa su estabilidad.
 - **Grupos:** marca átomos en la lista para trasladarlos, rotarlos o duplicarlos juntos.
 
 Las ediciones son geométricas: no se comprueban solapamientos, validez química, energía ni estabilidad. Se pueden deshacer y rehacer.
