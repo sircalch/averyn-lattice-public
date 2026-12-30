@@ -7,6 +7,7 @@ import { buildProteinAtomCloud } from "../core/proteinAtoms";
 import { decompressGzip } from "../core/gzip";
 import { MAX_INPUT_BYTES, StructureInputError, type StructureData, type Vec3 } from "../core/structure";
 import { errorMessage } from "../core/errorMessage";
+import { localizeStructureError, localizeStructureWarning } from "../core/structureMessages";
 
 type Language = "es" | "en";
 type Slot = "a" | "b";
@@ -38,34 +39,6 @@ const labels = {
     noFit: "Could not fit these chains.", missingCA: "residues missing Cα", sourceWarnings: "Parser warnings", chartDescription: "Post-fit distance in ångströms for each aligned residue pair. Use the left and right arrow keys to inspect residues; Enter or Space selects.", showOverlay: "Overlay", showA: "A only", showB: "B only", resolution: "resolution",
   },
 } as const;
-
-function presentProteinError(message: string, language: Language): string {
-  if (language === "es" && message === "Protein structural fitting requires at least three mapped Cα coordinate pairs.") {
-    return "Se requieren al menos tres pares de residuos con coordenadas Cα en ambas cadenas para calcular el ajuste.";
-  }
-  if (language === "es" && message === "Protein files must be 4 MiB or smaller in this version.") {
-    return "Cada archivo de proteína debe tener como máximo 4 MiB en esta versión.";
-  }
-  if (language === "es" && message === "Choose a .cif, .mmcif, .pdb, or .ent file, optionally gzip-compressed.") {
-    return "El comparador acepta .cif, .mmcif, .pdb y .ent, también comprimidos como .gz.";
-  }
-  if (language === "es" && message === "This browser does not support local gzip decompression.") {
-    return "Este navegador no permite descomprimir archivos gzip localmente.";
-  }
-  if (language === "es" && message === "Gzip decompression failed; the compressed structure may be corrupted.") {
-    return "No se pudo descomprimir el archivo gzip; puede estar dañado.";
-  }
-  if (language === "es" && message === "Decompressed structure exceeds the output safety limit.") {
-    return "El archivo supera el límite de 4 MiB después de descomprimirlo.";
-  }
-  if (language === "es" && message === "CIF exceeds the token safety limit.") {
-    return "El archivo CIF supera el límite de tokens permitido por seguridad.";
-  }
-  if (language === "es" && message.startsWith("Unexpected CIF token: ")) {
-    return `Token CIF inesperado: ${message.slice("Unexpected CIF token: ".length)}`;
-  }
-  return message;
-}
 
 async function readProteinFile(file: File): Promise<StructureData> {
   if (file.size > MAX_INPUT_BYTES) throw new StructureInputError("Protein files must be 4 MiB or smaller in this version.");
@@ -276,7 +249,7 @@ export function ProteinComparisonPanel({ language, onBack }: { language: Languag
     } catch (caught) {
       setLoadError({
         slot,
-        message: presentProteinError(caught instanceof Error ? caught.message : text.failure, language),
+        message: errorMessage(caught, "Unknown file error."),
         retainedFilename: previous?.filename,
       });
     }
@@ -330,16 +303,16 @@ export function ProteinComparisonPanel({ language, onBack }: { language: Languag
       <div className="panel-heading"><div><span className="section-index">{slot.toUpperCase()}</span><h2>{slot === "a" ? text.fileA : text.fileB}</h2></div></div>
       <label className="protein-file-picker"><span>{text.choose}</span><input aria-label={`${text.choose} · ${slot === "a" ? text.fileA : text.fileB}`} type="file" accept=".cif,.mmcif,.pdb,.ent,.cif.gz,.mmcif.gz,.pdb.gz,.ent.gz" onChange={(event) => void changeFile(slot, event)} /></label>
       {loading === slot && <p role="status" className="muted-line">{text.loading}</p>}
-      {loadError?.slot === slot && <p role="alert" className="protein-error">{text.failure} · {slot === "a" ? text.fileA : text.fileB}: {loadError.message}{loadError.retainedFilename && (language === "es" ? ` Se conserva la estructura anterior (${loadError.retainedFilename}); los resultados visibles usan ese archivo.` : ` The previous structure (${loadError.retainedFilename}) is retained; displayed results use that file.`)}</p>}
+      {loadError?.slot === slot && <p role="alert" className="protein-error">{text.failure} · {slot === "a" ? text.fileA : text.fileB}: {localizeStructureError(loadError.message, language)}{loadError.retainedFilename && (language === "es" ? ` Se conserva la estructura anterior (${loadError.retainedFilename}); los resultados visibles usan ese archivo.` : ` The previous structure (${loadError.retainedFilename}) is retained; displayed results use that file.`)}</p>}
       {structure && <>
         <p className="protein-source-name">{structure.filename} · {selected?.residues.length ?? 0} {language === "es" ? "residuos" : "residues"} · {excluded.toLocaleString(language)} {text.excluded}</p>
         {(structure.metadata.entryId || structure.metadata.experimentalMethod || structure.metadata.resolutionAngstrom) && <p className="protein-source-context">{structure.metadata.entryId && `PDB ${structure.metadata.entryId}`}{structure.metadata.experimentalMethod && ` · ${structure.metadata.experimentalMethod}`}{structure.metadata.resolutionAngstrom && ` · ${text.resolution} ${structure.metadata.resolutionAngstrom} Å`}</p>}
         {structure.metadata.title && <p className="protein-source-context protein-source-title">{structure.metadata.title}</p>}
         {chains.length > 0 && <label className="protein-chain-select">{slot === "a" ? text.chainA : text.chainB}<select value={selected?.id ?? chainId} onChange={(event) => onChain(event.target.value)}>{chains.map((chain) => <option key={chain.id} value={chain.id}>{chain.id || "(blank)"} · {chain.residues.length} aa · {chain.residuesWithoutAlphaCarbon} {text.missingCA}</option>)}</select></label>}
-        {structure.warnings.length > 0 && <ul className="protein-source-warnings" aria-label={text.sourceWarnings}>{structure.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
+        {structure.warnings.length > 0 && <ul className="protein-source-warnings" aria-label={text.sourceWarnings}>{structure.warnings.map((warning) => <li key={warning}>{localizeStructureWarning(warning, language)}</li>)}</ul>}
       </>}
-      {extractionA.error && slot === "a" && <p role="alert" className="protein-error">{extractionA.error}</p>}
-      {extractionB.error && slot === "b" && <p role="alert" className="protein-error">{extractionB.error}</p>}
+      {extractionA.error && slot === "a" && <p role="alert" className="protein-error">{localizeStructureError(extractionA.error, language)}</p>}
+      {extractionB.error && slot === "b" && <p role="alert" className="protein-error">{localizeStructureError(extractionB.error, language)}</p>}
     </section>
   );
 
@@ -349,7 +322,7 @@ export function ProteinComparisonPanel({ language, onBack }: { language: Languag
       {renderSlot("a", structureA, chainsA, chainA, extractionA.extraction?.excludedAtoms ?? 0, chainAId, setChainAId)}
       {renderSlot("b", structureB, chainsB, chainB, extractionB.extraction?.excludedAtoms ?? 0, chainBId, setChainBId)}
     </div>
-    {!structureA || !structureB ? <p className="muted-line protein-empty" role="status">{text.empty}</p> : !chainA || !chainB ? <p className="muted-line protein-empty" role="status">{text.noChains}</p> : analysis?.error ? <p className="protein-error" role="alert">{text.failure}: {presentProteinError(analysis.error, language)}</p> : fit && alignment ? <>
+    {!structureA || !structureB ? <p className="muted-line protein-empty" role="status">{text.empty}</p> : !chainA || !chainB ? <p className="muted-line protein-empty" role="status">{text.noChains}</p> : analysis?.error ? <p className="protein-error" role="alert">{text.failure}: {localizeStructureError(analysis.error, language)}</p> : fit && alignment ? <>
       <div className="protein-metrics" role="group" aria-label={text.title}>
         <div className="metric-card"><span>{text.identity}</span><strong>{(fit.sequenceIdentity * 100).toFixed(1)}%</strong></div>
         <div className="metric-card"><span>{text.coverage}</span><strong>{(fit.coverageA * 100).toFixed(1)}% / {(fit.coverageB * 100).toFixed(1)}%</strong></div>

@@ -127,7 +127,7 @@ _atom_site.Cartn_z
     await screen.findByRole("heading", { name: "WATER TEST STRUCTURE" });
     await screen.findByRole("region", { name: "Vista 3D de la estructura" });
     expect(screen.getByText("3", { selector: ".metric-card strong" })).toBeTruthy();
-    expect(screen.getByText(/CONECT connectivity is displayed without assigning bond order/i)).toBeTruthy();
+    expect(screen.getByText(/Las conexiones CONECT se muestran sin orden de enlace/i)).toBeTruthy();
     expect(screen.getByText(/Conectividad PDB · tipo no especificado/)).toBeTruthy();
     expect(document.querySelectorAll(".declared-connection-edge")).toHaveLength(2);
     expect(screen.getByText(/Se omiten nombres de residuo\/cadena, B-factors, cargas, conectividad/i)).toBeTruthy();
@@ -249,7 +249,7 @@ _atom_site.Cartn_z
     fireEvent.click(within(sites[0]!).getByRole("button"));
     fireEvent.change(screen.getByLabelText("Orden de enlace"), { target: { value: "2" } });
     const error = await screen.findByRole("alert");
-    expect(error.textContent).toMatch(/La edición sobrecoordinaría el átomo 1 \(C\).*máximo admitido \(4\)/i);
+    expect(error.textContent).toMatch(/No se hizo el cambio: el átomo 1 \(C\) sumaría 5 .* máximo admitido es 4/i);
     expect(screen.getByText("Conexión explícita · simple")).toBeTruthy();
     expect(screen.getByText(/Las ediciones de coordenadas no comprueban/)).toBeTruthy();
   });

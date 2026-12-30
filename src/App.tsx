@@ -15,6 +15,7 @@ import { ConnectionEditor } from "./components/ConnectionEditor";
 import { FormalChargeEditor } from "./components/FormalChargeEditor";
 import { ToolTabs, type ToolTab } from "./components/ToolTabs";
 import { parseCif } from "./core/cif";
+import { localizeStructureError, localizeStructureWarning } from "./core/structureMessages";
 import { parsePoscar } from "./core/poscar";
 import { parsePdb } from "./core/pdb";
 import { parseMolfile } from "./core/mol";
@@ -32,7 +33,7 @@ import type { VibrationView } from "./components/VibrationPanel";
 import { MAX_QC_OUTPUT_BYTES, parseQcOutput } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
 import { EnergyPlot } from "./components/EnergyPlot";
-import { GRID_MOVED, GRID_NOT_KEPT, isVolumetricFilename, MAX_GRID_FILE_BYTES, parseVolumetric, type VolumetricFile } from "./core/volumetric";
+import { isVolumetricFilename, MAX_GRID_FILE_BYTES, parseVolumetric, type VolumetricFile } from "./core/volumetric";
 import { overlappingAtoms } from "./core/bonds";
 import { writePoscar } from "./core/poscarWriter";
 import { writeCif } from "./core/cifWriter";
@@ -112,48 +113,6 @@ const explicitHydrogenCopy = {
   },
 } as const;
 
-function localizeReaderWarning(warning: string, language: Language): string {
-  if (language !== "es") return warning;
-  if (warning === "Trailing records are retained in the original source but not interpreted.") return "Hay líneas al final del archivo que no se interpretan; se conservan en la fuente original.";
-  const hydrogenQuery = /^CTfile H-count query H([0-4]) is retained as a search constraint; it does not add or count hydrogen atoms\.$/.exec(warning);
-  if (hydrogenQuery) return `La consulta de hidrógeno H${hydrogenQuery[1]} del CTfile se conserva como restricción de búsqueda; no agrega ni cuenta átomos de hidrógeno.`;
-  if (warning === "CTfile import rejects clear explicit over-coordination for selected H/C/N/O/F/P/S charge states; aromatic atoms and atoms with encoded H-count query constraints are exempt. Display-only implicit hydrogen estimates are available only for neutral H/C/N/O/F atoms with at least one incident bond, when all incident bonds are explicitly single, double, or triple; other valence states, stereochemistry, and overall chemical validity are not inferred.") {
-    return "La importación CTfile rechaza sobrecoordinación explícita clara en estados seleccionados de H/C/N/O/F/P/S; se omiten átomos aromáticos y con consultas H-count codificadas. Las estimaciones visuales de H implícitos solo se muestran para H/C/N/O/F neutros con al menos un enlace local y todos sus enlaces explícitos simples, dobles o triples; otros estados de valencia, estereoquímica y validez química general no se infieren.";
-  }
-  const fixedWarnings: Readonly<Record<string, string>> = {
-    "Some sites are partially occupied; every listed species is shown at its position.": "Hay sitios con ocupación parcial; cada especie escrita en el archivo se muestra en su posición.",
-    "No unit cell is declared; the model is shown as a non-periodic molecule.": "El archivo no declara celda unitaria; el modelo se muestra como molécula no periódica.",
-    "Cartesian CIF coordinates were converted to fractional coordinates using the declared transform or unit cell.": "Las coordenadas cartesianas del CIF se convirtieron a fraccionarias con la transformación o la celda declaradas.",
-    "No symmetry operators were supplied; only listed atom sites are displayed (the asymmetric unit may be incomplete).": "El archivo no trae operaciones de simetría; solo se muestran los átomos escritos en él.",
-    "Anisotropic displacement parameters are preserved in the source but are not represented in this view.": "Los desplazamientos anisótropos se conservan en la fuente, pero no se muestran en esta vista.",
-    "Explicit CIF connection records are preserved in the source but are not represented as bonds in this view.": "Las conexiones declaradas en el CIF se conservan en la fuente, pero no se muestran como enlaces en esta vista.",
-    "Additional atom-site fields are preserved in the source file but are not interpreted in this view.": "Los demás datos de cada átomo se conservan en el archivo original, pero no se interpretan en esta vista.",
-  };
-  if (fixedWarnings[warning]) return fixedWarnings[warning];
-  if (warning === GRID_NOT_KEPT) return "La rejilla solo se muestra: al guardar y exportar se conservan los átomos, no la rejilla.";
-  if (warning === GRID_MOVED) return "El origen de la rejilla se movió al origen de la celda, junto con sus átomos.";
-  const models = /^Multiple coordinate models are present; only model (\S+) is displayed\.$/.exec(warning);
-  if (models) return `El archivo contiene varios modelos; solo se muestra el modelo ${models[1]}.`;
-  const symmetryUsed = /^The file lists no symmetry operators; the (\d+) operations of its space group \((.+)\) were used to complete the cell\.$/.exec(warning);
-  if (symmetryUsed) return `El archivo no trae operaciones de simetría; se usaron las ${symmetryUsed[1]} operaciones de su grupo espacial (${symmetryUsed[2]}) para completar la celda.`;
-  const onlyListed = "Solo se muestran los átomos escritos en el archivo, así que la celda puede estar incompleta.";
-  const symmetryUnknown = /^The file lists no symmetry operators and its space group \((.+)\) was not recognized\./.exec(warning);
-  if (symmetryUnknown) return `El archivo no trae operaciones de simetría y no se reconoce su grupo espacial (${symmetryUnknown[1]}). ${onlyListed}`;
-  const symmetryCell = /^The file lists no symmetry operators and its cell does not have the symmetry of its space group \((.+)\)\./.exec(warning);
-  if (symmetryCell) return `El archivo no trae operaciones de simetría y su celda no tiene la simetría de su grupo espacial (${symmetryCell[1]}). ${onlyListed}`;
-  const symmetryConflict = /^The file lists no symmetry operators and its space-group name \((.+)\) and number \((\d+)\) disagree\./.exec(warning);
-  if (symmetryConflict) return `El archivo no trae operaciones de simetría y el nombre de su grupo espacial (${symmetryConflict[1]}) no corresponde a su número (${symmetryConflict[2]}). ${onlyListed}`;
-  const symmetryAmbiguous = /^The file lists no symmetry operators and its space group \((.+)\) has several origins or settings;/.exec(warning);
-  if (symmetryAmbiguous) return `El archivo no trae operaciones de simetría y su grupo espacial (${symmetryAmbiguous[1]}) admite varios orígenes o ejes; el archivo no dice cuál usa. ${onlyListed}`;
-  const outputFile = /^Geometries read from an? (\S+) output\. The output itself is not kept/.exec(warning);
-  if (outputFile) return `Geometrías leídas de una salida de ${outputFile[1]}. La salida en sí no se conserva: al guardar y exportar se usan estas coordenadas.`;
-  const sdfHeader = /^SDF data outside the supported '> <FIELD_NAME>' header subset on line (\d+) remains only in the original source\.$/.exec(warning);
-  if (sdfHeader) {
-    return `Los datos SDF fuera del subconjunto admitido de encabezados '> <FIELD_NAME>' en la línea ${sdfHeader[1]} solo se conservan en el archivo original.`;
-  }
-  return warning;
-}
-
 interface DeferredInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -188,33 +147,6 @@ const copy = {
     cellLength: "Cell parameters (Å / °)", volume: "Volume", spaceGroup: "Space group", formula: "Declared formula", source: "Source", noSite: "Select an atom in the view or list.", error: "Error", stereoImportRejected: "The molecule contains CTfile stereochemistry that this version does not model. Import was rejected to avoid losing that configuration.", radicalImportRejected: "The molecule contains a CTfile radical state that this version does not model. Import was rejected to avoid losing that information.", emptyList: "No structure loaded.", readOnly: "Inspect + edit", noBonds: "Bonds by distance are optional and visual only; chemical bonding is not calculated. Sphere size and color are display conventions, not calculated quantities. Edits are session-only; exporting the original source does not include them.",
   },
 } as const;
-
-function localizeMolecularStructureError(message: string, language: Language): string {
-  if (language === "es" && /stereo information not yet modeled|atom stereochemistry is not supported/i.test(message)) return copy.es.stereoImportRejected;
-  if (language === "es" && /radical \(M RAD\) records are not supported|legacy doublet-radical code/i.test(message)) return copy.es.radicalImportRejected;
-  const molecularEditValence = /^Molecular edit would over-coordinate atom (\d+) \(([A-Z][a-z]?)\): explicit bond-order sum (\d+) exceeds the supported maximum (\d+); edit was rejected\.$/.exec(message);
-  if (language === "es" && molecularEditValence) {
-    return `La edición sobrecoordinaría el átomo ${molecularEditValence[1]} (${molecularEditValence[2]}): la suma de órdenes de enlace explícitos es ${molecularEditValence[3]}, por encima del máximo admitido (${molecularEditValence[4]}); se rechazó el cambio.`;
-  }
-  const overcoordination = /^CTfile atom (\d+) \(([A-Z][a-z]?)\) has explicit bond-order sum (\d+), above the supported maximum (\d+); refusing to import an over-coordinated atom\.$/.exec(message);
-  if (language === "es" && overcoordination) {
-    return `El átomo ${overcoordination[1]} (${overcoordination[2]}) suma ${overcoordination[3]} en los órdenes de enlace explícitos, por encima del máximo admitido (${overcoordination[4]}); se rechazó la importación por sobrecoordinación.`;
-  }
-  const gridErrors: Readonly<Record<string, string>> = {
-    "The grid ends before all its values.": "La rejilla termina antes de tener todos sus valores.",
-    "The grid contains a value that is not a number.": "La rejilla contiene un valor que no es un número.",
-    "The grid contains a value out of range.": "La rejilla contiene un valor fuera de rango.",
-    "The grid file is incomplete.": "El archivo de rejilla está incompleto.",
-    "The grid needs at least two points along each axis.": "La rejilla necesita al menos dos puntos en cada eje.",
-    "The grid exceeds the 12-million-value limit.": "La rejilla supera el límite de 12 millones de valores.",
-    "The header of the cube file is not valid.": "El encabezado del archivo cube no es válido.",
-    "The axes of the grid do not span a volume.": "Los ejes de la rejilla no forman un volumen.",
-    "The cube file has an unsupported atomic number.": "El archivo cube tiene un número atómico no admitido.",
-    "The cube file has no atoms.": "El archivo cube no tiene átomos.",
-  };
-  if (language === "es" && gridErrors[message]) return gridErrors[message];
-  return message;
-}
 
 function localizeMoleculeExportLoss(loss: string, language: Language): string {
   if (language === "en") return loss;
@@ -460,7 +392,7 @@ export default function App() {
       openParsed(file.structure);
       setError(undefined);
     } catch (caught) {
-      setError(localizeMolecularStructureError(errorMessage(caught, "Unknown file error."), language));
+      setError(errorMessage(caught, "Unknown file error."));
     }
   };
 
@@ -540,7 +472,7 @@ export default function App() {
       openParsed(parsed);
     } catch (caught) {
       const message = errorMessage(caught, "Unknown file error.");
-      setError(localizeMolecularStructureError(message, language));
+      setError(message);
     }
   };
 
@@ -560,7 +492,7 @@ export default function App() {
       setRedoStack([]);
       setError(undefined);
     } catch (caught) {
-      setError(localizeMolecularStructureError(errorMessage(caught, "Unknown file error."), language));
+      setError(errorMessage(caught, "Unknown file error."));
     }
   };
 
@@ -581,7 +513,7 @@ export default function App() {
     try {
       await loadFile(new File([referenceFixtureText], "halite-COD-9008678.extxyz", { type: "text/plain" }));
     } catch (caught) {
-      setError(errorMessage(caught, language === "es" ? "No se pudo cargar el ejemplo de referencia." : "The reference example could not be loaded."));
+      setError(errorMessage(caught, "The reference example could not be loaded."));
     }
   };
 
@@ -590,7 +522,7 @@ export default function App() {
     try {
       await loadFile(new File([copperReferenceFixtureText], "fcc-cu.extxyz", { type: "text/plain" }));
     } catch (caught) {
-      setError(errorMessage(caught, language === "es" ? "No se pudo cargar el ejemplo de cobre." : "The copper example could not be loaded."));
+      setError(errorMessage(caught, "The copper example could not be loaded."));
     }
   };
 
@@ -608,7 +540,7 @@ export default function App() {
     try {
       await loadFile(new File([copperDisplacedFixtureText], "fcc-cu-displaced.extxyz", { type: "text/plain" }));
     } catch (caught) {
-      setError(errorMessage(caught, language === "es" ? "No se pudo cargar el ejemplo de cobre desplazado." : "The displaced copper example could not be loaded."));
+      setError(errorMessage(caught, "The displaced copper example could not be loaded."));
     }
   };
 
@@ -945,25 +877,25 @@ export default function App() {
   const changeSelectedElement = (element: string) => {
     if (!structure || !selected) return;
     try { recordStructureUpdate(changeAtomElement(structure, selected.id, element), selected.id); }
-    catch (caught) { setError(localizeMolecularStructureError(errorMessage(caught, "Element change failed."), language)); }
+    catch (caught) { setError(errorMessage(caught, "Element change failed.")); }
   };
 
   const setSelectedConnection = (otherId: string, connected: boolean, bondOrder?: 1 | 2 | 3 | 4) => {
     if (!structure || !selected) return;
     try { recordStructureUpdate(setAtomConnection(structure, selected.id, otherId, connected, bondOrder), selected.id); }
-    catch (caught) { setError(localizeMolecularStructureError(errorMessage(caught, "Connection edit failed."), language)); }
+    catch (caught) { setError(errorMessage(caught, "Connection edit failed.")); }
   };
 
   const changeSelectedBondOrder = (otherId: string, order: 1 | 2 | 3 | 4) => {
     if (!structure || !selected) return;
     try { recordStructureUpdate(setAtomBondOrder(structure, selected.id, otherId, order), selected.id); }
-    catch (caught) { setError(localizeMolecularStructureError(errorMessage(caught, "Bond-order edit failed."), language)); }
+    catch (caught) { setError(errorMessage(caught, "Bond-order edit failed.")); }
   };
 
   const changeSelectedFormalCharge = (siteId: string, charge: number) => {
     if (!structure) return;
     try { recordStructureUpdate(setSiteFormalCharge(structure, siteId, charge), siteId); }
-    catch (caught) { setError(localizeMolecularStructureError(errorMessage(caught, "Formal-charge edit failed."), language)); }
+    catch (caught) { setError(errorMessage(caught, "Formal-charge edit failed.")); }
   };
 
   const deleteSelectedAtom = () => {
@@ -1099,7 +1031,7 @@ export default function App() {
           <ProteinComparisonPanel language={language} onBack={() => setWorkspaceMode("builder")} />
         </Suspense> : <>
         <div className="messages">
-        {error && <div className="error-banner" role="alert"><strong>{text.error}:</strong> {error}</div>}
+        {error && <div className="error-banner" role="alert"><strong>{text.error}:</strong> {localizeStructureError(error, language)}</div>}
         {pendingDraft && <section className="draft-recovery" role="region" aria-labelledby="draft-recovery-heading">
           <div><strong id="draft-recovery-heading">{text.draftRecovery}</strong><span>{pendingDraft.filename} · {new Date(pendingDraft.savedAt).toLocaleString(language === "es" ? "es-MX" : "en-US")}</span></div>
           <div className="draft-recovery-actions"><button className="button button-primary" type="button" onClick={restoreDraft}>{text.restoreDraft}</button><button className="button button-secondary" type="button" onClick={discardDraft}>{text.discardDraft}</button></div>
@@ -1175,7 +1107,7 @@ export default function App() {
                 </> : <p className="muted-line">{text.noSite}</p>}
               </section>
 
-              <section className="panel warnings-panel"><div className="panel-heading"><div><h2>{text.warnings}</h2></div></div>{structure.warnings.length ? <ul>{structure.warnings.map((warning) => <li key={warning}>{localizeReaderWarning(warning, language)}</li>)}</ul> : <p className="muted-line">{text.noWarnings}</p>}<p className="muted-line">{text.noBonds}</p></section>
+              <section className="panel warnings-panel"><div className="panel-heading"><div><h2>{text.warnings}</h2></div></div>{structure.warnings.length ? <ul>{structure.warnings.map((warning) => <li key={warning}>{localizeStructureWarning(warning, language)}</li>)}</ul> : <p className="muted-line">{text.noWarnings}</p>}<p className="muted-line">{text.noBonds}</p></section>
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-edit" aria-labelledby="tool-tab-edit" hidden={toolTab !== "edit"}>
               <section className="panel atom-create-panel">
@@ -1207,7 +1139,7 @@ export default function App() {
                   <button className="text-button" type="button" onClick={() => { setMeasurementMode(undefined); setMeasurementIds([]); }}>{language === "es" ? "Limpiar" : "Clear"}</button>
                 </div>
                 {measurementMode && <p className="measurement-prompt" role="status">{language === "es" ? `Selecciona ${measurementMode === "distance" ? "2 átomos" : "3 átomos; el segundo es el vértice"} en la vista o lista (${measurementIds.length}/${measurementMode === "distance" ? 2 : 3}).` : `Select ${measurementMode === "distance" ? "2 atoms" : "3 atoms; the second is the vertex"} in the view or list (${measurementIds.length}/${measurementMode === "distance" ? 2 : 3}).`}</p>}
-                {measurementError && <p className="coordinate-error" role="alert">{measurementError}</p>}
+                {measurementError && <p className="coordinate-error" role="alert">{localizeStructureError(measurementError, language)}</p>}
                 {measurementResult && <p className="measurement-result" role="status"><strong>{measurementResult.value}</strong><span>{measurementResult.labels}</span></p>}
                 {measurementResult && (usePeriodicImages
                   ? <p className="muted-line">{language === "es" ? "Las distancias entre imágenes periódicas no se pueden anotar en la vista." : "Distances between periodic images cannot be drawn on the view."}</p>

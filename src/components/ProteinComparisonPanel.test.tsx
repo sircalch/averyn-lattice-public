@@ -134,7 +134,7 @@ describe("protein comparison panel", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Estructura B · comparación");
-    expect(alert.textContent).toContain("no atom-site loop");
+    expect(alert.textContent).toContain("no tiene una tabla de átomos");
     expect(alert.textContent).toContain("shifted.cif");
     expect(alert.textContent).toContain("los resultados visibles usan ese archivo");
     expect(screen.getByText("0.000 Å")).toBeTruthy();
