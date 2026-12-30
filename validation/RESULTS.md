@@ -1,5 +1,15 @@
 # Validation results (2026-12-26)
 
+## Vibrations (2026-12-30, not released)
+
+48 outputs of ORCA 6.1.1 (copper complexes; not distributed) were read and compared with frequencies, intensities and modes
+calculated with NumPy from the Hessian and dipole derivatives of their `.hess` files: 1,248 modes. Largest differences:
+0.0052 cm⁻¹, 0.0091 km/mol, 7.5e-6 in the direction of the normalized modes (compared as spaces when
+degenerate), and 7.1e-7 Å in the positions, apart from the origin of the coordinates.
+
+Not covered: real Gaussian outputs (only a synthetic file with its layout, made by `make_vibration_fixtures.py`),
+ORCA 5 or older, and numerical frequencies with frozen atoms.
+
 ## Powder patterns (2026-12-30, not released)
 
 The patterns of the 200 COD files of the third round (Cu Kα₁, 2θ from 5 to 90°, B = 0.5 Å²) were compared with structure
@@ -161,6 +171,8 @@ node validation/real.mjs lattice.json cod rcsb      # folders with downloaded .c
 python validation/compare_real.py lattice.json results.json
 node validation/symmetry.mjs out-symmetry cod
 python validation/compare_symmetry.py out-symmetry
+node validation/vibrations.mjs vibrations.json FILE.out...      # with FILE.hess next to it
+python validation/compare_vibrations.py vibrations.json
 node validation/powder.mjs cod powder.json
 python validation/compare_powder.py powder.json
 python validation/compare_volumetric.py generate out-grids

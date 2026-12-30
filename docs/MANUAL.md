@@ -52,6 +52,18 @@ A file with several frames (for example an optimization) opens on the last one; 
 
 For an ORCA or Gaussian output, a plot under the view shows the energy of each geometry, in kcal/mol above the lowest. Click a point to see that geometry; **Download data (CSV)** saves the numbers. ORCA's is the final single point energy; Gaussian's is the SCF energy, which is not the optimized quantity in post-HF jobs.
 
+### Vibrations and IR spectrum
+
+![Vibration of water](images/en/10-vibrations.png)
+
+If the ORCA or Gaussian output has a frequency calculation, this panel opens (also in **Tools**). Closing it brings back the energy plot.
+
+- Choose a vibration in the list, with **‹** and **›**, or by clicking a band of the spectrum. The atoms move in the 3D view and **Arrows** show the direction of each. **Amplitude** is only for viewing: it is not the real amplitude.
+- **Pause** leaves the molecule at rest with its arrows, useful for saving an image.
+- Imaginary frequencies are written with an **i**. **Displaced geometry (XYZ)** saves the structure moved along the chosen vibration, to optimize again from there.
+- The spectrum uses the IR intensities of the file and Lorentzian bands with the **Width** you choose. **Scale** multiplies the frequencies; the right value depends on the method and basis set. Heights are relative.
+- The last frequency calculation in the file is used. Vibrations are not saved in the project.
+
 ## 4. Figures
 
 These change only the drawing and the PNG image. They are not saved or exported with the structure.

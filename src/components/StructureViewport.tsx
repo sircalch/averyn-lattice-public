@@ -12,6 +12,7 @@ import { elementColor } from "../core/elements";
 import { projectStructure } from "../core/viewportProjection";
 import type { StructureData } from "../core/structure";
 import { suggestedIsovalue, type VolumetricGrid } from "../core/volumetric";
+import type { VibrationView } from "./VibrationPanel";
 import { SurfaceOptions, type SurfaceSettings } from "./SurfaceOptions";
 
 import type { CaptureOptions } from "./InstancedStructureViewport";
@@ -27,6 +28,8 @@ interface Props {
   readonly distancePairs?: readonly (readonly string[])[];
   /** Where the display options go; without it they stay above the drawing. */
   readonly optionsSlot?: HTMLElement | null;
+  /** Displacement of every atom of the structure, drawn as an oscillation, as arrows, or both. */
+  readonly vibration?: VibrationView | undefined;
   /** Densities or orbitals read with the structure. */
   readonly grids?: readonly VolumetricGrid[] | undefined;
 }
@@ -55,7 +58,7 @@ function readSavedView(): SavedView | undefined {
   }
 }
 
-export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, optionsSlot, grids }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, optionsSlot, grids, vibration }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
@@ -117,6 +120,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     ...current, ...change,
     ...(change.grid === undefined || !grids ? {} : { isovalue: String(suggestedIsovalue(grids[change.grid]!)) }),
   }));
+  const displacements = vibration?.displacements;
+  const motion = useMemo(() => displacements && new Map(fullStructure.sites.map((site, index) => [site.id, displacements[index] ?? [0, 0, 0] as const])), [displacements, fullStructure.sites]);
   const surfaceGrid = grids && surface.shown ? grids[surface.grid] : undefined;
   // Large grids take a moment: the controls answer first and the surface follows.
   const isovalue = useDeferredValue(Number(surface.isovalue));
@@ -317,6 +322,9 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           onZoom={zoomBy}
           depthCue={depthCue}
           surfaceGrid={surfaceGrid}
+          motion={motion}
+          motionPlaying={vibration?.playing ?? false}
+          motionArrows={vibration?.arrows ?? false}
           isovalue={isovalue}
           negativeSurface={surface.negative}
           surfaceColors={surface.positiveColor + surface.negativeColor}

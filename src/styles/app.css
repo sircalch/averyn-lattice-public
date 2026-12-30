@@ -581,3 +581,9 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .powder-footer p { flex: 1 1 260px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .powder-measured { display: inline-flex; align-items: center; gap: 5px; }
 .powder-measured i { width: 14px; height: 2px; background: #d1495b; }
+.powder-controls input[type="checkbox"], .powder-controls input[type="range"] { width: auto; height: auto; padding: 0; }
+.powder-controls input[type="range"] { width: 90px; }
+.powder-footer label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.powder-footer label input { width: 44px; height: 24px; padding: 0 5px; border: 1px solid #b9bec3; border-radius: 3px; background: #fff; color: var(--ink); font: 12px var(--display); }
+.mode-picker { display: inline-flex; align-items: center; gap: 2px; }
+.mode-mark { cursor: pointer; }

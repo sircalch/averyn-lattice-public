@@ -27,6 +27,8 @@ import { writeEditedStructure } from "./core/xyzWriter";
 import { ELEMENT_SYMBOLS, elementColor } from "./core/elements";
 import { cartesianToFractional, ensureInputSize, MAX_HANDOFF_ARCHIVE_BYTES, MAX_RENDER_SITES, StructureInputError, type Mat3, type StructureData, type StructureOperation } from "./core/structure";
 import { parseXyz } from "./core/xyz";
+import { parseVibrations, vibrationsFit, type Vibrations } from "./core/vibrations";
+import type { VibrationView } from "./components/VibrationPanel";
 import { MAX_QC_OUTPUT_BYTES, parseQcOutput } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
 import { EnergyPlot } from "./components/EnergyPlot";
@@ -46,6 +48,7 @@ import { BrandMark } from "./components/BrandMark";
 import { Icon } from "./components/Icon";
 import { MenuBar, type Menu } from "./components/MenuBar";
 
+const VibrationPanel = lazy(() => import("./components/VibrationPanel").then((module) => ({ default: module.VibrationPanel })));
 const PowderPanel = lazy(() => import("./components/PowderPanel").then((module) => ({ default: module.PowderPanel })));
 const ProteinComparisonPanel = lazy(() =>
   import("./components/ProteinComparisonPanel").then((module) => ({ default: module.ProteinComparisonPanel })),
@@ -270,6 +273,19 @@ export default function App() {
   const moleculeExportDialog = useRef<HTMLDialogElement>(null);
   const text = copy[language];
   const [powderOpen, setPowderOpen] = useState(false);
+  // Frequencies of the open output, tied to it by its text like the grids.
+  const [vibrationsOf, setVibrationsOf] = useState<{ readonly source: string; readonly data: Vibrations }>();
+  const [vibrationsOpen, setVibrationsOpen] = useState(false);
+  const [vibrationView, setVibrationView] = useState<VibrationView>();
+  const vibrations = structure && vibrationsOf?.source === structure.sourceText ? vibrationsOf.data : undefined;
+  const vibrationsDrawable = useMemo(() => Boolean(structure && vibrations && vibrationsFit(vibrations, structure.sites)), [structure, vibrations]);
+  const vibrationFrame = useMemo(() => {
+    if (!vibrations || !vibrationsOpen || vibrationsDrawable || !structure?.metadata.xyzFrameCount || structure.operations?.length) return undefined;
+    for (let frame = Number(structure.metadata.xyzFrameCount) - 1; frame >= 0; frame -= 1) {
+      if (vibrationsFit(vibrations, parseXyz(structure.sourceText, structure.filename, frame).sites)) return frame;
+    }
+    return undefined;
+  }, [structure, vibrations, vibrationsOpen, vibrationsDrawable]);
   const volumeIsOpen = Boolean(structure && volume && volume.file.structure.sourceText === structure.sourceText);
   // Once an atom moves, the density no longer belongs to the structure shown.
   const grids = volumeIsOpen && !structure?.operations?.length ? volume?.file.grids : undefined;
@@ -514,6 +530,9 @@ export default function App() {
       if (!isOutput) parsed = { ...parsed, sourceBytesBase64: bytesToBase64(sourceBytes) };
       if (parsed.sites.length > MAX_RENDER_SITES) throw new StructureInputError("Structure exceeds the 5,000-site viewport limit.");
       setVolume(undefined);
+      const found = isOutput ? parseVibrations(sourceText) : undefined;
+      setVibrationsOf(found && { source: parsed.sourceText, data: found });
+      setVibrationsOpen(Boolean(found));
       openParsed(parsed);
     } catch (caught) {
       const message = errorMessage(caught, "Unknown file error.");
@@ -1014,6 +1033,7 @@ export default function App() {
     { title: es ? "Herramientas" : "Tools", items: [
       { label: es ? "Medir una distancia" : "Measure a distance", disabled: !editable, run: () => measure("distance") },
       { label: es ? "Medir un ángulo" : "Measure an angle", disabled: !editable, run: () => measure("angle") },
+      { label: es ? "Vibraciones y espectro IR" : "Vibrations and IR spectrum", disabled: !editable || !vibrations, run: () => setVibrationsOpen(true) },
       { label: es ? "Difractograma de polvo" : "Powder pattern", disabled: !editable || !structure?.cell || !structure.pbc.every(Boolean), run: () => setPowderOpen(true) },
       null,
       { label: es ? "Constructor de estructuras" : "Structure builder", disabled: inBuilder, run: () => setWorkspaceMode("builder") },
@@ -1106,8 +1126,9 @@ export default function App() {
                 {overlaps.length ? <p className="overlap-warning" role="alert"><strong>{es
                 ? `Hay ${overlaps.length === 1 ? "un par" : `${overlaps.length} pares`} de átomos encimados (a menos de 0.5 Å).`
                 : `${overlaps.length === 1 ? "One pair" : `${overlaps.length} pairs`} of atoms overlap (closer than 0.5 Å).`}</strong> {overlaps.slice(0, 3).map(({ first, second, distance }) => `${first.label}–${second.label}: ${distance.toFixed(3)} Å`).join("; ")}{overlaps.length > 3 ? "…" : ""} {es ? "Revísalos antes de calcular." : "Check them before any calculation."}</p> : null}
-              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} optionsSlot={optionsSlot} grids={grids} />
-              {structure.metadata.qcProgram && structure.metadata.xyzFrameCount ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
+              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} />
+              {vibrations && vibrationsOpen ? <Suspense fallback={null}><VibrationPanel key={structure.sourceText.length + structure.filename} vibrations={vibrations} structure={structure} drawable={vibrationsDrawable} language={language} onView={setVibrationView} onShowGeometry={vibrationFrame === undefined ? undefined : () => showFrame(vibrationFrame)} onClose={() => setVibrationsOpen(false)} /></Suspense> : null}
+              {structure.metadata.qcProgram && structure.metadata.xyzFrameCount && !(vibrations && vibrationsOpen) ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
               {powderOpen && structure.cell && structure.pbc.every(Boolean) ? <Suspense fallback={null}><PowderPanel structure={structure} language={language} onClose={() => setPowderOpen(false)} /></Suspense> : null}
               </Suspense>
             </section>

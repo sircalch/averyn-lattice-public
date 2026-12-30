@@ -7,6 +7,7 @@ import type { VolumetricGrid } from "../core/volumetric";
 import {
   AmbientLight,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   Group,
@@ -63,6 +64,10 @@ interface Props {
   /** Colours of the positive and negative parts, as two "#rrggbb" together. */
   readonly surfaceColors?: string;
   readonly surfaceOpacity?: number;
+  /** Largest displacement of each atom, by site id, in a vibration. */
+  readonly motion?: ReadonlyMap<string, Vec3> | undefined;
+  readonly motionPlaying?: boolean;
+  readonly motionArrows?: boolean;
   readonly yaw: number;
   readonly pitch: number;
   readonly zoom: number;
@@ -115,6 +120,8 @@ interface ViewportRuntime {
   /** Outline around the selected atom; the atom itself keeps its element colour. */
   readonly halo: Mesh;
   largestRadius: number;
+  /** Half sticks between atoms, to move them along with the atoms in a vibration. */
+  sticks: { readonly mesh: InstancedMesh; readonly radius: number; readonly ends: readonly { readonly from: AtomicSite; readonly to: AtomicSite; readonly shift?: Vec3 | undefined }[] }[];
 }
 
 interface PickPoint {
@@ -130,6 +137,8 @@ const CELL_EDGE_PAIRS: readonly (readonly [number, number])[] = [
   [4, 5], [4, 6], [5, 7], [6, 7],
 ];
 const SELECTED_COLOR = 0xff9d00;
+const ARROW_COLOR = 0x2e7d32;
+const MOTION_PERIOD_MS = 1200;
 
 function cellCorners(structure: StructureData): Vec3[] {
   if (!structure.cell) return [];
@@ -139,20 +148,19 @@ function cellCorners(structure: StructureData): Vec3[] {
   return [zero, a, b, add(a, b), c, add(a, c), add(b, c), add(add(a, b), c)];
 }
 
+const UP = new Vector3(0, 1, 0);
+/** Places a shape of unit height and radius between two points. */
+function alongSegment(first: Vector3, second: Vector3, radius: number): Matrix4 {
+  const direction = second.clone().sub(first);
+  const length = direction.length();
+  return new Matrix4().compose(first.clone().add(second).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(UP, direction.normalize()), new Vector3(radius, length, radius));
+}
+
 /** One instanced cylinder per segment: unlike GL lines, they keep their width in large exports. */
 function cylinderSegments(segments: readonly (readonly [Vector3, Vector3])[], radius: number, color: number): InstancedMesh {
   const geometry = new CylinderGeometry(1, 1, 1, 16, 1, true);
   const mesh = new InstancedMesh(geometry, new MeshPhongMaterial({ color, specular: 0x222222, shininess: 30 }), segments.length);
-  const up = new Vector3(0, 1, 0);
-  segments.forEach(([first, second], index) => {
-    const direction = second.clone().sub(first);
-    const length = direction.length();
-    mesh.setMatrixAt(index, new Matrix4().compose(
-      first.clone().add(second).multiplyScalar(0.5),
-      new Quaternion().setFromUnitVectors(up, direction.normalize()),
-      new Vector3(radius, length, radius),
-    ));
-  });
+  segments.forEach(([first, second], index) => mesh.setMatrixAt(index, alongSegment(first, second, radius)));
   mesh.frustumCulled = false;
   return mesh;
 }
@@ -219,6 +227,7 @@ export function InstancedStructureViewport({
   structure, selectedId, representation, yaw, pitch, zoom, pan, panMode, language,
   onSelect, onRotate, onPan, onUnavailable, onZoom, imageCount = 0, depthCue = false, captureRef, bonds, distances, names, polyhedra, angles, hiddenElements,
   surfaceGrid, isovalue = 0, negativeSurface = false, surfaceColors = "#e8c21a#22a7c4", surfaceOpacity = 0.6,
+  motion, motionPlaying = false, motionArrows = false,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ViewportRuntime | null>(null);
@@ -263,7 +272,7 @@ export function InstancedStructureViewport({
       halo.visible = false;
       runtime = {
         renderer, scene, camera, root, meshes: new Map(), instances: new Map(),
-        pickGrid: new Map(), pickCellPixels: 32, span: 1, reach: 1, center: new Vector3(), halo, largestRadius: 0.4,
+        pickGrid: new Map(), pickCellPixels: 32, span: 1, reach: 1, center: new Vector3(), halo, largestRadius: 0.4, sticks: [],
       };
       runtimeRef.current = runtime;
 
@@ -308,6 +317,7 @@ export function InstancedStructureViewport({
     disposeGroup(root);
     runtime.meshes.clear();
     runtime.instances.clear();
+    runtime.sticks = [];
 
     const corners = cellCorners(structure);
     const points: Vec3[] = [...structure.sites.map((site) => site.position), ...corners, ...(polyhedra ?? []).flatMap((item) => item.ligands.map((ligand) => ligand.position))];
@@ -423,6 +433,7 @@ export function InstancedStructureViewport({
       // Each half of a bond takes the colour of its atom.
       const explicit = new Set((structure.connections ?? []).map((item) => [item.atomA, item.atomB].sort().join("|")));
       const halves = new Map<string, (readonly [Vector3, Vector3])[]>();
+      const ends = new Map<string, { from: AtomicSite; to: AtomicSite; shift?: Vec3 | undefined }[]>();
       for (const [first, second, shift] of bonds) {
         if (!shift && explicit.has([first.id, second.id].sort().join("|"))) continue;
         const a = centred(first.position);
@@ -433,9 +444,16 @@ export function InstancedStructureViewport({
           const list = halves.get(site.element) ?? [];
           list.push([start, end]);
           halves.set(site.element, list);
+          const other = site === first ? second : first;
+          ends.set(site.element, [...(ends.get(site.element) ?? []), { from: site, to: other, shift: shift && (site === first ? shift : shift.map((value) => -value) as unknown as Vec3) }]);
         }
       }
-      for (const [element, segments] of halves) root.add(cylinderSegments(segments, representation === "wireframe" ? 0.045 : 0.1, new Color(elementColor(element)).getHex()));
+      for (const [element, segments] of halves) {
+        const radius = representation === "wireframe" ? 0.045 : 0.1;
+        const mesh = cylinderSegments(segments, radius, new Color(elementColor(element)).getHex());
+        root.add(mesh);
+        runtime.sticks.push({ mesh, radius, ends: ends.get(element)! });
+      }
     }
     if (polyhedra?.length) {
       const triangles = new Map<string, number[]>();
@@ -550,6 +568,88 @@ export function InstancedStructureViewport({
     if (runtime) setDepthCue(runtime, depthCue);
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
   }, [yaw, pitch, zoom, pan, depthCue, structure, representation, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+
+  // Declared after the two effects above, so the scene and the view are ready when the motion starts.
+  useEffect(() => {
+    const runtime = runtimeRef.current;
+    if (!runtime || !motion) return undefined;
+    const { root, center } = runtime;
+    const still: Vec3 = [0, 0, 0];
+    // Arrows leave the surface of the atom and move with it; their length is proportional to the displacement.
+    const arrows: { readonly mesh: InstancedMesh; readonly items: readonly { site: AtomicSite; from: Vector3; to: Vector3; width: number }[] }[] = [];
+    if (motionArrows) {
+      const shafts: { site: AtomicSite; from: Vector3; to: Vector3; width: number }[] = [];
+      const tips: typeof shafts = [];
+      for (const { site, radius } of runtime.instances.values()) {
+        const by = new Vector3(...(motion.get(site.id) ?? still));
+        if (by.length() < 0.02) continue;
+        const direction = by.clone().normalize();
+        const tip = Math.min(0.2, by.length());
+        const from = direction.clone().multiplyScalar(radius);
+        const to = from.clone().addScaledVector(by, 2);
+        const neck = to.clone().addScaledVector(direction, -tip);
+        shafts.push({ site, from, to: neck, width: Math.min(0.045, tip * 0.225) });
+        tips.push({ site, from: neck, to, width: tip / 2 });
+      }
+      if (shafts.length) for (const [geometry, items] of [[new CylinderGeometry(1, 1, 1, 16), shafts], [new ConeGeometry(1, 1, 20), tips]] as const) {
+        const mesh = new InstancedMesh(geometry, new MeshPhongMaterial({ color: ARROW_COLOR, specular: 0x222222 }), items.length);
+        mesh.frustumCulled = false;
+        arrows.push({ mesh, items });
+        root.add(mesh);
+      }
+      root.updateMatrixWorld(true);
+    }
+    const place = (phase: number) => {
+      const moved = (site: AtomicSite) => {
+        const by = motion.get(site.id) ?? still;
+        return new Vector3(site.position[0] + phase * by[0], site.position[1] + phase * by[1], site.position[2] + phase * by[2]).sub(center);
+      };
+      const turn = new Quaternion();
+      for (const { mesh, index, site, radius } of runtime.instances.values()) mesh.setMatrixAt(index, new Matrix4().compose(moved(site), turn, new Vector3().setScalar(radius)));
+      for (const mesh of runtime.meshes.values()) mesh.instanceMatrix.needsUpdate = true;
+      for (const { mesh, radius, ends } of runtime.sticks) {
+        ends.forEach(({ from, to, shift }, index) => {
+          const start = moved(from);
+          const end = moved(to);
+          if (shift) end.add(new Vector3(...shift));
+          mesh.setMatrixAt(index, alongSegment(start, end.lerp(start, 0.5), radius));
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+      for (const { mesh, items } of arrows) {
+        items.forEach(({ site, from, to, width }, index) => {
+          const at = moved(site);
+          mesh.setMatrixAt(index, alongSegment(at.clone().add(from), at.add(to), width));
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    };
+    const render = () => runtime.renderer.render(runtime.scene, runtime.camera);
+
+    let request = 0;
+    const started = performance.now();
+    const tick = (now: number) => {
+      place(Math.sin((now - started) / MOTION_PERIOD_MS * 2 * Math.PI));
+      // The outline marks the resting place; it would lag behind a moving atom.
+      runtime.halo.visible = false;
+      render();
+      request = requestAnimationFrame(tick);
+    };
+    place(0);
+    if (motionPlaying) request = requestAnimationFrame(tick);
+    else render();
+    return () => {
+      cancelAnimationFrame(request);
+      for (const { mesh } of arrows) {
+        root.remove(mesh);
+        mesh.geometry.dispose();
+        (mesh.material as Material).dispose();
+      }
+      place(0);
+      placeHalo(runtime, selectedIdRef.current);
+      render();
+    };
+  }, [motion, motionPlaying, motionArrows, structure, imageCount, representation, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     if (!captureRef) return undefined;
