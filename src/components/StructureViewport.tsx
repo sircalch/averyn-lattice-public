@@ -95,7 +95,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const allPolyhedra = useMemo(() => showPolyhedra ? coordinationPolyhedra(bondsByDistance(fullStructure.sites, fullStructure.cell, fullStructure.pbc)) : undefined, [showPolyhedra, fullStructure.sites, fullStructure.cell, fullStructure.pbc]);
   const centres = useMemo(() => [...new Set((allPolyhedra ?? []).map((item) => item.element))], [allPolyhedra]);
   const polyhedra = useMemo(() => allPolyhedra?.filter((item) => !hiddenPolyhedra.includes(item.element)), [allPolyhedra, hiddenPolyhedra]);
-  const images = useMemo(() => completeCell && structure.cell && structure.sites.length <= AUTO_BOND_SITES ? boundaryImages(structure.sites, structure.cell, structure.pbc) : [], [completeCell, structure]);
+  const images = useMemo(() => completeCell && structure.cell ? boundaryImages(structure.sites, structure.cell, structure.pbc) : [], [completeCell, structure]);
   const originals = useMemo(() => new Map(images.map((item) => [item.site.id, item.original])), [images]);
   const drawn = useMemo(() => images.length ? { ...structure, sites: [...structure.sites, ...images.map((item) => item.site)] } : structure, [structure, images]);
   const drawnPolyhedra = useMemo(() => polyhedra && images.length && structure.cell ? [...polyhedra, ...boundaryPolyhedra(polyhedra, structure.cell, structure.pbc)] : polyhedra, [polyhedra, images, structure]);
@@ -134,7 +134,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     setPan(savedView.pan);
   };
   // With the cell completed, bonds join the atoms that are drawn; otherwise they reach across the faces.
-  const allBonds = useMemo(() => !showBonds ? undefined : completeCell && structure.sites.length <= AUTO_BOND_SITES ? bondsByDistance(drawn.sites) : bondsByDistance(structure.sites, structure.cell, structure.pbc), [showBonds, completeCell, drawn, structure]);
+  const allBonds = useMemo(() => !showBonds ? undefined : completeCell ? bondsByDistance(drawn.sites) : bondsByDistance(structure.sites, structure.cell, structure.pbc), [showBonds, completeCell, drawn, structure]);
   const compoundBonds = useMemo(() => allBonds && withoutMetalContacts(allBonds), [allBonds]);
   const bonds = metalContacts ? allBonds : compoundBonds;
   const hasMetalContacts = (allBonds?.length ?? 0) > (compoundBonds?.length ?? 0);
