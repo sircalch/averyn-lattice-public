@@ -1,9 +1,9 @@
-import { useState, type UIEvent } from "react";
+import { useEffect, useRef, useState, type UIEvent } from "react";
 import { elementColor } from "../core/elements";
 import type { AtomicSite } from "../core/structure";
 
-const ROW_HEIGHT = 32;
-const VIEWPORT_HEIGHT = 236;
+export const ROW_HEIGHT = 24;
+const DEFAULT_HEIGHT = 236;
 const OVERSCAN = 4;
 
 interface Props {
@@ -18,13 +18,22 @@ interface Props {
 /** Keeps the long atom inventory and its keyboard controls bounded in the DOM. */
 export function AtomList({ sites, selectedId, selectedGroupIds, language, onSelect, onToggleGroupSite }: Props) {
   const [scrollTop, setScrollTop] = useState(0);
+  const [height, setHeight] = useState(DEFAULT_HEIGHT);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = list.current;
+    if (!element || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => setHeight(element.clientHeight || DEFAULT_HEIGHT));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-  const end = Math.min(sites.length, Math.ceil((scrollTop + VIEWPORT_HEIGHT) / ROW_HEIGHT) + OVERSCAN);
+  const end = Math.min(sites.length, Math.ceil((scrollTop + height) / ROW_HEIGHT) + OVERSCAN);
   const visibleSites = sites.slice(start, end);
   const onScroll = (event: UIEvent<HTMLDivElement>) => setScrollTop(event.currentTarget.scrollTop);
 
   return (
-    <div className="atom-list" role="list" aria-label={language === "es" ? "Sitios atómicos" : "Atomic sites"} aria-setsize={sites.length} onScroll={onScroll}>
+    <div ref={list} className="atom-list" role="list" aria-label={language === "es" ? "Sitios atómicos" : "Atomic sites"} aria-setsize={sites.length} onScroll={onScroll}>
       {start > 0 && <div className="atom-list-spacer" aria-hidden="true" style={{ height: start * ROW_HEIGHT }} />}
       {visibleSites.map((site, offset) => {
         const index = start + offset;

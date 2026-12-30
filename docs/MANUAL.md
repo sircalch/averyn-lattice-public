@@ -14,7 +14,7 @@ The screenshots were taken from the same interface running in a browser; the ins
 
 ![Start screen](images/en/01-start.png)
 
-Click **Open structure** and choose a file: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, an ORCA or Gaussian output (`.out`, `.log`; every geometry of an optimization becomes a frame), a saved project (`.avlattice.json`) or an Averyn Lattice RO-Crate ZIP. The example buttons load a structure without any file of yours. **ES / EN** changes the language.
+Click **Open structure** and choose a file: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, an ORCA or Gaussian output (`.out`, `.log`; every geometry of an optimization becomes a frame), a saved project (`.avlattice.json`) or an Averyn Lattice RO-Crate ZIP. The example buttons load a structure without any file of yours. The **Español** button, at the top right, changes the language.
 
 Files stay on your computer. A file that cannot be read is refused with a message that says why. What each format keeps and loses is listed in [FORMATS.md](FORMATS.md).
 
@@ -22,19 +22,25 @@ Files stay on your computer. A file that cannot be read is refused with a messag
 
 ![Main window](images/en/02-window.png)
 
-At the top: undo and redo, **Save project** and **Export original source**. Below them, the number of atoms, the composition and the cell. On the left is the 3D view with the list of atomic sites under it; on the right, four tabs: **Inspect**, **Edit**, **Measure** and **Export**.
+- **Menu and toolbar:** open, save the project, download the original file, undo and redo. Shortcuts: Ctrl+O, Ctrl+S, Ctrl+Z and Ctrl+Y.
+- **Left:** the display options and the list of atoms.
+- **Centre:** the 3D view with its own toolbar. Rest the pointer on an icon to see its name.
+- **Right:** four tabs, **Inspect**, **Edit**, **Measure** and **Export**.
+- **Bottom:** the number of atoms, the composition, the cell and the selected atom.
 
 Select an atom by clicking it in the view or in the list. **Inspect** then shows its coordinates (Cartesian and fractional), lets you change its element or position, and manages explicit connections.
 
 ## 3. The 3D view
 
-- **Rotate:** drag, or use the ↶ ↷ buttons above the view.
-- **Move:** turn on **Pan view** and drag.
-- **Zoom:** the **Zoom** slider.
-- **Fit:** back to the initial framing.
-- **Look along:** x, y, z, or the cell axes a, b, c.
-- **Representation:** space filling, ball and stick, or wireframe.
-- **Renderer:** *Instanced 3D (WebGL)* is the normal one. *Compatible SVG* is a simpler fallback; bonds, polyhedra, labels and the PNG image need WebGL.
+- **Rotate:** drag, or use the rotation buttons.
+- **Move:** drag with the right button or with Shift, or turn on **Pan view**.
+- **Zoom:** the mouse wheel or the zoom slider.
+- **Fit and center:** back to the initial framing.
+- **Look along an axis:** the x, y, z buttons and, when there is a cell, a, b, c. The lower left corner shows where each axis points.
+- **Representation:** space filling (van der Waals radii of Alvarez, 2013), ball and stick (sizes that follow the covalent radius), or wireframe.
+- **Repeat atoms on cell faces:** also draws the periodic copies of atoms that sit on a face, edge or corner of the cell. They are only drawn: they are not counted as atoms or exported, and clicking one selects the original atom.
+- **Depth cueing:** makes what is farther away paler.
+- **Renderer** (in **Image and renderer**): *Instanced 3D (WebGL)* is the normal one. *Compatible SVG* is a simpler fallback; bonds, polyhedra, labels, copies on the faces and the PNG image need WebGL.
 
 Element colors are the traditional CPK/Jmol ones.
 
@@ -48,7 +54,7 @@ These change only the drawing and the PNG image. They are not saved or exported 
 
 ![Coordination polyhedra](images/en/03-polyhedra.png)
 
-- **Bonds by distance** joins atoms closer than the sum of their covalent radii plus 0.4 Å, also across periodic boundaries. It is a drawing aid, not a calculation of chemical bonding.
+- **Bonds by distance** joins atoms closer than the sum of their covalent radii plus 0.4 Å, and starts turned on for structures of up to 2000 atoms. In a compound, contacts between metals are left out unless you check **Between metals too**. Without **Repeat atoms on cell faces**, bonds that cross the boundary are drawn as half sticks. It is a drawing aid, not a calculation of chemical bonding.
 - **Polyhedra** draws the coordination polyhedron around each metal (also Si, and P, S, As or Se surrounded by O or F) with 4 to 16 non-metal neighbours, hydrogen not counted. A square-planar site appears as a flat square. Check that the neighbours are the ones you expect.
 - **Hide hydrogens** removes them from the drawing only. **Visible atoms** does the same for each other element; polyhedra stay even if their corner atoms are hidden.
 - **Polyhedra of** (when there are several kinds) chooses which metals get a polyhedron.
@@ -56,9 +62,9 @@ These change only the drawing and the PNG image. They are not saved or exported 
 ![Labels on the image](images/en/05-labels.png)
 
 - **Distance and angle labels:** measure, then click **Label on image**. An angle is drawn with its two arms and an arc.
-- **Label atom** writes the selected atom's name; the button next to it removes all names.
+- **Label atom** writes the selected atom's name; **Remove names** clears them all.
 - **Save angle** and **Use saved angle** repeat the same view in another figure or another structure.
-- **Save PNG image** writes the current view, trimmed to what is drawn. **Size** sets its long side (1000, 2000 or 4000 px) and **Background** is white or transparent.
+- **Save PNG image** writes the current view, trimmed to what is drawn. In **Image and renderer**, **Size** sets its long side (1000, 2000 or 4000 px) and **Background** is white or transparent.
 
 ## 5. Measuring
 

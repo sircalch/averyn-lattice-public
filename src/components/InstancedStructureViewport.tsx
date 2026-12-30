@@ -1,4 +1,5 @@
 import { angleArc } from "../core/angleArc";
+import { drawnRadius, type Representation } from "../core/atomRadii";
 import { contentBounds } from "../core/contentBounds";
 import { useEffect, useRef } from "react";
 import {
@@ -25,6 +26,9 @@ import {
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
+  BackSide,
+  Fog,
+  MeshBasicMaterial,
   type Material,
 } from "three";
 import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
@@ -46,7 +50,9 @@ interface Props {
   readonly hiddenElements?: readonly string[];
   readonly structure: StructureData;
   readonly selectedId: string | undefined;
-  readonly representation: "space-filling" | "ball-and-stick" | "wireframe";
+  readonly representation: Representation;
+  /** Fades the far side towards the background, as printed figures do. */
+  readonly depthCue?: boolean;
   readonly yaw: number;
   readonly pitch: number;
   readonly zoom: number;
@@ -57,6 +63,9 @@ interface Props {
   readonly onRotate: (dx: number, dy: number) => void;
   readonly onPan: (dx: number, dy: number, width: number, height: number) => void;
   readonly onUnavailable: () => void;
+  readonly onZoom?: (factor: number) => void;
+  /** How many of the sites are copies on the cell faces. */
+  readonly imageCount?: number;
   /** Filled with a function that renders the current view to a high-resolution PNG. */
   readonly captureRef?: MutableRefObject<((options?: CaptureOptions) => Promise<Blob | null>) | null>;
 }
@@ -68,7 +77,9 @@ export interface CaptureOptions {
 
 /** Long side of an exported figure, in pixels (about 13 in at 300 dpi). */
 export const EXPORT_LONG_SIDE_PIXELS = 4000;
-const SCREEN_CLEAR_COLOR = 0xf5f8f7;
+const SCREEN_CLEAR_COLOR = 0xffffff;
+/** Units in which the view offset is stored, shared with the SVG view and saved angles. */
+const PAN_WIDTH = 760, PAN_HEIGHT = 470;
 
 interface InstanceEntry {
   readonly mesh: InstancedMesh;
@@ -91,6 +102,9 @@ interface ViewportRuntime {
   /** Distance from the rotation centre to the farthest thing drawn: it fits at any angle. */
   reach: number;
   readonly center: Vector3;
+  /** Outline around the selected atom; the atom itself keeps its element colour. */
+  readonly halo: Mesh;
+  largestRadius: number;
 }
 
 interface PickPoint {
@@ -105,7 +119,7 @@ const CELL_EDGE_PAIRS: readonly (readonly [number, number])[] = [
   [0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7],
   [4, 5], [4, 6], [5, 7], [6, 7],
 ];
-const SELECTED_COLOR = new Color("#15927e");
+const SELECTED_COLOR = 0xff9d00;
 
 function cellCorners(structure: StructureData): Vec3[] {
   if (!structure.cell) return [];
@@ -193,7 +207,7 @@ function disposeGroup(root: Group) {
 
 export function InstancedStructureViewport({
   structure, selectedId, representation, yaw, pitch, zoom, pan, panMode, language,
-  onSelect, onRotate, onPan, onUnavailable, captureRef, bonds, distances, names, polyhedra, angles, hiddenElements,
+  onSelect, onRotate, onPan, onUnavailable, onZoom, imageCount = 0, depthCue = false, captureRef, bonds, distances, names, polyhedra, angles, hiddenElements,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ViewportRuntime | null>(null);
@@ -201,6 +215,10 @@ export function InstancedStructureViewport({
   const previousSelectedIdRef = useRef(selectedId);
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
+  const viewRef = useRef({ yaw, pitch, zoom, pan });
+  viewRef.current = { yaw, pitch, zoom, pan };
+  const zoomRef = useRef(onZoom);
+  zoomRef.current = onZoom;
   const text = language === "es"
     ? { view: "Vista 3D WebGL instanciada de la estructura", hint: "Arrastra para rotar · selecciona un átomo · usa la lista para navegar con teclado" }
     : { view: "Instanced WebGL 3D structure view", hint: "Drag to rotate · select an atom · use the list for keyboard navigation" };
@@ -217,24 +235,26 @@ export function InstancedStructureViewport({
       const camera = new OrthographicCamera(-1, 1, 1, -1, 0.01, 100_000);
       const root = new Group();
       scene.add(root);
-      scene.add(new AmbientLight(0xffffff, 2.0));
-      const keyLight = new DirectionalLight(0xffffff, 2.2);
+      scene.add(new AmbientLight(0xffffff, 1.5));
+      const keyLight = new DirectionalLight(0xffffff, 1.9);
       keyLight.position.set(-3, 5, 8);
       scene.add(keyLight);
-      const fillLight = new DirectionalLight(0xdcecff, 0.7);
-      fillLight.position.set(5, -3, -5);
+      const fillLight = new DirectionalLight(0xffffff, 0.35);
+      fillLight.position.set(5, -3, 4);
       scene.add(fillLight);
+      // Always present, so turning it on does not rebuild the materials; far away means no effect.
+      scene.fog = new Fog(SCREEN_CLEAR_COLOR, 1e6, 2e6);
+      const halo = new Mesh(new SphereGeometry(1, 32, 24), new MeshBasicMaterial({ color: SELECTED_COLOR, side: BackSide, fog: false }));
+      halo.visible = false;
       runtime = {
         renderer, scene, camera, root, meshes: new Map(), instances: new Map(),
-        pickGrid: new Map(), pickCellPixels: 32, span: 1, reach: 1, center: new Vector3(),
+        pickGrid: new Map(), pickCellPixels: 32, span: 1, reach: 1, center: new Vector3(), halo, largestRadius: 0.4,
       };
       runtimeRef.current = runtime;
 
       const render = () => {
-        const width = Math.max(1, canvas.clientWidth);
-        const height = Math.max(1, canvas.clientHeight);
-        renderer.setSize(width, height, false);
-        renderer.render(scene, camera);
+        const view = viewRef.current;
+        renderRuntime(runtime, view.yaw, view.pitch, view.zoom, view.pan, selectedIdRef.current, canvas);
       };
       const resizeObserver = new ResizeObserver(render);
       resizeObserver.observe(canvas);
@@ -243,10 +263,18 @@ export function InstancedStructureViewport({
         onUnavailable();
       };
       canvas.addEventListener("webglcontextlost", onContextLost);
+      const onWheel = (event: WheelEvent) => {
+        event.preventDefault();
+        zoomRef.current?.(Math.exp(-Math.max(-120, Math.min(120, event.deltaY)) * 0.0015));
+      };
+      canvas.addEventListener("wheel", onWheel, { passive: false });
       render();
       return () => {
         resizeObserver.disconnect();
         canvas.removeEventListener("webglcontextlost", onContextLost);
+        canvas.removeEventListener("wheel", onWheel);
+        halo.geometry.dispose();
+        (halo.material as MeshBasicMaterial).dispose();
         disposeGroup(root);
         runtimeRef.current = null;
         renderer.dispose();
@@ -261,6 +289,7 @@ export function InstancedStructureViewport({
     const runtime = runtimeRef.current;
     if (!runtime) return;
     const { root } = runtime;
+    root.remove(runtime.halo);
     disposeGroup(root);
     runtime.meshes.clear();
     runtime.instances.clear();
@@ -277,15 +306,15 @@ export function InstancedStructureViewport({
     const span = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 1);
     runtime.span = span;
     // Half the diagonal of what is drawn, not of its box: a sphere around the centre holds every rotation.
-    runtime.reach = Math.max(...points.map((point) => center.distanceTo(new Vector3(point[0], point[1], point[2]))), 0) + Math.max(span * 0.04, 0.4);
+    runtime.reach = Math.max(...points.map((point) => center.distanceTo(new Vector3(point[0], point[1], point[2]))), 0) + Math.max(0.4, ...structure.sites.map((site) => drawnRadius(site.element, representation)));
     runtime.center.copy(center);
-    const radiusScale = representation === "space-filling" ? 0.04 : representation === "ball-and-stick" ? 0.036 : 0.013;
+    runtime.largestRadius = 0;
     // Smooth spheres for figures; fewer facets only when there are thousands of atoms.
     const [around, down] = structure.sites.length <= 2000 ? [48, 32] : structure.sites.length <= 20000 ? [24, 16] : [12, 8];
-    const geometry = representation === "wireframe" ? new SphereGeometry(1, 12, 8) : new SphereGeometry(1, around, down);
+    const geometry = new SphereGeometry(1, around, down);
     // Mixed and partial sites are drawn as sphere sectors, one per species; an empty sector is white.
     const sectors = new Map<string, { start: number; share: number }>();
-    const vacancies: { position: Vec3; start: number; share: number }[] = [];
+    const vacancies: { position: Vec3; start: number; share: number; radius: number }[] = [];
     if (representation !== "wireframe") for (const group of sharedPositionGroups(structure)) {
       const total = group.reduce((sum, site) => sum + site.occupancy!, 0);
       let start = 0;
@@ -294,7 +323,7 @@ export function InstancedStructureViewport({
         sectors.set(site.id, { start, share });
         start += share;
       }
-      if (total < 0.999) vacancies.push({ position: group[0]!.position, start, share: 1 - total });
+      if (total < 0.999) vacancies.push({ position: group[0]!.position, start, share: 1 - total, radius: Math.max(...group.map((site) => drawnRadius(site.element, representation))) });
     }
     const geometries = new Map<string, SphereGeometry>();
     const sectorGeometry = (start: number, share: number) => {
@@ -317,23 +346,23 @@ export function InstancedStructureViewport({
 
     for (const [key, { element, geometry: shape, sites }] of byShape) {
       const material = representation === "wireframe"
-        ? new MeshLambertMaterial({ color: 0xffffff, wireframe: true })
-        : new MeshPhongMaterial({ color: 0xffffff, specular: 0x2a2a2a, shininess: 40 });
+        ? new MeshLambertMaterial({ color: 0xffffff })
+        : new MeshPhongMaterial({ color: 0xffffff, specular: 0x3c3c3c, shininess: 70 });
       const mesh = new InstancedMesh(shape, material, sites.length);
       const matrix = new Matrix4();
       const position = new Vector3();
       const orientation = new Quaternion();
       const scale = new Vector3();
       sites.forEach((site, index) => {
-        // With bonds on, ball-and-stick uses sizes in Å so the sticks stay visible.
-        const radius = (bonds || polyhedra) && representation === "ball-and-stick" ? (element === "H" ? 0.2 : 0.34) : span * radiusScale;
+        const radius = drawnRadius(element, representation);
+        runtime.largestRadius = Math.max(runtime.largestRadius, radius);
         position.set(site.position[0] - center.x, site.position[1] - center.y, site.position[2] - center.z);
         scale.setScalar(radius);
         matrix.compose(position, orientation, scale);
         mesh.setMatrixAt(index, matrix);
         const baseColor = new Color(elementColor(element));
         runtime.instances.set(site.id, { mesh, index, site, baseColor, radius });
-        mesh.setColorAt(index, site.id === selectedId ? baseColor.clone().lerp(SELECTED_COLOR, 0.42) : baseColor);
+        mesh.setColorAt(index, baseColor);
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -345,14 +374,14 @@ export function InstancedStructureViewport({
 
     for (const vacancy of vacancies) {
       const mesh = new InstancedMesh(sectorGeometry(vacancy.start, vacancy.share).geometry, new MeshPhongMaterial({ color: 0xffffff, shininess: 20 }), 1);
-      mesh.setMatrixAt(0, new Matrix4().compose(new Vector3(...vacancy.position).sub(center), new Quaternion(), new Vector3().setScalar(span * radiusScale)));
+      mesh.setMatrixAt(0, new Matrix4().compose(new Vector3(...vacancy.position).sub(center), new Quaternion(), new Vector3().setScalar(vacancy.radius)));
       mesh.frustumCulled = false;
       root.add(mesh);
     }
 
     const centred = (point: Vec3) => new Vector3(point[0], point[1], point[2]).sub(center);
     if (corners.length === 8) {
-      root.add(cylinderSegments(CELL_EDGE_PAIRS.map(([start, end]) => [centred(corners[start]!), centred(corners[end]!)] as const), span * 0.0016, 0x69988d));
+      root.add(cylinderSegments(CELL_EDGE_PAIRS.map(([start, end]) => [centred(corners[start]!), centred(corners[end]!)] as const), Math.max(0.012, span * 0.0014), 0x5a6166));
     }
 
     const siteById = new Map(structure.sites.map((site) => [site.id, site]));
@@ -388,7 +417,7 @@ export function InstancedStructureViewport({
           halves.set(site.element, list);
         }
       }
-      for (const [element, segments] of halves) root.add(cylinderSegments(segments, 0.11, new Color(elementColor(element)).getHex()));
+      for (const [element, segments] of halves) root.add(cylinderSegments(segments, representation === "wireframe" ? 0.045 : 0.1, new Color(elementColor(element)).getHex()));
     }
     if (polyhedra?.length) {
       const triangles = new Map<string, number[]>();
@@ -417,9 +446,9 @@ export function InstancedStructureViewport({
         root.add(new Mesh(surface, new MeshPhongMaterial({ color: new Color(elementColor(element)).getHex(), transparent: true, opacity: 0.4, side: DoubleSide, depthWrite: false })));
       }
       if (edges.length) root.add(cylinderSegments(edges, 0.035, 0x44525c));
-      const ghostRadius = representation === "ball-and-stick" ? 0.34 : span * radiusScale;
       for (const [element, positions] of images) {
-        const mesh = new InstancedMesh(new SphereGeometry(1, 24, 16), new MeshPhongMaterial({ color: new Color(elementColor(element)).getHex(), specular: 0x2a2a2a, shininess: 40 }), positions.size);
+        const mesh = new InstancedMesh(new SphereGeometry(1, 24, 16), new MeshPhongMaterial({ color: new Color(elementColor(element)).getHex(), specular: 0x3c3c3c, shininess: 70 }), positions.size);
+        const ghostRadius = drawnRadius(element, representation);
         [...positions.values()].forEach((position, index) => mesh.setMatrixAt(index, new Matrix4().compose(position, new Quaternion(), new Vector3().setScalar(ghostRadius))));
         mesh.frustumCulled = false;
         root.add(mesh);
@@ -438,7 +467,7 @@ export function InstancedStructureViewport({
         sprite.position.copy(a).add(b).multiplyScalar(0.5);
         root.add(sprite);
       }
-      root.add(cylinderSegments(dashes, 0.04, 0x14202a));
+      root.add(onTop(cylinderSegments(dashes, 0.04, 0x14202a)));
     }
     if (angles?.length) {
       const dashes: (readonly [Vector3, Vector3])[] = [];
@@ -457,8 +486,8 @@ export function InstancedStructureViewport({
         sprite.position.copy(centred(arc.point(0.5, 1.7)));
         root.add(sprite);
       }
-      root.add(cylinderSegments(dashes, 0.04, 0x14202a));
-      root.add(cylinderSegments(arcs, 0.035, 0x14202a));
+      root.add(onTop(cylinderSegments(dashes, 0.04, 0x14202a)));
+      root.add(onTop(cylinderSegments(arcs, 0.035, 0x14202a)));
     }
     for (const { at, text: name } of names ?? []) {
       const sprite = textSprite(name);
@@ -468,19 +497,16 @@ export function InstancedStructureViewport({
       sprite.position.copy(centred(at));
       root.add(sprite);
     }
-    if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length);
-  }, [structure, representation, bonds, distances, names, polyhedra, angles, hiddenElements]);
+    root.add(runtime.halo);
+    placeHalo(runtime, selectedIdRef.current);
+    if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length - imageCount);
+  }, [structure, imageCount, representation, bonds, distances, names, polyhedra, angles, hiddenElements]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
     if (previousSelectedIdRef.current === selectedId) return;
-    for (const id of new Set([previousSelectedIdRef.current, selectedId])) {
-      if (!id) continue;
-      const entry = runtime.instances.get(id);
-      if (!entry) continue;
-      paintInstance(runtime, entry, id === selectedId);
-    }
+    placeHalo(runtime, selectedId);
     previousSelectedIdRef.current = selectedId;
     const canvas = canvasRef.current;
     if (canvas) updatePickSample(canvas, runtime, selectedId);
@@ -489,8 +515,9 @@ export function InstancedStructureViewport({
 
   useEffect(() => {
     const runtime = runtimeRef.current;
+    if (runtime) setDepthCue(runtime, depthCue);
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
-  }, [yaw, pitch, zoom, pan, structure, representation, bonds, distances, names, polyhedra, angles, hiddenElements]);
+  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, bonds, distances, names, polyhedra, angles, hiddenElements]);
 
   useEffect(() => {
     if (!captureRef) return undefined;
@@ -503,8 +530,9 @@ export function InstancedStructureViewport({
       const height = Math.max(1, canvas.clientHeight);
       const screenRatio = renderer.getPixelRatio();
       // The selection highlight is a screen aid and does not belong in a figure.
-      const selected = selectedIdRef.current ? runtime.instances.get(selectedIdRef.current) : undefined;
-      if (selected) paintInstance(runtime, selected, false);
+      runtime.halo.visible = false;
+      // Fading towards white would leave pale edges on a transparent background.
+      if (options.transparent) setDepthCue(runtime, false);
       // A first pass on a clear background finds what is drawn, so the figure has no empty margins.
       renderer.setClearColor(0xffffff, 0);
       renderer.render(scene, camera);
@@ -527,13 +555,14 @@ export function InstancedStructureViewport({
       canvas.toBlob(resolve, "image/png");
       camera.clearViewOffset();
       renderer.setClearColor(SCREEN_CLEAR_COLOR, 1);
-      if (selected) paintInstance(runtime, selected, true);
+      placeHalo(runtime, selectedIdRef.current);
+      setDepthCue(runtime, depthCue);
       renderer.setPixelRatio(screenRatio);
       renderer.setSize(width, height, false);
       renderer.render(scene, camera);
     });
     return () => { captureRef.current = null; };
-  }, [captureRef]);
+  }, [captureRef, depthCue]);
 
   const pick = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const runtime = runtimeRef.current;
@@ -547,7 +576,7 @@ export function InstancedStructureViewport({
     const cellX = Math.floor(x / cellSize);
     const cellY = Math.floor(y / cellSize);
     const halfHeight = runtime.reach * 1.03 / Math.min(1, rect.width / rect.height);
-    const searchCells = Math.ceil((Math.max(runtime.span * 0.04, 0.34) * zoom * rect.height / (halfHeight * 2) + 5) / cellSize) + 1;
+    const searchCells = Math.ceil((runtime.largestRadius * zoom * rect.height / (halfHeight * 2) + 5) / cellSize) + 1;
     let best: PickPoint | undefined;
     let bestDistance = Infinity;
     for (let gy = cellY - searchCells; gy <= cellY + searchCells; gy += 1) for (let gx = cellX - searchCells; gx <= cellX + searchCells; gx += 1) {
@@ -576,14 +605,14 @@ export function InstancedStructureViewport({
     const dy = event.clientY - pointer.y;
     if (Math.abs(dx) + Math.abs(dy) > 2) pointer.moved = true;
     if (pointer.moved) {
-      if (panMode) onPan(dx, dy, event.currentTarget.clientWidth, event.currentTarget.clientHeight);
+      if (panMode || event.buttons === 2 || event.shiftKey) onPan(dx, dy, event.currentTarget.clientWidth, event.currentTarget.clientHeight);
       else onRotate(dx, dy);
     }
     pointer.x = event.clientX;
     pointer.y = event.clientY;
   };
   const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (pointerRef.current && !pointerRef.current.moved) pick(event);
+    if (pointerRef.current && !pointerRef.current.moved && event.button === 0) pick(event);
     pointerRef.current = null;
   };
 
@@ -606,13 +635,29 @@ export function InstancedStructureViewport({
   />;
 }
 
-function paintInstance(runtime: ViewportRuntime, entry: InstanceEntry, isSelected: boolean) {
-  entry.mesh.setColorAt(entry.index, isSelected ? entry.baseColor.clone().lerp(SELECTED_COLOR, 0.42) : entry.baseColor);
-  const position = new Vector3(...entry.site.position).sub(runtime.center);
-  const scale = new Vector3().setScalar(entry.radius * (isSelected ? 1.15 : 1));
-  entry.mesh.setMatrixAt(entry.index, new Matrix4().compose(position, new Quaternion(), scale));
-  if (entry.mesh.instanceColor) entry.mesh.instanceColor.needsUpdate = true;
-  entry.mesh.instanceMatrix.needsUpdate = true;
+/** Measurement lines run along bonds, so they are drawn over them instead of being buried inside. */
+function onTop(mesh: InstancedMesh) {
+  const material = mesh.material as MeshPhongMaterial;
+  material.depthTest = false;
+  material.transparent = true;
+  mesh.renderOrder = 5;
+  return mesh;
+}
+
+function placeHalo(runtime: ViewportRuntime, selectedId: string | undefined) {
+  const entry = selectedId ? runtime.instances.get(selectedId) : undefined;
+  runtime.halo.visible = Boolean(entry);
+  if (!entry) return;
+  runtime.halo.position.set(...entry.site.position).sub(runtime.center);
+  runtime.halo.scale.setScalar(entry.radius + Math.max(0.05, entry.radius * 0.14));
+  runtime.halo.updateMatrixWorld(true);
+}
+
+function setDepthCue(runtime: ViewportRuntime, enabled: boolean) {
+  const fog = runtime.scene.fog as Fog;
+  // The camera sits five radii away: the nearest atom is untouched and the farthest keeps a third of its colour.
+  fog.near = enabled ? runtime.reach * 4.2 : 1e6;
+  fog.far = enabled ? runtime.reach * 6.9 : 2e6;
 }
 
 function renderRuntime(runtime: ViewportRuntime, yaw: number, pitch: number, zoom: number, pan: { readonly x: number; readonly y: number }, selectedId: string | undefined, canvasElement: HTMLCanvasElement | null) {
@@ -626,14 +671,14 @@ function renderRuntime(runtime: ViewportRuntime, yaw: number, pitch: number, zoo
   runtime.camera.top = halfHeight;
   runtime.camera.bottom = -halfHeight;
   runtime.camera.near = 0.01;
-  runtime.camera.far = runtime.span * 12 + 1;
-  runtime.camera.position.set(0, 0, runtime.span * 5);
+  runtime.camera.far = runtime.reach * 12 + 1;
+  runtime.camera.position.set(0, 0, runtime.reach * 5);
   runtime.camera.zoom = zoom;
   runtime.camera.updateProjectionMatrix();
   runtime.root.rotation.order = "YXZ";
   runtime.root.rotation.set(pitch, yaw, 0);
   const pixelsPerWorldUnit = height / (halfHeight * 2);
-  runtime.root.position.set(pan.x / pixelsPerWorldUnit, -pan.y / pixelsPerWorldUnit, 0);
+  runtime.root.position.set(pan.x * width / PAN_WIDTH / (pixelsPerWorldUnit * zoom), -pan.y * height / PAN_HEIGHT / (pixelsPerWorldUnit * zoom), 0);
   // Labels keep the same size on screen and in the saved image, whatever the zoom.
   const labelHeight = (halfHeight * 2 / zoom) * 0.045;
   for (const child of runtime.root.children) {
@@ -649,7 +694,7 @@ function renderRuntime(runtime: ViewportRuntime, yaw: number, pitch: number, zoo
     const point = new Vector3(...entry.site.position).sub(runtime.center).applyMatrix4(runtime.root.matrixWorld).project(runtime.camera);
     const x = (point.x + 1) * width / 2;
     const y = (1 - point.y) * height / 2;
-    const radiusPixels = entry.radius * zoom * height / (runtime.span / 0.68) + 5;
+    const radiusPixels = entry.radius * zoom * pixelsPerWorldUnit + 4;
     const bin = `${Math.floor(x / runtime.pickCellPixels)}:${Math.floor(y / runtime.pickCellPixels)}`;
     const contents = runtime.pickGrid.get(bin) ?? [];
     contents.push({ siteId: entry.site.id, x, y, depth: point.z, radiusPixels });

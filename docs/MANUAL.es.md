@@ -14,7 +14,7 @@ Las capturas son de la misma interfaz abierta en un navegador; la ventana instal
 
 ![Pantalla inicial](images/es/01-start.png)
 
-Pulsa **Abrir estructura** y elige un archivo: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, una salida de ORCA o Gaussian (`.out`, `.log`; cada geometría de una optimización es un cuadro), un proyecto guardado (`.avlattice.json`) o un ZIP RO-Crate de Averyn Lattice. Los botones de ejemplo cargan una estructura sin usar archivos tuyos. **ES / EN** cambia el idioma.
+Pulsa **Abrir estructura** y elige un archivo: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, una salida de ORCA o Gaussian (`.out`, `.log`; cada geometría de una optimización es un cuadro), un proyecto guardado (`.avlattice.json`) o un ZIP RO-Crate de Averyn Lattice. Los botones de ejemplo cargan una estructura sin usar archivos tuyos. El botón **English**, arriba a la derecha, cambia el idioma.
 
 Tus archivos no salen del equipo. Un archivo que no se puede leer se rechaza con un mensaje que dice por qué. Lo que conserva y pierde cada formato está en [FORMATS.md](FORMATS.md) (en inglés).
 
@@ -22,19 +22,25 @@ Tus archivos no salen del equipo. Un archivo que no se puede leer se rechaza con
 
 ![Ventana principal](images/es/02-window.png)
 
-Arriba: deshacer y rehacer, **Guardar proyecto** y **Exportar fuente original**. Debajo, el número de átomos, la composición y la celda. A la izquierda está la vista 3D con la lista de sitios atómicos debajo; a la derecha, cuatro pestañas: **Inspeccionar**, **Editar**, **Medir** y **Exportar**.
+- **Menú y barra de herramientas:** abrir, guardar el proyecto, descargar el archivo original, deshacer y rehacer. Atajos: Ctrl+O, Ctrl+S, Ctrl+Z y Ctrl+Y.
+- **Izquierda:** las opciones de la vista y la lista de átomos.
+- **Centro:** la vista 3D con su propia barra. Deja el puntero sobre un icono para ver su nombre.
+- **Derecha:** cuatro pestañas, **Inspeccionar**, **Editar**, **Medir** y **Exportar**.
+- **Abajo:** el número de átomos, la composición, la celda y el átomo seleccionado.
 
 Selecciona un átomo en la vista o en la lista. **Inspeccionar** muestra sus coordenadas (cartesianas y fraccionarias), permite cambiar su elemento o posición y administra las conexiones explícitas.
 
 ## 3. La vista 3D
 
-- **Rotar:** arrastra, o usa los botones ↶ ↷ de la vista.
-- **Mover:** activa **Mover vista** y arrastra.
-- **Acercar:** la barra **Zoom**.
-- **Ajustar:** vuelve al encuadre inicial.
-- **Mirar por:** x, y, z, o los ejes de celda a, b, c.
-- **Representación:** esferas, bolas y varillas, o alambre.
-- **Renderizador:** *3D instanciado (WebGL)* es el normal. *SVG compatible* es una alternativa más simple; los enlaces, poliedros, etiquetas y la imagen PNG necesitan WebGL.
+- **Rotar:** arrastra, o usa los botones de giro.
+- **Mover:** arrastra con el botón derecho o con Mayús, o activa **Mover vista**.
+- **Acercar:** la rueda del ratón o la barra de zoom.
+- **Ajustar y centrar:** vuelve al encuadre inicial.
+- **Mirar por un eje:** los botones x, y, z y, si hay celda, a, b, c. La esquina inferior izquierda muestra hacia dónde apunta cada eje.
+- **Representación:** esferas (radios de van der Waals de Alvarez, 2013), bolas y varillas (tamaños proporcionales al radio covalente), o alambre.
+- **Repetir átomos en las caras:** dibuja también las copias periódicas de los átomos que están en una cara, arista o vértice de la celda. Son solo dibujo: no cuentan como átomos ni se exportan, y al pulsar una se selecciona el átomo original.
+- **Profundidad:** aclara lo que está más lejos.
+- **Renderizador** (en **Imagen y renderizador**): *3D instanciado (WebGL)* es el normal. *SVG compatible* es una alternativa más simple; los enlaces, poliedros, etiquetas, copias en las caras y la imagen PNG necesitan WebGL.
 
 Los colores de los elementos son los tradicionales CPK/Jmol.
 
@@ -48,7 +54,7 @@ Cambian solo el dibujo y la imagen PNG. No se guardan ni se exportan con la estr
 
 ![Poliedros de coordinación](images/es/03-polyhedra.png)
 
-- **Enlaces por distancia** une los átomos separados menos que la suma de sus radios covalentes más 0.4 Å, también a través de los bordes periódicos. Es una ayuda para dibujar, no un cálculo de enlaces químicos.
+- **Enlaces por distancia** une los átomos separados menos que la suma de sus radios covalentes más 0.4 Å, y se activa solo al abrir estructuras de hasta 2000 átomos. En un compuesto no se dibujan los contactos entre metales, salvo que marques **También entre metales**. Si quitas **Repetir átomos en las caras**, los enlaces que cruzan el borde se dibujan como medias varillas. Es una ayuda para dibujar, no un cálculo de enlaces químicos.
 - **Poliedros** dibuja el poliedro de coordinación alrededor de cada metal (también Si, y P, S, As o Se rodeados de O o F) con 4 a 16 vecinos no metálicos, sin contar hidrógenos. Un sitio cuadrado plano aparece como un cuadrado. Revisa que los vecinos sean los que esperas.
 - **Ocultar hidrógenos** los quita solo del dibujo. **Átomos visibles** hace lo mismo con cada uno de los demás elementos; los poliedros se conservan aunque ocultes los átomos de sus vértices.
 - **Poliedros de** (cuando hay varios tipos) elige qué metales llevan poliedro.
@@ -56,9 +62,9 @@ Cambian solo el dibujo y la imagen PNG. No se guardan ni se exportan con la estr
 ![Etiquetas sobre la imagen](images/es/05-labels.png)
 
 - **Distancias y ángulos sobre la imagen:** mide y pulsa **Anotar en la imagen**. El ángulo se dibuja con sus dos lados y un arco.
-- **Nombrar átomo** escribe el nombre del átomo seleccionado; el botón de al lado quita todos.
+- **Nombrar átomo** escribe el nombre del átomo seleccionado; **Quitar nombres** los borra todos.
 - **Guardar ángulo** y **Usar ángulo guardado** repiten la misma vista en otra figura o estructura.
-- **Guardar imagen PNG** crea la imagen de la vista actual, recortada a lo dibujado. **Tamaño** fija su lado largo (1000, 2000 o 4000 px) y **Fondo** puede ser blanco o transparente.
+- **Guardar imagen PNG** crea la imagen de la vista actual, recortada a lo dibujado. En **Imagen y renderizador**, **Tamaño** fija su lado largo (1000, 2000 o 4000 px) y **Fondo** puede ser blanco o transparente.
 
 ## 5. Medir
 

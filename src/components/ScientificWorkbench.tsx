@@ -874,7 +874,6 @@ export function ScientificWorkbench({ language, structure }: { language: Languag
   return (
     <div className="scientific-workbench">
       <header className="workbench-header">
-        <p className="section-kicker">{t.heading}</p>
         <h1>{structure?.name ?? t.heading}</h1>
       </header>
       <StoreRecoveryPanel

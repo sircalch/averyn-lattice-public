@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AtomList } from "./AtomList";
+import { AtomList, ROW_HEIGHT } from "./AtomList";
 
 afterEach(cleanup);
 
@@ -29,7 +29,7 @@ describe("virtualized atom list", () => {
       <AtomList sites={sites} selectedId={undefined} selectedGroupIds={[]} language="en" onSelect={onSelect} onToggleGroupSite={onToggleGroupSite} />,
     );
     const list = getByRole("list", { name: "Atomic sites" });
-    fireEvent.scroll(list, { target: { scrollTop: 32 * 500 } });
+    fireEvent.scroll(list, { target: { scrollTop: ROW_HEIGHT * 500 } });
 
     const row = within(list).getByRole("button", { name: /ATOM-500/ });
     fireEvent.click(row);

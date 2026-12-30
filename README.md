@@ -40,7 +40,7 @@ Then follow the [getting started guide](docs/GUIDE.md). Everything else is in th
 - Microsoft Edge WebView2 (included in Windows 11). If it is missing, the installer downloads it and needs an internet connection.
 - No administrator rights needed.
 
-The installer and uninstaller are in English. The application is in Spanish and English (**ES / EN** button).
+The installer and uninstaller are in English. The application is in Spanish and English (button at the top right).
 
 ## Reporting a problem
 

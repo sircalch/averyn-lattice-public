@@ -357,15 +357,15 @@ export function ProteinComparisonPanel({ language, onBack }: { language: Languag
         <div className="metric-card"><span>{text.rmsd}</span><strong>{fit.rmsdAngstrom.toFixed(3)} Å</strong></div>
       </div>
       <div className="protein-view-grid">
-        <section className="panel protein-view-panel"><div className="panel-heading"><div><span className="section-index">01</span><h2>{text.overlay}</h2></div></div>
+        <section className="panel protein-view-panel"><div className="panel-heading"><div><h2>{text.overlay}</h2></div></div>
           <ProteinOverlay points={points} chainA={chainA.id || "(blank)"} chainB={chainB.id || "(blank)"} selectedIndex={selectedIndex} language={language} /><p className="muted-line protein-method-note">{text.model}</p>
         </section>
-        <section className="panel protein-view-panel"><div className="panel-heading"><div><span className="section-index">02</span><h2>{text.atomCloud}</h2></div></div>
+        <section className="panel protein-view-panel"><div className="panel-heading"><div><h2>{text.atomCloud}</h2></div></div>
           {atomCloud && <Suspense fallback={<p className="muted-line viewport-loading" role="status">{language === "es" ? "Preparando vista atómica…" : "Preparing atom view…"}</p>}>
             <ProteinAtomCloudViewport cloud={atomCloud} selectedAResidueKey={selectedResidue?.a.key} selectedBResidueKey={selectedResidue?.b.key} language={language} />
           </Suspense>}
         </section>
-        <section className="panel protein-view-panel"><div className="panel-heading"><div><span className="section-index">03</span><h2>{text.displacement}</h2></div></div>
+        <section className="panel protein-view-panel"><div className="panel-heading"><div><h2>{text.displacement}</h2></div></div>
           <svg className="protein-displacement-svg" viewBox="0 0 700 390" role="group" aria-label={text.chartDescription}>
             <path d="M48 40V340H668" className="protein-chart-axis" /><line x1="48" y1="50" x2="668" y2="50" className="protein-chart-grid" /><line x1="48" y1="195" x2="668" y2="195" className="protein-chart-grid" /><polyline points={chartLine} className="protein-chart-line" />
           {chartPoints.map((point) => <circle key={`${point.a.key}-${point.b.key}`} ref={(element) => { if (element) chartPointRefs.current.set(point.index, element); else chartPointRefs.current.delete(point.index); }} cx={point.x} cy={point.y} r={point.index === selectedIndex ? 5 : 2.5} className={`protein-chart-point${point.index === selectedIndex ? " protein-chart-point-selected" : ""}`} role="button" tabIndex={point.index === selectedIndex ? 0 : -1} aria-pressed={point.index === selectedIndex} aria-label={`${language === "es" ? "Seleccionar residuo" : "Select residue"} ${formatSourceResidueId(point.a, point.index)} ↔ ${formatSourceResidueId(point.b, point.index)}: ${point.distanceAngstrom.toFixed(3)} Å`} onClick={() => setSelectedResidueIndex(point.index)} onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); const nextIndex = Math.max(0, Math.min(chartPoints.length - 1, point.index + (event.key === "ArrowRight" ? 1 : -1))); setSelectedResidueIndex(nextIndex); chartPointRefs.current.get(nextIndex)?.focus(); } else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedResidueIndex(point.index); } }}><title>{`${formatSourceResidueId(point.a, point.index)} ↔ ${formatSourceResidueId(point.b, point.index)}: ${point.distanceAngstrom.toFixed(3)} Å`}</title></circle>)}
@@ -373,7 +373,7 @@ export function ProteinComparisonPanel({ language, onBack }: { language: Languag
           </svg><p className="muted-line protein-method-note">{text.fitNote}</p>
           {selectedResidue && <p className="protein-selected-residue" role="status" aria-live="polite">{language === "es" ? "Selección" : "Selected"}: A {formatSourceResidueId(selectedResidue.a, selectedIndex)} ({selectedResidue.a.componentId}) ↔ B {formatSourceResidueId(selectedResidue.b, selectedIndex)} ({selectedResidue.b.componentId}) · {selectedResidue.distanceAngstrom.toFixed(3)} Å</p>}
         </section>
-        <section className="panel protein-view-panel"><div className="panel-heading"><div><span className="section-index">04</span><h2>{text.sequence}</h2></div></div>
+        <section className="panel protein-view-panel"><div className="panel-heading"><div><h2>{text.sequence}</h2></div></div>
           <div className="protein-sequence-view" role="group" aria-label={text.sequence}>
             {alignedChunks.map((chunk) => {
               const chunkStart = chunk.offset - 1;
@@ -400,7 +400,7 @@ export function ProteinComparisonPanel({ language, onBack }: { language: Languag
           </div>
           <p className="muted-line protein-method-note">{text.alignNote}</p>
         </section>
-        <section className="panel protein-view-panel"><div className="panel-heading"><div><span className="section-index">05</span><h2>{mapMode === "contacts" ? text.contacts : text.distanceTitle}</h2></div>{mapMode === "contacts" && <label className="protein-cutoff-label">{text.cutoff}<input type="number" min="3" max="20" step="0.5" value={cutoff} onChange={(event) => setCutoff(Math.max(3, Math.min(20, Number(event.target.value) || 8)))} /></label>}</div>
+        <section className="panel protein-view-panel"><div className="panel-heading"><div><h2>{mapMode === "contacts" ? text.contacts : text.distanceTitle}</h2></div>{mapMode === "contacts" && <label className="protein-cutoff-label">{text.cutoff}<input type="number" min="3" max="20" step="0.5" value={cutoff} onChange={(event) => setCutoff(Math.max(3, Math.min(20, Number(event.target.value) || 8)))} /></label>}</div>
           <div className="protein-map-mode" role="group" aria-label={text.mapMode}><button type="button" className={mapMode === "contacts" ? "button button-primary" : "button button-secondary"} aria-pressed={mapMode === "contacts"} onClick={() => setMapMode("contacts")}>{text.contactsMode}</button><button type="button" className={mapMode === "distances" ? "button button-primary" : "button button-secondary"} aria-pressed={mapMode === "distances"} onClick={() => setMapMode("distances")}>{text.distanceMode}</button></div>
           <ContactMap alignment={alignment} cutoff={cutoff} selectedIndex={selectedIndex} mode={mapMode} language={language} text={text} />{mapMode === "contacts" && <p className="muted-line protein-method-note">{text.contactNote}</p>}
         </section>
