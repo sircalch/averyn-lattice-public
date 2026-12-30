@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseMolfile } from "./mol";
+import { parseMolfile, sdfRecordNames } from "./mol";
 import { writeMolfile } from "./molWriter";
 import { parseProject, serializeProject } from "./project";
 import { applyStructureOperation, changeAtomElement, setAtomBondOrder, setAtomConnection, setSiteFormalCharge, translateSites } from "./editing";
@@ -254,10 +254,10 @@ describe("bounded CTfile V2000 molecule support", () => {
     expect(() => setAtomBondOrder(pdb, edge.atomA, edge.atomB, 2)).toThrow(/explicit molecular bond type/i);
   });
 
-  it("fails closed for unsupported V3000, stereo, query bond orders and malformed endpoints", () => {
-    expect(() => parseMolfile(source.replace("V2000", "V3000"), "x.mol")).toThrow(/V3000/i);
-    expect(() => parseMolfile(source.replace("  1  2  1  0", "  1  2  1  1"), "x.mol")).toThrow(/stereo/i);
-    expect(() => parseMolfile(readFileSync("fixtures/synthetic-chiral-wedge-v2000.mol", "utf8"), "synthetic-chiral-wedge-v2000.mol")).toThrow(/stereo information/i);
+  it("opens stereo marks with a notice and fails closed for query bond orders and malformed endpoints", () => {
+    expect(() => parseMolfile(source.replace("V2000", "V3000"), "x.mol")).toThrow(/fewer atom or bond rows/i);
+    const wedged = parseMolfile(readFileSync("fixtures/synthetic-chiral-wedge-v2000.mol", "utf8"), "synthetic-chiral-wedge-v2000.mol");
+    expect(wedged.warnings.join(" ")).toMatch(/stereochemistry marks/i);
     expect(() => parseMolfile(source.replace("  1  2  1  0", "  1  2  5  0"), "x.mol")).toThrow(/query bond/i);
     expect(() => parseMolfile(source.replace("  1  2  1  0", "  1  9  1  0"), "x.mol")).toThrow(/endpoint/i);
     const atomRows = source.split("\n");
@@ -267,11 +267,14 @@ describe("bounded CTfile V2000 molecule support", () => {
     expect(() => parseMolfile(readFileSync("fixtures/synthetic-m-rad-doublet-v2000.mol", "utf8"), "synthetic-m-rad-doublet-v2000.mol")).toThrow(/M RAD/i);
   });
 
-  it("loads only the first SDF record with a visible warning and refuses untyped-bond export", () => {
-    const sdf = `${source}$$$$\nsecond molecule omitted\n$$$$\n`;
+  it("opens the chosen SDF record, says how many there are and refuses untyped-bond export", () => {
+    const sdf = `${source}$$$$\nsecond, not readable\n$$$$\n${source.replace(/^.*/, "third")}$$$$\n`;
+    expect(sdfRecordNames(sdf).slice(1)).toEqual(["second, not readable", "third"]);
+    expect(parseMolfile(sdf, "pair.sdf", "sdf", 2)).toMatchObject({ name: "third", metadata: { record: "3", recordCount: "3" } });
+    expect(() => parseMolfile(sdf, "pair.sdf", "sdf", 1)).toThrow(/too short/i);
     const first = parseMolfile(sdf, "pair.sdf", "sdf");
     expect(first.sites).toHaveLength(4);
-    expect(first.warnings.some((warning) => warning.includes("Only the first SDF molecule"))).toBe(true);
+    expect(first.warnings.some((warning) => warning === "The file has 3 molecules; number 1 is shown.")).toBe(true);
     const pdb = readFileSync("fixtures/pdb-water.pdb", "utf8");
     expect(() => writeMolfile(parsePdb(pdb), "mol")).toThrow(/explicit bond order/i);
   });
@@ -282,5 +285,23 @@ describe("bounded CTfile V2000 molecule support", () => {
     expect(writeMolfile(isolated).losses.join(" ")).toMatch(/No bonds are inferred/i);
     const oversized = { ...molecule, sites: molecule.sites.map((site, index) => index === 0 ? { ...site, position: [100_000, 0, 0] as const } : site) };
     expect(() => writeMolfile(oversized)).toThrow(/field width/i);
+  });
+});
+
+describe("V3000 molecules", () => {
+  const v3000 = (atoms: readonly string[], bonds: readonly string[], more = "") => `name\n  test\n\n  0  0  0     0  0            999 V3000\nM  V30 BEGIN CTAB\nM  V30 COUNTS ${atoms.length} ${bonds.length} 0 0 0\nM  V30 BEGIN ATOM\n${atoms.map((row) => `M  V30 ${row}\n`).join("")}M  V30 END ATOM\nM  V30 BEGIN BOND\n${bonds.map((row) => `M  V30 ${row}\n`).join("")}M  V30 END BOND\n${more}M  V30 END CTAB\nM  END\n`;
+  it("reads atoms with any numbering, continued rows, charges, isotopes and coordination bonds", () => {
+    const molecule = parseMolfile(v3000(["10 Cu 0 0 0 0 CHG=2", "7 N 0 0 -\nM  V30 2.0 0 MASS=15 CFG=1", "3 D 0 1 2 0"], ["1 9 7 10", "2 1 7 3 CFG=1"]), "x.mol");
+    expect(molecule.sites.map(({ element, position, formalCharge, isotopeMassNumber }) => [element, position, formalCharge, isotopeMassNumber])).toEqual([["Cu", [0, 0, 0], 2, undefined], ["N", [0, 0, 2], undefined, 15], ["H", [0, 1, 2], undefined, 2]]);
+    expect(molecule.connections).toEqual([{ atomA: "mol:1", atomB: "mol:2" }, { atomA: "mol:2", atomB: "mol:3", bondOrder: 1 }]);
+    expect(molecule.metadata.sourceFormat).toBe("MOL V3000");
+    expect(molecule.warnings.filter((text) => /stereochemistry marks|Coordination bonds/.test(text))).toHaveLength(2);
+  });
+  it("refuses radicals, query atoms, bonds to several atoms and missing rows", () => {
+    expect(() => parseMolfile(v3000(["1 C 0 0 0 0 RAD=2"], []), "x.mol")).toThrow(/radical/i);
+    expect(() => parseMolfile(v3000(["1 * 0 0 0 0"], []), "x.mol")).toThrow(/unsupported element/i);
+    expect(() => parseMolfile(v3000(["1 Fe 0 0 0 0", "2 C 0 0 2 0"], ["1 9 1 2 ENDPTS=(2 1 2) ATTACH=ALL"]), "x.mol")).toThrow(/several atoms at once/i);
+    expect(() => parseMolfile(v3000(["1 C 0 0 0 0"], []).replace("COUNTS 1", "COUNTS 2"), "x.mol")).toThrow(/fewer atom/i);
+    expect(() => parseMolfile(v3000(["1 C 0 x 0 0"], []), "x.mol")).toThrow(/coordinate is invalid on line 8/);
   });
 });

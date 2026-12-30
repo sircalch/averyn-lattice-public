@@ -14,7 +14,11 @@ The screenshots were taken from the same interface running in a browser; the ins
 
 ![Start screen](images/en/01-start.png)
 
-Click **Open structure** and choose a file: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, an ORCA or Gaussian output (`.out`, `.log`; every geometry of an optimization becomes a frame), a density or orbital grid (`.cube`, or VASP `CHGCAR`, `LOCPOT` and similar), a saved project (`.avlattice.json`) or an Averyn Lattice RO-Crate ZIP. The example buttons load a structure without any file of yours. The **Español** button, at the top right, changes the language.
+Click **Open structure** and choose a file: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF, an ORCA or Gaussian output (`.out`, `.log`; every geometry of an optimization becomes a frame), a density or orbital grid (`.cube`, or VASP `CHGCAR`, `LOCPOT` and similar), a saved project (`.avlattice.json`) or an Averyn Lattice RO-Crate ZIP. The example buttons load a structure without any file of yours. The **Español** button, at the top right, changes the language.
+
+Structure files compressed with gzip (`.gz`) also open. If an SDF has several molecules, or a CIF several structures, choose which one to see in the list above the view.
+
+![Molecule selector of an SDF](images/en/13-records.png)
 
 Files stay on your computer. A file that cannot be read is refused with a message that says why. What each format keeps and loses is listed in [FORMATS.md](FORMATS.md).
 
@@ -160,5 +164,6 @@ If you close without saving, the program may offer **Restore draft** next time. 
 ## 9. Limits
 
 - Files up to 4 MiB (64 MiB for ORCA and Gaussian outputs; 128 MiB and 12 million values for grids) and structures up to 5,000 atoms.
-- Alternate conformations in PDBx/mmCIF are not handled; such files are refused.
+- If a protein has alternate positions, only the most occupied conformation of each residue is shown.
+- The stereochemistry of a MOL/SDF (wedges) is not shown or exported; radicals, and metallocenes bonded to a whole ring, are refused.
 - Beta software without independent scientific validation. What has been compared with ASE is in [validation/RESULTS.md](../validation/RESULTS.md).

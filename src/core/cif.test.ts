@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseCif } from "./cif";
+import { cifRecordNames, parseCif } from "./cif";
 const cif = readFileSync("fixtures/cod-9008678.cif", "utf8");
 const extxyz = readFileSync("fixtures/halite.extxyz", "utf8");
 const proteinWithAltloc = readFileSync("fixtures/1A3N.cif", "utf8");
@@ -28,7 +28,8 @@ describe("COD halite reference", () => {
 
   it("rejects malformed/truncated inputs instead of inventing sites", () => {
     expect(() => parseCif(cif.replace("Na 0.00000 0.00000 0.00000", "Na nan 0.00000 0.00000"))).toThrow();
-    expect(() => parseCif(cif + "\ndata_second\n")).toThrow(/one CIF data block/i);
+    // A block without atoms, as in files for publication, is ignored.
+    expect(parseCif(`${cif}\ndata_second\n`).metadata.record).toBeUndefined();
     expect(() => parseCif(cif.replace("Cl 0.50000 0.50000 0.50000", "Cl 0.50000 0.50000"))).toThrow();
   });
 });
@@ -81,8 +82,11 @@ HETATM 3 FE FE FE HEM HEM B B 2 2 -2 8 9 1 . 1
 `;
 
 describe("PDBx/mmCIF macromolecular coordinates", () => {
-  it("fails closed on real alternate conformations in PDB entry 1A3N", () => {
-    expect(() => parseCif(proteinWithAltloc, "1A3N.cif")).toThrow(/alternate atom conformations/i);
+  it("shows one conformation per residue of PDB entry 1A3N", () => {
+    const protein = parseCif(proteinWithAltloc, "1A3N.cif");
+    const names = protein.sites.map(({ residue }) => [residue?.authAsymId, residue?.authSeqId, residue?.insertionCode, residue?.labelAsymId, residue?.authAtomId].join(" "));
+    expect(new Set(names).size).toBe(names.length);
+    expect(protein.warnings.join(" ")).toMatch(/alternate positions; the most occupied/);
   });
 
   it("uses the declared Cartesian transform, cell aliases, and residue-aware labels", () => {
@@ -117,9 +121,14 @@ describe("PDBx/mmCIF macromolecular coordinates", () => {
     expect(parsed.warnings.join(" ")).toMatch(/only model 1 is displayed/i);
   });
 
-  it("fails closed on alternate atom conformations", () => {
-    const alternate = mmcifHeader.replace("ATOM 1 C CA CA ALA ALA A A 1 1 2 3 4 1 . 1", "ATOM 1 C CA CA ALA ALA A A 1 1 2 3 4 1 A 1");
-    expect(() => parseCif(alternate)).toThrow(/alternate atom conformations/i);
+  it("chooses the most occupied position of an atom and leaves out unknown elements", () => {
+    const row = "ATOM 1 C CA CA ALA ALA A A 1 1 2 3 4 1 . 1";
+    const alternate = mmcifHeader.replace(row, "ATOM 1 C CA CA ALA ALA A A 1 1 2 3 4 0.4 A 1\nATOM 9 C CA CA ALA ALA A A 1 1 2 3 5 0.6 B 1\nHETATM 8 X UNK UNK UNX UNX C C 7 7 1 1 1 1 . 1");
+    const { sites, warnings } = parseCif(alternate);
+    expect(sites).toHaveLength(3);
+    expect(sites[0]!.position[2]).toBeCloseTo(5, 10);
+    expect(sites[0]!.residue?.alternateLocation).toBe("B");
+    expect(warnings.join(" ")).toMatch(/\(1 atoms left out\).*1 atoms of unknown element/);
   });
 
   it("fails closed on a partially declared Cartesian transform", () => {
@@ -231,5 +240,16 @@ describe("symmetry from the space group when no operators are listed", () => {
   it("keeps listed operators above the name, also when there is only one", () => {
     expect(parseCif(file("_symmetry_space_group_name_H-M 'F m -3 m'\n_symmetry_equiv_pos_as_xyz 'x,y,z'", "Cu1 Cu 0 0 0")).sites).toHaveLength(1);
     expect(parseCif(file("_symmetry_space_group_name_H-M 'P 1'", "Cu1 Cu 0 0 0")).warnings).toEqual([]);
+  });
+});
+
+describe("CIF with several structures", () => {
+  const block = (name: string, element: string) => `data_${name}\n_cell_length_a 4\n_cell_length_b 4\n_cell_length_c 4\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_atom_site_label\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n${element}1 0 0 0\n`;
+  const text = `data_global\n_journal_year 2026\n${block("one", "Zz")}${block("two", "Cu")}${block("three", "Ag")}`;
+  it("lists the blocks with atoms and opens the first that can be read, or the chosen one", () => {
+    expect(cifRecordNames(text)).toEqual(["one", "two", "three"]);
+    expect(parseCif(text, "x.cif")).toMatchObject({ name: "two", metadata: { record: "2", recordCount: "3" }, sites: [{ element: "Cu" }] });
+    expect(parseCif(text, "x.cif", 2).sites[0]!.element).toBe("Ag");
+    expect(() => parseCif(text, "x.cif", 0)).toThrow(/unsupported element/);
   });
 });

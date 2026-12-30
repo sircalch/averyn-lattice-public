@@ -1,5 +1,19 @@
 # Validation results (2026-12-26)
 
+## Molecules, alternate positions and files with several structures (2026-12-30, not released)
+
+**MOL/SDF**: 446 molecules read with the same elements, charges, isotopes, bonds and coordinates as RDKit 2026.03.5: the 200
+NCI molecules distributed with RDKit in their original file and rewritten as V3000, and 23 drawings and 3D models with
+stereochemistry, charges, isotopes and coordination bonds, in V2000 and V3000.
+
+**Proteins**: RCSB entries read as mmCIF, as PDB, and as PDB without element columns (75 files, 152,016 atoms) give the
+atoms that an independent script selects with gemmi 0.7.5, within 2.6e-3 Å; 21 of the files have alternate positions.
+
+**CIF with several structures**: 20 files made by joining the 200 COD files ten at a time give the same atoms as each file
+read on its own.
+
+Not covered: files written by ChemDraw or by the CCDC.
+
 ## Input files for calculations (2026-12-30, not released)
 
 **ORCA 6.1.1**: the 20 inputs of `inputs.mjs` (molecules of two and three atoms: every task, a radical, an anion, two
@@ -203,6 +217,9 @@ node validation/real.mjs lattice.json cod rcsb      # folders with downloaded .c
 python validation/compare_real.py lattice.json results.json
 node validation/symmetry.mjs out-symmetry cod
 python validation/compare_symmetry.py out-symmetry
+python validation/compare_readers.py generate readers fixtures rcsb
+node validation/readers.mjs readers
+python validation/compare_readers.py compare readers
 node validation/inputs.mjs inputs cod
 python validation/compare_inputs.py inputs C:/ORCA_6.1.1/orca.exe
 python validation/compare_found_symmetry.py generate powder.json cases.json      # after powder.mjs

@@ -96,14 +96,24 @@ describe("bounded fixed-column PDB parser", () => {
     expect(structure.warnings.join(" ")).toMatch(/SEQRES polymer sequence/i);
   });
 
-  it("fails closed for alternate conformers, missing element symbols, and invalid occupancies", () => {
+  it("reads alternate positions and missing element symbols, and rejects invalid occupancies", () => {
     const atom = pdb.split("\n").find((line) => line.startsWith("HETATM"))!;
     const alternate = pdb.replace(atom, `${atom.slice(0, 16)}A${atom.slice(17)}`);
     const noElement = pdb.replace(atom, `${atom.slice(0, 76)}  ${atom.slice(78)}`);
     const badOccupancy = pdb.replace(atom, `${atom.slice(0, 54)} 1.20${atom.slice(60)}`);
-    expect(() => parsePdb(alternate)).toThrow(/alternate location/i);
-    expect(() => parsePdb(noElement)).toThrow(/element symbol/i);
+    expect(parsePdb(alternate).sites[0]!.residue?.alternateLocation).toBe("A");
+    expect(parsePdb(noElement).sites.map((site) => site.element)).toEqual(parsePdb(pdb).sites.map((site) => site.element));
+    expect(parsePdb(noElement).warnings.join(" ")).toMatch(/deduced from the atom names/);
     expect(() => parsePdb(badOccupancy)).toThrow(/occupancy must be between 0 and 1/i);
+  });
+
+  it("tells calcium from an alpha carbon when the element columns are missing", () => {
+    const row = (record: string, name: string, residue: string) => `${record.padEnd(6)}    1 ${name} ${residue} A   1       1.000   2.000   3.000  1.00  0.00`;
+    const elements = [["ATOM", " CA ", "ALA"], ["HETATM", "CA  ", " CA"], ["ATOM", "HG11", "VAL"], ["HETATM", "FE  ", "HEM"], ["ATOM", "CA  ", "GLY"], ["HETATM", "1H5'", "LIG"], ["ATOM", " D1 ", "ARG"]]
+      .map(([record, name, residue]) => parsePdb(`${row(record!, name!, residue!)}\nEND\n`).sites[0]!.element);
+    expect(elements).toEqual(["C", "Ca", "H", "Fe", "C", "H", "H"]);
+    // The wwPDB names unknown atoms UNK in the residue UNX: not uranium.
+    expect(parsePdb(`${row("ATOM", " CA ", "ALA")}\n${row("HETATM", "UNK ", "UNX")}\nEND\n`).sites).toHaveLength(1);
   });
 
   it("rejects malformed or absent coordinate records", () => {

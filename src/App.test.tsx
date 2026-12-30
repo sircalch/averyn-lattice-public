@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -50,11 +51,13 @@ describe("local structure editing workflow", () => {
     expect(panelRegion.hidden).toBe(false);
   });
 
-  it("explains that compressed CIF files must be decompressed first", async () => {
+  it("opens a compressed structure as the file inside it", async () => {
     render(<App />);
     const input = screen.getByLabelText("Abrir estructura");
-    fireEvent.change(input, { target: { files: [new File(["not-decoded"], "3WTG.cif.gz")] } });
-    expect(await screen.findByText(/Los archivos \.cif\.gz comprimidos no se pueden abrir todavía/i)).toBeTruthy();
+    fireEvent.change(input, { target: { files: [new File([new Uint8Array(gzipSync("2\nhf\nH 0 0 0\nF 0 0 0.92\n"))], "hf.xyz.gz")] } });
+    await waitFor(() => expect(document.title + document.body.textContent).toContain("hf.xyz"));
+    fireEvent.change(screen.getByLabelText("Abrir estructura"), { target: { files: [new File(["not gzip"], "bad.cif.gz")] } });
+    expect(await screen.findByText(/No se pudo descomprimir el archivo gzip/)).toBeTruthy();
   });
 
   it("loads the four-site Cu₄ ASE/EMT fixture directly and preserves the original source bytes", async () => {

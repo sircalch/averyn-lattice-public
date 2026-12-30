@@ -32,6 +32,7 @@ import { parseVibrations, vibrationsFit, type Vibrations } from "./core/vibratio
 import type { VibrationView } from "./components/VibrationPanel";
 import { MAX_QC_OUTPUT_BYTES, parseQcOutput } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
+import { RecordSelector } from "./components/RecordSelector";
 import { EnergyPlot } from "./components/EnergyPlot";
 import { isVolumetricFilename, MAX_GRID_FILE_BYTES, parseVolumetric, type VolumetricFile } from "./core/volumetric";
 import { overlappingAtoms } from "./core/bonds";
@@ -44,6 +45,7 @@ import copperReferenceFixtureText from "../fixtures/fcc-cu.extxyz?raw";
 import copperDisplacedFixtureText from "../fixtures/fcc-cu-displaced.extxyz?raw";
 import siliconDiamondFixtureText from "../fixtures/si-diamond-primitive.extxyz?raw";
 import "./styles/app.css";
+import { decompressGzip } from "./core/gzip";
 import { errorMessage } from "./core/errorMessage";
 import { BrandMark } from "./components/BrandMark";
 import { Icon } from "./components/Icon";
@@ -125,12 +127,12 @@ const copy = {
     exportMol: "Exportar molécula MOL/SDF", exportMolNote: "V2000 conserva coordenadas, elementos, cargas formales, órdenes de enlace explícitos, números de masa isotópica y consultas H0–H4 como restricciones de búsqueda; no agrega ni cuenta hidrógenos. SDF conserva sus campos de datos; MOL no los representa. Ambos omiten celda y estereoquímica; nunca se infieren enlaces.", sdfProperties: "Propiedades SDF", sdfPropertiesNote: "Campos del archivo de origen, mostrados como datos informativos; no se usan como parámetros de cálculo.", emptySdfProperty: "(campo vacío)",
     exportReviewTitle: "Revisa los datos que omitirá el archivo derivado", exportReviewIntro: "El archivo {filename} representa la estructura editada y no conserva todos los datos del archivo original. Revisa las pérdidas antes de descargarlo.", exportReviewCancel: "Cancelar", exportReviewContinue: "Descargar archivo derivado",
     exportLossBase: "V2000 solo escribe coordenadas atómicas, elementos, órdenes de enlace explícitos (1–4), cargas formales, números de masa isotópica explícitos y consultas H-count; omite etiquetas, estereoquímica, metadatos y anotaciones de origen.", exportLossSdfProperties: "Las propiedades de datos SDF se omiten al exportar a MOL; expórtalo como SDF o conserva el proyecto nativo para mantenerlas.", exportLossAtomOnly: "No se infieren enlaces; esta exportación contiene una tabla de conexión sin enlaces moleculares explícitos.", exportLossCell: "La celda unitaria y la periodicidad no se representan en MOL/SDF.",
-    supported: "CIF · XYZ · extended XYZ · POSCAR · PDB · MOL/SDF V2000 · salidas de ORCA y Gaussian · CUBE · CHGCAR · paquete RO-Crate ZIP v1", local: "El archivo permanece en este dispositivo. No se carga a ningún servidor.", compressedCif: "Los archivos .cif.gz comprimidos no se pueden abrir todavía. Descomprímelo y selecciona el archivo .cif.", unsupportedFile: "Selecciona un .cif, .xyz, .extxyz, paquete RO-Crate ZIP v1 de Averyn Lattice, .pdb, .mol, .sdf, POSCAR o CONTCAR.",
-    welcomeTitle: "Inspecciona una estructura", welcomeBody: "Abre un CIF, XYZ, POSCAR, PDB o MOL/SDF V2000 para revisar y editar estructuras atómicas. Los cambios se registran en esta sesión.",
+    supported: "CIF · XYZ · extended XYZ · POSCAR · PDB · MOL/SDF · salidas de ORCA y Gaussian · CUBE · CHGCAR · paquete RO-Crate ZIP v1", local: "El archivo permanece en este dispositivo. No se carga a ningún servidor.", unsupportedFile: "Selecciona un .cif, .xyz, .extxyz, paquete RO-Crate ZIP v1 de Averyn Lattice, .pdb, .mol, .sdf, POSCAR o CONTCAR.",
+    welcomeTitle: "Inspecciona una estructura", welcomeBody: "Abre un CIF, XYZ, POSCAR, PDB o MOL/SDF para revisar y editar estructuras atómicas. Los cambios se registran en esta sesión.",
     atoms: "Átomos", cell: "Celda unitaria", composition: "Composición", molecularExplicitSites: "Sitios explícitos", site: "Sitio seleccionado", isotope: "isótopo", hydrogenCountQuery: "Consulta H-count de CTfile", hydrogenCountQueryNote: "H0 excluye H implícitos; H1–H4 requieren al menos ese número además de los H dibujados. No se agregan átomos.", implicitHydrogenEstimate: "H implícitos estimados", implicitHydrogenNotInferred: "no inferidos", implicitHydrogenEstimateNote: "Solo para H/C/N/O/F neutros conectados con todos sus enlaces tipados simples, dobles o triples. No agrega sitios atómicos ni se usa en cálculos.", coordinates: "Coordenadas cartesianas (Å)", fractional: "Fraccionales", noCell: "El archivo no declara celda periódica.", warnings: "Notas del lector", noWarnings: "No se generaron advertencias.",
     element: "Elemento", addAtomTitle: "Añadir átomo", deleteAtom: "Eliminar átomo", editLimits: "Las ediciones de coordenadas no comprueban colisiones ni estabilidad química. Los cambios de enlace molecular aplican solo una comprobación limitada de valencia explícita.",
     supercell: "Supercelda", supercellNeedsCell: "Requiere una celda totalmente periódica.", supercellNote: "Expansión geométrica por vectores de red; no calcula energía ni estabilidad.", slab: "Superficies", slabNote: "Construcción geométrica por índices Miller; no optimiza ni determina estabilidad.",
-    cellLength: "Parámetros de celda (Å / °)", volume: "Volumen", spaceGroup: "Grupo espacial", formula: "Fórmula declarada", source: "Fuente", noSite: "Selecciona un átomo en la vista o en la lista.", error: "Error", stereoImportRejected: "La molécula contiene estereoquímica CTfile que esta versión no modela. Se rechazó la importación para no perder esa configuración.", radicalImportRejected: "La molécula contiene un estado radical CTfile que esta versión no modela. Se rechazó la importación para no perder esa información.", emptyList: "No hay estructura cargada.", readOnly: "Lectura + edición", noBonds: "Los enlaces por distancia son opcionales y solo visuales; no se calculan enlaces químicos. El radio de esfera y el color son convenciones visuales, no magnitudes calculadas. Los cambios son temporales; exportar la fuente original no los incluye.",
+    cellLength: "Parámetros de celda (Å / °)", volume: "Volumen", spaceGroup: "Grupo espacial", formula: "Fórmula declarada", source: "Fuente", noSite: "Selecciona un átomo en la vista o en la lista.", error: "Error", emptyList: "No hay estructura cargada.", readOnly: "Lectura + edición", noBonds: "Los enlaces por distancia son opcionales y solo visuales; no se calculan enlaces químicos. El radio de esfera y el color son convenciones visuales, no magnitudes calculadas. Los cambios son temporales; exportar la fuente original no los incluye.",
   },
   en: {
     eyebrow: "LOCAL MATERIALS MODELING", app: "Averyn Lattice",
@@ -139,12 +141,12 @@ const copy = {
     exportMol: "Export molecule MOL/SDF", exportMolNote: "V2000 retains coordinates, elements, formal charges, explicit bond orders, isotope mass numbers, and H0–H4 constraints as search queries; it does not add or count hydrogen atoms. SDF retains its data fields; MOL cannot represent them. Both omit the unit cell and stereochemistry; bonds are never inferred.", sdfProperties: "SDF properties", sdfPropertiesNote: "Fields from the source file, shown as descriptive data; they are not used as calculation parameters.", emptySdfProperty: "(empty field)",
     exportReviewTitle: "Review data omitted by the derived file", exportReviewIntro: "The {filename} file represents the edited structure and does not preserve every detail from the original file. Review the losses before downloading.", exportReviewCancel: "Cancel", exportReviewContinue: "Download derived file",
     exportLossBase: "Only V2000 atom coordinates, elements, explicit bond orders (1–4), formal charges, isotope mass numbers, and H-count query constraints are written; labels, stereochemistry, metadata, and source annotations are omitted.", exportLossSdfProperties: "SDF data properties are omitted from MOL output; export as SDF or retain the native project to preserve them.", exportLossAtomOnly: "No bonds are inferred; this export contains an atom-only connection table without explicit molecular bonds.", exportLossCell: "Unit cell and periodicity are not represented in MOL/SDF.",
-    supported: "CIF · XYZ · extended XYZ · POSCAR · PDB · MOL/SDF V2000 · ORCA and Gaussian outputs · CUBE · CHGCAR · Averyn Lattice RO-Crate ZIP v1", local: "The file stays on this device. It is not uploaded to a server.", compressedCif: "Compressed .cif.gz files are not supported yet. Decompress the file, then select the .cif.", unsupportedFile: "Choose a .cif, .xyz, .extxyz, Averyn Lattice RO-Crate ZIP v1, .pdb, .mol, .sdf, POSCAR, or CONTCAR file.",
-    welcomeTitle: "Inspect a structure", welcomeBody: "Open a CIF, XYZ, POSCAR, PDB, or MOL/SDF V2000 file to inspect and edit atomic structures. Changes are tracked in this session.",
+    supported: "CIF · XYZ · extended XYZ · POSCAR · PDB · MOL/SDF · ORCA and Gaussian outputs · CUBE · CHGCAR · Averyn Lattice RO-Crate ZIP v1", local: "The file stays on this device. It is not uploaded to a server.", unsupportedFile: "Choose a .cif, .xyz, .extxyz, Averyn Lattice RO-Crate ZIP v1, .pdb, .mol, .sdf, POSCAR, or CONTCAR file.",
+    welcomeTitle: "Inspect a structure", welcomeBody: "Open a CIF, XYZ, POSCAR, PDB, or MOL/SDF file to inspect and edit atomic structures. Changes are tracked in this session.",
     atoms: "Atoms", cell: "Unit cell", composition: "Composition", molecularExplicitSites: "Explicit sites", site: "Selected site", isotope: "isotope", hydrogenCountQuery: "CTfile H-count query", hydrogenCountQueryNote: "H0 excludes implicit H; H1–H4 require at least that many H atoms beyond explicitly drawn H. No atoms are added.", implicitHydrogenEstimate: "Estimated implicit H", implicitHydrogenNotInferred: "not inferred", implicitHydrogenEstimateNote: "Only for connected neutral H/C/N/O/F atoms whose local bonds are all explicitly single, double, or triple. It does not add atom sites or enter calculations.", coordinates: "Cartesian coordinates (Å)", fractional: "Fractional", noCell: "The file declares no periodic cell.", warnings: "Reader notes", noWarnings: "No warnings were generated.",
     element: "Element", addAtomTitle: "Add atom", deleteAtom: "Delete atom", editLimits: "Coordinate edits do not check collisions or chemical stability. Molecular bond edits apply only a bounded explicit-valence check.",
     supercell: "Supercell", supercellNeedsCell: "Requires a fully periodic unit cell.", supercellNote: "Geometric expansion along lattice vectors; no energy or stability is calculated.", slab: "Surfaces", slabNote: "Geometric construction from Miller indices; no relaxation or stability is evaluated.",
-    cellLength: "Cell parameters (Å / °)", volume: "Volume", spaceGroup: "Space group", formula: "Declared formula", source: "Source", noSite: "Select an atom in the view or list.", error: "Error", stereoImportRejected: "The molecule contains CTfile stereochemistry that this version does not model. Import was rejected to avoid losing that configuration.", radicalImportRejected: "The molecule contains a CTfile radical state that this version does not model. Import was rejected to avoid losing that information.", emptyList: "No structure loaded.", readOnly: "Inspect + edit", noBonds: "Bonds by distance are optional and visual only; chemical bonding is not calculated. Sphere size and color are display conventions, not calculated quantities. Edits are session-only; exporting the original source does not include them.",
+    cellLength: "Cell parameters (Å / °)", volume: "Volume", spaceGroup: "Space group", formula: "Declared formula", source: "Source", noSite: "Select an atom in the view or list.", error: "Error", emptyList: "No structure loaded.", readOnly: "Inspect + edit", noBonds: "Bonds by distance are optional and visual only; chemical bonding is not calculated. Sphere size and color are display conventions, not calculated quantities. Edits are session-only; exporting the original source does not include them.",
   },
 } as const;
 
@@ -401,16 +403,17 @@ export default function App() {
     if (pendingDraft && !structure && !window.confirm(copy[language].draftOpenOther)) return;
     setError(undefined);
     try {
-      if (file.name.toLowerCase().endsWith(".cif.gz")) {
-        throw new StructureInputError(copy[language].compressedCif);
-      }
+      // A compressed structure is opened as the file inside it.
+      const compressed = /\.gz$/i.test(file.name);
+      const filename = compressed ? file.name.slice(0, -3) : file.name;
+      if (compressed && !/\.(cif|mmcif|pdb|ent|xyz|extxyz|mol|sdf|poscar|contcar|vasp)$/i.test(filename)) throw new StructureInputError(copy[language].unsupportedFile);
       const isProject = file.name.toLowerCase().endsWith(".avlattice.json");
       const isHandoffPackage = file.name.toLowerCase().endsWith(".zip");
       const isOutput = /\.(out|log)$/i.test(file.name);
       const isGrid = isVolumetricFilename(file.name);
       const maxFileSize = isGrid ? MAX_GRID_FILE_BYTES : isProject ? 12 * 1024 * 1024 : isHandoffPackage ? MAX_HANDOFF_ARCHIVE_BYTES : isOutput ? MAX_QC_OUTPUT_BYTES : 4 * 1024 * 1024;
       if (file.size > maxFileSize) throw new StructureInputError("File exceeds the supported size limit.");
-      const sourceBytes = new Uint8Array(await file.arrayBuffer());
+      const sourceBytes = compressed ? await decompressGzip(await file.arrayBuffer(), 4 * 1024 * 1024) : new Uint8Array(await file.arrayBuffer());
       if (isProject) {
         const sourceText = new TextDecoder("utf-8", { fatal: true }).decode(sourceBytes);
         const loaded = parseProject(sourceText);
@@ -453,14 +456,14 @@ export default function App() {
       // Program outputs may hold stray non-UTF-8 bytes; only their coordinates are read.
       const sourceText = new TextDecoder("utf-8", { fatal: !isOutput }).decode(sourceBytes);
       if (!isOutput) ensureInputSize(sourceText);
-      const extension = file.name.split(".").pop()?.toLowerCase();
+      const extension = filename.split(".").pop()?.toLowerCase();
       let parsed: StructureData;
-      if (isOutput) parsed = parseQcOutput(sourceText, file.name);
-      else if (extension === "cif") parsed = parseCif(sourceText, file.name);
-      else if (extension === "xyz" || extension === "extxyz") parsed = parseXyz(sourceText, file.name);
-      else if (extension === "poscar" || extension === "contcar" || file.name.toLowerCase() === "poscar" || file.name.toLowerCase() === "contcar") parsed = parsePoscar(sourceText, file.name);
-      else if (extension === "pdb" || extension === "ent") parsed = parsePdb(sourceText, file.name);
-      else if (extension === "mol" || extension === "sdf") parsed = parseMolfile(sourceText, file.name, extension);
+      if (isOutput) parsed = parseQcOutput(sourceText, filename);
+      else if (extension === "cif" || extension === "mmcif") parsed = parseCif(sourceText, filename);
+      else if (extension === "xyz" || extension === "extxyz") parsed = parseXyz(sourceText, filename);
+      else if (extension === "poscar" || extension === "contcar" || extension === "vasp" || /^(poscar|contcar)(?![a-z])/i.test(filename)) parsed = parsePoscar(sourceText, filename);
+      else if (extension === "pdb" || extension === "ent") parsed = parsePdb(sourceText, filename);
+      else if (extension === "mol" || extension === "sdf") parsed = parseMolfile(sourceText, filename, extension);
       else throw new StructureInputError(copy[language].unsupportedFile);
       // An output is replaced by the geometries read from it, so its bytes are not the source.
       if (!isOutput) parsed = { ...parsed, sourceBytesBase64: bytesToBase64(sourceBytes) };
@@ -473,6 +476,19 @@ export default function App() {
     } catch (caught) {
       const message = errorMessage(caught, "Unknown file error.");
       setError(message);
+    }
+  };
+
+  const showRecord = (record: number) => {
+    if (!structure || structure.operations?.length) return;
+    try {
+      const { sourceText, filename, format } = structure;
+      const next = format === "cif" ? parseCif(sourceText, filename, record) : parseMolfile(sourceText, filename, "sdf", record);
+      if (next.sites.length > MAX_RENDER_SITES) throw new StructureInputError("Structure exceeds the 5,000-site viewport limit.");
+      openParsed({ ...next, ...(structure.sourceBytesBase64 ? { sourceBytesBase64: structure.sourceBytesBase64 } : {}) });
+      setError(undefined);
+    } catch (caught) {
+      setError(errorMessage(caught, "Unknown file error."));
     }
   };
 
@@ -1057,6 +1073,7 @@ export default function App() {
               </div> : <p className="option-note">{es ? "Marca átomos para trasladarlos, rotarlos o duplicarlos juntos." : "Check atoms to translate, rotate or duplicate them together."}</p>}
             </section>
             <section className="main-column">
+              {structure.metadata.recordCount && (structure.format === "sdf" || structure.format === "cif") ? <RecordSelector structure={structure} language={language} onChange={showRecord} /> : null}
               {structure.metadata.xyzFrameCount ? <FrameSelector frame={Number(structure.metadata.xyzFrame) - 1} count={Number(structure.metadata.xyzFrameCount)} locked={Boolean(structure.operations?.length)} language={language} onChange={showFrame} /> : null}
               <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando vista estructural…" : "Preparing structure view…"}</div>}>
                 {overlaps.length ? <p className="overlap-warning" role="alert"><strong>{es

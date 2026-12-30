@@ -5,7 +5,7 @@ import { localizeStructureError, localizeStructureWarning } from "./structureMes
 import { STRUCTURE_MESSAGES_ES, STRUCTURE_WARNINGS_ES } from "./structureMessagesEs";
 
 /** Files whose messages are shown by the viewer and the protein comparison. The calculation panels have their own table. */
-const FILES = ["App.tsx", "components/ProteinComparisonPanel.tsx", ...["cif", "cifWriter", "draftStorage", "editing", "gzip", "handoff", "measurements", "mol", "molWriter", "molecularHydrogens", "pdb", "poscar",
+const FILES = ["App.tsx", "components/ProteinComparisonPanel.tsx", ...["cif", "cifWriter", "conformers", "draftStorage", "editing", "gzip", "handoff", "measurements", "mol", "molV3000", "molWriter", "molecularHydrogens", "pdb", "poscar",
   "poscarWriter", "project", "protein", "proteinAtoms", "proteinContacts", "qcOutput", "sourceIntegrity", "spaceGroup", "structure", "volumetric", "xyz", "xyzWriter"].map((name) => `core/${name}.ts`)];
 
 /** Every sentence given to an error or to a list of notices, with "7" for each variable part. */
@@ -27,8 +27,10 @@ function sentences(file: string) {
     if (ts.isCallExpression(node)) {
       const name = node.expression.getText();
       if (name === "errorMessage" && node.arguments[1]) collect(node.arguments[1], errors);
+      if (name === "fail" && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) errors.add(`CTfile ${node.arguments[0].text} is invalid on line 7.`);
       if (name === "warnings.push") node.arguments.forEach((argument) => collect(argument, warnings));
     }
+    if (ts.isVariableDeclaration(node) && /_NOTICE$|Notice$/.test(node.name.getText()) && node.initializer) collect(ts.isArrowFunction(node.initializer) ? node.initializer.body : node.initializer, warnings);
     if ((ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node)) && node.name.getText() === "warnings" && node.initializer) collect(node.initializer, warnings);
     ts.forEachChild(node, visit);
   };

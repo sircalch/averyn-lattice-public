@@ -14,7 +14,11 @@ Las capturas son de la misma interfaz abierta en un navegador; la ventana instal
 
 ![Pantalla inicial](images/es/01-start.png)
 
-Pulsa **Abrir estructura** y elige un archivo: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, una salida de ORCA o Gaussian (`.out`, `.log`; cada geometría de una optimización es un cuadro), una rejilla de densidad u orbital (`.cube`, o `CHGCAR`, `LOCPOT` y similares de VASP), un proyecto guardado (`.avlattice.json`) o un ZIP RO-Crate de Averyn Lattice. Los botones de ejemplo cargan una estructura sin usar archivos tuyos. El botón **English**, arriba a la derecha, cambia el idioma.
+Pulsa **Abrir estructura** y elige un archivo: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF, una salida de ORCA o Gaussian (`.out`, `.log`; cada geometría de una optimización es un cuadro), una rejilla de densidad u orbital (`.cube`, o `CHGCAR`, `LOCPOT` y similares de VASP), un proyecto guardado (`.avlattice.json`) o un ZIP RO-Crate de Averyn Lattice. Los botones de ejemplo cargan una estructura sin usar archivos tuyos. El botón **English**, arriba a la derecha, cambia el idioma.
+
+También se abren los archivos de estructura comprimidos con gzip (`.gz`). Si un SDF tiene varias moléculas, o un CIF varias estructuras, elige cuál ver en la lista que aparece encima de la vista.
+
+![Selector de moléculas de un SDF](images/es/13-records.png)
 
 Tus archivos no salen del equipo. Un archivo que no se puede leer se rechaza con un mensaje que dice por qué. Lo que conserva y pierde cada formato está en [FORMATS.md](FORMATS.md) (en inglés).
 
@@ -160,5 +164,6 @@ Si cierras sin guardar, al volver puede ofrecer **Restaurar borrador**. No lo us
 ## 9. Límites
 
 - Archivos de hasta 4 MiB (64 MiB las salidas de ORCA y Gaussian; 128 MiB y 12 millones de valores las rejillas) y estructuras de hasta 5,000 átomos.
-- No se manejan las conformaciones alternativas en PDBx/mmCIF; esos archivos se rechazan.
+- Si una proteína tiene posiciones alternativas, solo se muestra la conformación más ocupada de cada residuo.
+- La estereoquímica de un MOL/SDF (cuñas) no se muestra ni se exporta; los radicales y los metalocenos con enlace a todo el anillo se rechazan.
 - Es una beta sin validación científica independiente. Lo comparado contra ASE está en [validation/RESULTS.md](../validation/RESULTS.md) (en inglés).

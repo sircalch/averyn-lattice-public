@@ -1,4 +1,5 @@
-import { normalizeElementField } from "./elements";
+import { alternateNotice, mainConformation, unknownElementNotice, type ConformerAtom } from "./conformers";
+import { normalizeElement, normalizeElementField } from "./elements";
 import {
   cellFromParameters,
   ensureInputSize,
@@ -18,6 +19,24 @@ function numericField(line: string, start: number, end: number, description: str
   const value = Number(field);
   if (!field || !Number.isFinite(value)) throw new StructureInputError(`PDB ${description} is invalid on line ${lineNumber}.`);
   return value;
+}
+
+const BIOPOLYMER = new Set("ALA ARG ASN ASP ASX CYS GLN GLU GLX GLY HIS ILE LEU LYS MET PHE PRO SER THR TRP TYR VAL A C G U I DA DC DG DT DU DI".split(" "));
+
+/**
+ * Element of an atom whose columns 77-78 are empty. The symbol ends at column 14, so " CA " is a carbon and "CA  " is calcium.
+ * "D" is returned for deuterium. Residues of proteins and nucleic acids only hold one-letter elements, however their names are aligned.
+ */
+function elementFromName(nameField: string, residue: string): string | undefined {
+  const letters = nameField.replace(/[^A-Za-z]/g, "");
+  if (BIOPOLYMER.has(residue) || nameField[0] === " " || /\d/.test(nameField[0] ?? "")) {
+    const letter = letters.slice(0, 1).toUpperCase();
+    return letter === "D" ? "D" : normalizeElement(letter);
+  }
+  // Four-character hydrogen names, such as HG11, start at column 13.
+  if (nameField.trim().length === 4 && letters[0]?.toUpperCase() === "H") return "H";
+  return normalizeElementField(/^[A-Za-z]{2}/.test(nameField) ? nameField.slice(0, 2).toUpperCase() : letters.slice(0, 1).toUpperCase())
+    ?? normalizeElement(letters.slice(0, 1).toUpperCase());
 }
 
 function lineRecord(line: string): string {
@@ -145,17 +164,34 @@ export function parsePdb(text: string, filename = "structure.pdb"): StructureDat
   if (records.some((line) => /^(ORIGX[123]|MTRIX[123]|SCALE[123])/.test(lineRecord(line)) || /SMTRY[123]/.test(line))) {
     warnings.push("PDB coordinate/crystal transformation records are retained in the original source but not applied.");
   }
-  for (const { line, lineNumber } of coordinateLines) {
+  const atomLines = coordinateLines.filter(({ line }) => ["ATOM", "HETATM"].includes(lineRecord(line)));
+  const kept = mainConformation(atomLines.map(({ line }): ConformerAtom => {
+    const occupancy = Number(line.slice(54, 60).trim() || 1);
+    return {
+      residue: line.slice(21, 27), component: line.slice(17, 20).trim(), atom: line.slice(12, 16).trim(), alternate: (line[16] ?? "").trim(),
+      hydrogen: /^[HD]$/.test(line.slice(76, 78).trim() || (elementFromName(line.slice(12, 16), line.slice(17, 20).trim()) ?? "")),
+      occupancy: Number.isFinite(occupancy) ? occupancy : 0,
+    };
+  }));
+  const omitted = kept.filter((keep) => !keep).length;
+  if (omitted) warnings.push(alternateNotice(omitted));
+  let deducedElement = false;
+  let unknownElements = 0;
+  for (const [atomLineIndex, { line, lineNumber }] of atomLines.entries()) {
+    if (!kept[atomLineIndex]) continue;
     const record = lineRecord(line);
-    if (record !== "ATOM" && record !== "HETATM") continue;
-    if (line.length < 78) throw new StructureInputError(`PDB ${record} record is missing required element columns 77–78 on line ${lineNumber}.`);
-    if (line[16] && line[16] !== " ") throw new StructureInputError(`PDB alternate location ${line[16]} on line ${lineNumber} is not supported; choose a conformer explicitly before import.`);
     const serialText = line.slice(6, 11).trim();
     if (!/^\d+$/.test(serialText)) throw new StructureInputError(`PDB atom serial is invalid on line ${lineNumber}.`);
     const atomName = line.slice(12, 16).trim();
     const residueName = line.slice(17, 20).trim();
     if (!atomName) throw new StructureInputError(`PDB atom name is missing on line ${lineNumber}.`);
-    const element = normalizeElementField(line.slice(76, 78));
+    const written = line.slice(76, 78).trim();
+    if (written === "X" || (!written && residueName === "UNX")) { unknownElements += 1; continue; }
+    // Neutron structures write deuterium as D.
+    const symbol = written || elementFromName(line.slice(12, 16), residueName);
+    const heavyHydrogen = symbol === "D";
+    const element = heavyHydrogen ? "H" : normalizeElementField(symbol ?? "");
+    if (!written) deducedElement = true;
     if (!element) throw new StructureInputError(`PDB element symbol in columns 77–78 is missing or unsupported on line ${lineNumber}.`);
     const position: Vec3 = [
       numericField(line, 30, 38, "x coordinate", lineNumber),
@@ -177,6 +213,7 @@ export function parsePdb(text: string, filename = "structure.pdb"): StructureDat
       id: `pdb:${serialText}:${atomIndex}`,
       label: residueLabel ? `${atomName} (${residueLabel})` : atomName,
       element,
+      ...(heavyHydrogen ? { isotopeMassNumber: 2 } : {}),
       position,
       residue: {
         recordType: record as "ATOM" | "HETATM",
@@ -185,6 +222,7 @@ export function parsePdb(text: string, filename = "structure.pdb"): StructureDat
         ...(chain ? { authAsymId: chain } : {}),
         ...(residueIndex ? { authSeqId: residueIndex } : {}),
         ...(insertion ? { insertionCode: insertion } : {}),
+        ...(line[16]?.trim() ? { alternateLocation: line[16] } : {}),
         ...(selectedModelNumber ? { modelNumber: selectedModelNumber } : {}),
       },
       ...(occupancy === undefined ? {} : { occupancy }),
@@ -194,6 +232,8 @@ export function parsePdb(text: string, filename = "structure.pdb"): StructureDat
     sites.push(site);
     if (sites.length > MAX_RENDER_SITES) throw new StructureInputError(`PDB contains more than ${MAX_RENDER_SITES} coordinate records.`);
   }
+  if (unknownElements) warnings.push(unknownElementNotice(unknownElements));
+  if (deducedElement) warnings.push("Some element symbols are missing; they were deduced from the atom names.");
   if (sites.length === 0) throw new StructureInputError("PDB contains no supported ATOM or HETATM coordinate records.");
   const connections: AtomConnection[] = [];
   const connectionKeys = new Set<string>();

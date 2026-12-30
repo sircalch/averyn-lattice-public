@@ -1,3 +1,5 @@
+import { alternateNotice, mainConformation, unknownElementNotice } from "./conformers";
+import { MAX_LISTED_NAME, readRecord, recordMetadata } from "./records";
 import { normalizeElement } from "./elements";
 import { findSpaceGroup } from "./spaceGroup";
 import {
@@ -93,9 +95,12 @@ function isControl(token: Token | undefined): boolean {
   return value === "loop_" || value === "stop_" || value.startsWith("data_") || value.startsWith("save_") || value === "global_" || value.startsWith("_");
 }
 
-function parseDocument(tokens: readonly Token[]): { scalars: Map<string, string>; loops: LoopTable[] } {
-  const scalars = new Map<string, string>();
-  const loops: LoopTable[] = [];
+interface CifBlock { readonly name: string; readonly scalars: Map<string, string>; readonly loops: LoopTable[] }
+
+function parseDocument(tokens: readonly Token[]): readonly CifBlock[] {
+  const blocks: CifBlock[] = [];
+  let scalars = new Map<string, string>();
+  let loops: LoopTable[] = [];
   let dataBlockCount = 0;
   let index = 0;
   while (index < tokens.length) {
@@ -104,7 +109,8 @@ function parseDocument(tokens: readonly Token[]): { scalars: Map<string, string>
     const lower = token.value.toLowerCase();
     if (!token.quoted && lower.startsWith("data_")) {
       dataBlockCount += 1;
-      if (dataBlockCount > 1) throw new StructureInputError("Only one CIF data block is supported.");
+      if (dataBlockCount > 1) { scalars = new Map(); loops = []; }
+      blocks.push({ name: token.value.slice(5, 5 + MAX_LISTED_NAME), scalars, loops });
       index += 1;
     } else if (!token.quoted && lower === "loop_") {
       index += 1;
@@ -140,8 +146,8 @@ function parseDocument(tokens: readonly Token[]): { scalars: Map<string, string>
       throw new StructureInputError(`Unexpected CIF token: ${token.value.slice(0, 32)}`);
     }
   }
-  if (dataBlockCount !== 1) throw new StructureInputError("CIF must contain exactly one data_ block.");
-  return { scalars, loops };
+  if (dataBlockCount === 0) throw new StructureInputError("CIF must contain at least one data_ block.");
+  return blocks;
 }
 
 function parseAffineTerm(expression: string): { coefficients: [number, number, number]; offset: number } {
@@ -280,24 +286,42 @@ function declaredCellContents(formula: string, z: string): Map<string, number> |
   return contents;
 }
 
-export function parseCif(text: string, filename = "structure.cif"): StructureData {
+const fractionalTags = [
+  ["_atom_site_fract_x", "_atom_site.fract_x"],
+  ["_atom_site_fract_y", "_atom_site.fract_y"],
+  ["_atom_site_fract_z", "_atom_site.fract_z"],
+] as const;
+const cartesianTags = [
+  ["_atom_site_cartn_x", "_atom_site.cartn_x"],
+  ["_atom_site_cartn_y", "_atom_site.cartn_y"],
+  ["_atom_site_cartn_z", "_atom_site.cartn_z"],
+] as const;
+const hasCoordinateColumns = (loop: LoopTable, candidates: readonly (readonly string[])[]) =>
+  candidates.every((axis) => columnIndex(loop, ...axis) >= 0);
+const atomLoopOf = ({ loops }: CifBlock) => loops.find((loop) => hasCoordinateColumns(loop, fractionalTags) || hasCoordinateColumns(loop, cartesianTags));
+
+/** Blocks with atoms. Files for publication add blocks that only hold text or reflections. */
+function structureBlocks(text: string): readonly CifBlock[] {
+  const blocks = parseDocument(tokenizeCif(text));
+  const withAtoms = blocks.filter((block) => atomLoopOf(block)?.rows.length);
+  return withAtoms.length ? withAtoms : blocks.slice(0, 1);
+}
+
+/** Name of each structure of a CIF, in the order used by `parseCif`. */
+export const cifRecordNames = (text: string): readonly string[] => structureBlocks(text).map((block) => block.name);
+
+/** Read one structure of a CIF: `record`, or the first that can be read. */
+export function parseCif(text: string, filename = "structure.cif", record?: number): StructureData {
   ensureInputSize(text);
-  const { scalars, loops } = parseDocument(tokenizeCif(text));
-  const fractionalTags = [
-    ["_atom_site_fract_x", "_atom_site.fract_x"],
-    ["_atom_site_fract_y", "_atom_site.fract_y"],
-    ["_atom_site_fract_z", "_atom_site.fract_z"],
-  ] as const;
-  const cartesianTags = [
-    ["_atom_site_cartn_x", "_atom_site.cartn_x"],
-    ["_atom_site_cartn_y", "_atom_site.cartn_y"],
-    ["_atom_site_cartn_z", "_atom_site.cartn_z"],
-  ] as const;
-  const hasCoordinateColumns = (loop: LoopTable, candidates: readonly (readonly string[])[]) =>
-    candidates.every((axis) => columnIndex(loop, ...axis) >= 0);
-  const atomLoop = loops.find((loop) =>
-    hasCoordinateColumns(loop, fractionalTags) || hasCoordinateColumns(loop, cartesianTags),
-  );
+  const blocks = structureBlocks(text);
+  return readRecord(blocks.length, record, (index) => parseBlock(text, filename, blocks, index));
+}
+
+function parseBlock(text: string, filename: string, blocks: readonly CifBlock[], record: number): StructureData {
+  const block = blocks[record];
+  if (!block) throw new StructureInputError("That structure does not exist in the CIF.");
+  const { scalars, loops } = block;
+  const atomLoop = atomLoopOf(block);
   if (!atomLoop) {
     throw new StructureInputError("CIF has no atom-site loop with a complete fractional or Cartesian x/y/z coordinate set.");
   }
@@ -373,17 +397,25 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
     ? [...new Set(atomLoop.rows.map((row) => row[modelIndex]).filter((value) => value && value !== "." && value !== "?"))]
     : [];
   const selectedModel = modelNumbers[0];
-  const atomRows = selectedModel && modelIndex >= 0
+  const modelRows = selectedModel && modelIndex >= 0
     ? atomLoop.rows.filter((row) => row[modelIndex] === selectedModel)
     : atomLoop.rows;
+  const kept = alternateIndex < 0 ? undefined : mainConformation(modelRows.map((row) => {
+    const field = (...indices: number[]) => indices.map((index) => (index >= 0 ? row[index] : undefined)).find((value) => value && value !== "." && value !== "?") ?? "";
+    const occupancy = Number(field(occupancyIndex).replace(/\(\d+\)$/, "") || 1);
+    return {
+      residue: [field(authChainIndex, labelChainIndex), field(authSequenceIndex, labelSequenceIndex), field(insertionIndex)].join(" "),
+      component: field(authComponentIndex, labelComponentIndex),
+      atom: field(authAtomIndex, labelAtomIndex, labelIndex),
+      hydrogen: /^[HDT]$/.test(field(typeIndex)),
+      alternate: field(alternateIndex),
+      occupancy: Number.isFinite(occupancy) ? occupancy : 0,
+    };
+  }));
+  const conformerRows = kept ? modelRows.filter((_, index) => kept[index]) : modelRows;
+  const atomRows = typeIndex < 0 ? conformerRows : conformerRows.filter((row) => row[typeIndex] !== "X");
+  if (atomRows.length === 0) throw new StructureInputError("CIF atom-site loop contains no sites.");
   if (atomRows.length > MAX_RENDER_SITES) throw new StructureInputError(`CIF atom-site count exceeds the ${MAX_RENDER_SITES}-site limit.`);
-  if (alternateIndex >= 0 && atomRows.some((row) => {
-    const value = row[alternateIndex];
-    return value !== undefined && value !== "." && value !== "?" && value !== "";
-  })) {
-    throw new StructureInputError("CIF contains alternate atom conformations, which this viewer does not yet resolve.");
-  }
-
   const symmetryLoop = loops.find((loop) => columnIndex(
     loop,
     "_space_group_symop_operation_xyz",
@@ -414,6 +446,9 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
   if (operators.length === 0) throw new StructureInputError("CIF provides no usable symmetry operations.");
 
   const warnings: string[] = [];
+  if (blocks.length > 1) warnings.push(`The file has ${blocks.length} structures; number ${record + 1} is shown.`);
+  if (conformerRows.length < modelRows.length) warnings.push(alternateNotice(modelRows.length - conformerRows.length));
+  if (atomRows.length < conformerRows.length) warnings.push(unknownElementNotice(conformerRows.length - atomRows.length));
   const spaceGroup = scalar(
     "_space_group_name_h-m_alt", "_symmetry_space_group_name_h-m", "_symmetry.space_group_name_h-m",
     "_space_group.name_h-m_alt", "_space_group_name_h-m_full", "_space_group.name_h-m_full",
@@ -590,7 +625,7 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
   const title = metadataScalar("_struct.title");
   const experimentalMethod = metadataScalar("_exptl.method");
   const resolutionAngstrom = metadataScalar("_refine.ls_d_res_high", "_reflns.d_resolution_high");
-  const name = scalars.get("_chemical_name_mineral") ?? scalars.get("_chemical_name_systematic") ?? filename;
+  const name = scalars.get("_chemical_name_mineral") ?? scalars.get("_chemical_name_systematic") ?? (blocks.length > 1 && block.name ? block.name : filename);
   if (atomLoop.tags.some((tag) => ![
     "_atom_site_label", "_atom_site.label_atom_id",
     "_atom_site_type_symbol", "_atom_site.type_symbol",
@@ -617,6 +652,7 @@ export function parseCif(text: string, filename = "structure.cif"): StructureDat
       ...(title ? { title } : {}),
       ...(experimentalMethod ? { experimentalMethod } : {}),
       ...(resolutionAngstrom ? { resolutionAngstrom } : {}),
+      ...recordMetadata(record, blocks.length),
     },
   };
 }
