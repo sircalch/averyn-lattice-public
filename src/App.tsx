@@ -30,6 +30,8 @@ import { parseXyz } from "./core/xyz";
 import { MAX_QC_OUTPUT_BYTES, parseQcOutput } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
 import { EnergyPlot } from "./components/EnergyPlot";
+import { GRID_MOVED, GRID_NOT_KEPT, isVolumetricFilename, MAX_GRID_FILE_BYTES, parseVolumetric, type VolumetricFile } from "./core/volumetric";
+import { overlappingAtoms } from "./core/bonds";
 import { writePoscar } from "./core/poscarWriter";
 import { writeCif } from "./core/cifWriter";
 import { angleDegrees, distanceAngstrom, minimumImageAngleDegrees, minimumImageDistanceAngstrom } from "./core/measurements";
@@ -122,6 +124,8 @@ function localizeReaderWarning(warning: string, language: Language): string {
     "Additional atom-site fields are preserved in the source file but are not interpreted in this view.": "Los demás datos de cada átomo se conservan en el archivo original, pero no se interpretan en esta vista.",
   };
   if (fixedWarnings[warning]) return fixedWarnings[warning];
+  if (warning === GRID_NOT_KEPT) return "La rejilla solo se muestra: al guardar y exportar se conservan los átomos, no la rejilla.";
+  if (warning === GRID_MOVED) return "El origen de la rejilla se movió al origen de la celda, junto con sus átomos.";
   const models = /^Multiple coordinate models are present; only model (\S+) is displayed\.$/.exec(warning);
   if (models) return `El archivo contiene varios modelos; solo se muestra el modelo ${models[1]}.`;
   const symmetryUsed = /^The file lists no symmetry operators; the (\d+) operations of its space group \((.+)\) were used to complete the cell\.$/.exec(warning);
@@ -156,7 +160,7 @@ const copy = {
     exportMol: "Exportar molécula MOL/SDF", exportMolNote: "V2000 conserva coordenadas, elementos, cargas formales, órdenes de enlace explícitos, números de masa isotópica y consultas H0–H4 como restricciones de búsqueda; no agrega ni cuenta hidrógenos. SDF conserva sus campos de datos; MOL no los representa. Ambos omiten celda y estereoquímica; nunca se infieren enlaces.", sdfProperties: "Propiedades SDF", sdfPropertiesNote: "Campos del archivo de origen, mostrados como datos informativos; no se usan como parámetros de cálculo.", emptySdfProperty: "(campo vacío)",
     exportReviewTitle: "Revisa los datos que omitirá el archivo derivado", exportReviewIntro: "El archivo {filename} representa la estructura editada y no conserva todos los datos del archivo original. Revisa las pérdidas antes de descargarlo.", exportReviewCancel: "Cancelar", exportReviewContinue: "Descargar archivo derivado",
     exportLossBase: "V2000 solo escribe coordenadas atómicas, elementos, órdenes de enlace explícitos (1–4), cargas formales, números de masa isotópica explícitos y consultas H-count; omite etiquetas, estereoquímica, metadatos y anotaciones de origen.", exportLossSdfProperties: "Las propiedades de datos SDF se omiten al exportar a MOL; expórtalo como SDF o conserva el proyecto nativo para mantenerlas.", exportLossAtomOnly: "No se infieren enlaces; esta exportación contiene una tabla de conexión sin enlaces moleculares explícitos.", exportLossCell: "La celda unitaria y la periodicidad no se representan en MOL/SDF.",
-    supported: "CIF · XYZ · extended XYZ · POSCAR · PDB · MOL/SDF V2000 · salidas de ORCA y Gaussian · paquete RO-Crate ZIP v1", local: "El archivo permanece en este dispositivo. No se carga a ningún servidor.", compressedCif: "Los archivos .cif.gz comprimidos no se pueden abrir todavía. Descomprímelo y selecciona el archivo .cif.", unsupportedFile: "Selecciona un .cif, .xyz, .extxyz, paquete RO-Crate ZIP v1 de Averyn Lattice, .pdb, .mol, .sdf, POSCAR o CONTCAR.",
+    supported: "CIF · XYZ · extended XYZ · POSCAR · PDB · MOL/SDF V2000 · salidas de ORCA y Gaussian · CUBE · CHGCAR · paquete RO-Crate ZIP v1", local: "El archivo permanece en este dispositivo. No se carga a ningún servidor.", compressedCif: "Los archivos .cif.gz comprimidos no se pueden abrir todavía. Descomprímelo y selecciona el archivo .cif.", unsupportedFile: "Selecciona un .cif, .xyz, .extxyz, paquete RO-Crate ZIP v1 de Averyn Lattice, .pdb, .mol, .sdf, POSCAR o CONTCAR.",
     welcomeTitle: "Inspecciona una estructura", welcomeBody: "Abre un CIF, XYZ, POSCAR, PDB o MOL/SDF V2000 para revisar y editar estructuras atómicas. Los cambios se registran en esta sesión.",
     atoms: "Átomos", cell: "Celda unitaria", composition: "Composición", molecularExplicitSites: "Sitios explícitos", site: "Sitio seleccionado", isotope: "isótopo", hydrogenCountQuery: "Consulta H-count de CTfile", hydrogenCountQueryNote: "H0 excluye H implícitos; H1–H4 requieren al menos ese número además de los H dibujados. No se agregan átomos.", implicitHydrogenEstimate: "H implícitos estimados", implicitHydrogenNotInferred: "no inferidos", implicitHydrogenEstimateNote: "Solo para H/C/N/O/F neutros conectados con todos sus enlaces tipados simples, dobles o triples. No agrega sitios atómicos ni se usa en cálculos.", coordinates: "Coordenadas cartesianas (Å)", fractional: "Fraccionales", noCell: "El archivo no declara celda periódica.", warnings: "Notas del lector", noWarnings: "No se generaron advertencias.",
     element: "Elemento", addAtomTitle: "Añadir átomo", deleteAtom: "Eliminar átomo", editLimits: "Las ediciones de coordenadas no comprueban colisiones ni estabilidad química. Los cambios de enlace molecular aplican solo una comprobación limitada de valencia explícita.",
@@ -170,7 +174,7 @@ const copy = {
     exportMol: "Export molecule MOL/SDF", exportMolNote: "V2000 retains coordinates, elements, formal charges, explicit bond orders, isotope mass numbers, and H0–H4 constraints as search queries; it does not add or count hydrogen atoms. SDF retains its data fields; MOL cannot represent them. Both omit the unit cell and stereochemistry; bonds are never inferred.", sdfProperties: "SDF properties", sdfPropertiesNote: "Fields from the source file, shown as descriptive data; they are not used as calculation parameters.", emptySdfProperty: "(empty field)",
     exportReviewTitle: "Review data omitted by the derived file", exportReviewIntro: "The {filename} file represents the edited structure and does not preserve every detail from the original file. Review the losses before downloading.", exportReviewCancel: "Cancel", exportReviewContinue: "Download derived file",
     exportLossBase: "Only V2000 atom coordinates, elements, explicit bond orders (1–4), formal charges, isotope mass numbers, and H-count query constraints are written; labels, stereochemistry, metadata, and source annotations are omitted.", exportLossSdfProperties: "SDF data properties are omitted from MOL output; export as SDF or retain the native project to preserve them.", exportLossAtomOnly: "No bonds are inferred; this export contains an atom-only connection table without explicit molecular bonds.", exportLossCell: "Unit cell and periodicity are not represented in MOL/SDF.",
-    supported: "CIF · XYZ · extended XYZ · POSCAR · PDB · MOL/SDF V2000 · ORCA and Gaussian outputs · Averyn Lattice RO-Crate ZIP v1", local: "The file stays on this device. It is not uploaded to a server.", compressedCif: "Compressed .cif.gz files are not supported yet. Decompress the file, then select the .cif.", unsupportedFile: "Choose a .cif, .xyz, .extxyz, Averyn Lattice RO-Crate ZIP v1, .pdb, .mol, .sdf, POSCAR, or CONTCAR file.",
+    supported: "CIF · XYZ · extended XYZ · POSCAR · PDB · MOL/SDF V2000 · ORCA and Gaussian outputs · CUBE · CHGCAR · Averyn Lattice RO-Crate ZIP v1", local: "The file stays on this device. It is not uploaded to a server.", compressedCif: "Compressed .cif.gz files are not supported yet. Decompress the file, then select the .cif.", unsupportedFile: "Choose a .cif, .xyz, .extxyz, Averyn Lattice RO-Crate ZIP v1, .pdb, .mol, .sdf, POSCAR, or CONTCAR file.",
     welcomeTitle: "Inspect a structure", welcomeBody: "Open a CIF, XYZ, POSCAR, PDB, or MOL/SDF V2000 file to inspect and edit atomic structures. Changes are tracked in this session.",
     atoms: "Atoms", cell: "Unit cell", composition: "Composition", molecularExplicitSites: "Explicit sites", site: "Selected site", isotope: "isotope", hydrogenCountQuery: "CTfile H-count query", hydrogenCountQueryNote: "H0 excludes implicit H; H1–H4 require at least that many H atoms beyond explicitly drawn H. No atoms are added.", implicitHydrogenEstimate: "Estimated implicit H", implicitHydrogenNotInferred: "not inferred", implicitHydrogenEstimateNote: "Only for connected neutral H/C/N/O/F atoms whose local bonds are all explicitly single, double, or triple. It does not add atom sites or enter calculations.", coordinates: "Cartesian coordinates (Å)", fractional: "Fractional", noCell: "The file declares no periodic cell.", warnings: "Reader notes", noWarnings: "No warnings were generated.",
     element: "Element", addAtomTitle: "Add atom", deleteAtom: "Delete atom", editLimits: "Coordinate edits do not check collisions or chemical stability. Molecular bond edits apply only a bounded explicit-valence check.",
@@ -190,6 +194,19 @@ function localizeMolecularStructureError(message: string, language: Language): s
   if (language === "es" && overcoordination) {
     return `El átomo ${overcoordination[1]} (${overcoordination[2]}) suma ${overcoordination[3]} en los órdenes de enlace explícitos, por encima del máximo admitido (${overcoordination[4]}); se rechazó la importación por sobrecoordinación.`;
   }
+  const gridErrors: Readonly<Record<string, string>> = {
+    "The grid ends before all its values.": "La rejilla termina antes de tener todos sus valores.",
+    "The grid contains a value that is not a number.": "La rejilla contiene un valor que no es un número.",
+    "The grid contains a value out of range.": "La rejilla contiene un valor fuera de rango.",
+    "The grid file is incomplete.": "El archivo de rejilla está incompleto.",
+    "The grid needs at least two points along each axis.": "La rejilla necesita al menos dos puntos en cada eje.",
+    "The grid exceeds the 12-million-value limit.": "La rejilla supera el límite de 12 millones de valores.",
+    "The header of the cube file is not valid.": "El encabezado del archivo cube no es válido.",
+    "The axes of the grid do not span a volume.": "Los ejes de la rejilla no forman un volumen.",
+    "The cube file has an unsupported atomic number.": "El archivo cube tiene un número atómico no admitido.",
+    "The cube file has no atoms.": "El archivo cube no tiene átomos.",
+  };
+  if (language === "es" && gridErrors[message]) return gridErrors[message];
   return message;
 }
 
@@ -225,6 +242,8 @@ export default function App() {
   const [enginePilotRequested, setEnginePilotRequested] = useState(false);
   const [enginePilotOpen, setEnginePilotOpen] = useState(false);
   const [structure, setStructure] = useState<StructureData>();
+  // The grid of the open cube or VASP file, with its bytes: another way of reading the cell needs them again.
+  const [volume, setVolume] = useState<{ readonly file: VolumetricFile; readonly bytes: Uint8Array; readonly name: string; readonly periodic: boolean }>();
   const [selectedId, setSelectedId] = useState<string>();
   const [error, setError] = useState<string>();
   const [undoStack, setUndoStack] = useState<StructureOperation[]>([]);
@@ -249,6 +268,10 @@ export default function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const moleculeExportDialog = useRef<HTMLDialogElement>(null);
   const text = copy[language];
+  const volumeIsOpen = Boolean(structure && volume && volume.file.structure.sourceText === structure.sourceText);
+  // Once an atom moves, the density no longer belongs to the structure shown.
+  const grids = volumeIsOpen && !structure?.operations?.length ? volume?.file.grids : undefined;
+  const overlaps = useMemo(() => structure ? overlappingAtoms(structure.sites, structure.cell, structure.pbc) : [], [structure]);
   const selected = structure?.sites.find((site) => site.id === selectedId);
   const composition = useMemo(() => structure ? compositionOf(structure) : "", [structure]);
   const implicitHydrogenCounts = useMemo(() => structure ? estimateImplicitHydrogenCounts(structure) : new Map<string, number>(), [structure]);
@@ -393,6 +416,32 @@ export default function App() {
     }
   }
 
+  const openParsed = (parsed: StructureData) => {
+    setStructure(parsed);
+    setSelectedId(parsed.sites[0]?.id);
+    setMeasurementMode(undefined);
+    setMeasurementIds([]);
+    setUsePeriodicImages(false);
+    setGroupSiteIds([]);
+    setToolTab("inspect");
+    setUndoStack([]);
+    setRedoStack([]);
+    setIsDirty(false);
+    clearStoredDraft();
+  };
+
+  const setCubePeriodic = (periodic: boolean) => {
+    if (!volume || structure?.operations?.length) return;
+    try {
+      const file = parseVolumetric(volume.bytes, volume.name, periodic);
+      setVolume({ ...volume, file, periodic });
+      openParsed(file.structure);
+      setError(undefined);
+    } catch (caught) {
+      setError(localizeMolecularStructureError(errorMessage(caught, "Unknown file error."), language));
+    }
+  };
+
   const loadFile = async (file: File) => {
     if (isDirty && !window.confirm(copy[language].discard)) return;
     if (pendingDraft && !structure && !window.confirm(copy[language].draftOpenOther)) return;
@@ -404,7 +453,8 @@ export default function App() {
       const isProject = file.name.toLowerCase().endsWith(".avlattice.json");
       const isHandoffPackage = file.name.toLowerCase().endsWith(".zip");
       const isOutput = /\.(out|log)$/i.test(file.name);
-      const maxFileSize = isProject ? 12 * 1024 * 1024 : isHandoffPackage ? MAX_HANDOFF_ARCHIVE_BYTES : isOutput ? MAX_QC_OUTPUT_BYTES : 4 * 1024 * 1024;
+      const isGrid = isVolumetricFilename(file.name);
+      const maxFileSize = isGrid ? MAX_GRID_FILE_BYTES : isProject ? 12 * 1024 * 1024 : isHandoffPackage ? MAX_HANDOFF_ARCHIVE_BYTES : isOutput ? MAX_QC_OUTPUT_BYTES : 4 * 1024 * 1024;
       if (file.size > maxFileSize) throw new StructureInputError("File exceeds the supported size limit.");
       const sourceBytes = new Uint8Array(await file.arrayBuffer());
       if (isProject) {
@@ -440,6 +490,12 @@ export default function App() {
         clearStoredDraft();
         return;
       }
+      if (isGrid) {
+        const loaded = parseVolumetric(sourceBytes, file.name);
+        setVolume({ file: loaded, bytes: sourceBytes, name: file.name, periodic: false });
+        openParsed(loaded.structure);
+        return;
+      }
       // Program outputs may hold stray non-UTF-8 bytes; only their coordinates are read.
       const sourceText = new TextDecoder("utf-8", { fatal: !isOutput }).decode(sourceBytes);
       if (!isOutput) ensureInputSize(sourceText);
@@ -455,17 +511,8 @@ export default function App() {
       // An output is replaced by the geometries read from it, so its bytes are not the source.
       if (!isOutput) parsed = { ...parsed, sourceBytesBase64: bytesToBase64(sourceBytes) };
       if (parsed.sites.length > MAX_RENDER_SITES) throw new StructureInputError("Structure exceeds the 5,000-site viewport limit.");
-      setStructure(parsed);
-      setSelectedId(parsed.sites[0]?.id);
-      setMeasurementMode(undefined);
-      setMeasurementIds([]);
-      setUsePeriodicImages(false);
-      setGroupSiteIds([]);
-      setToolTab("inspect");
-      setUndoStack([]);
-      setRedoStack([]);
-      setIsDirty(false);
-      clearStoredDraft();
+      setVolume(undefined);
+      openParsed(parsed);
     } catch (caught) {
       const message = errorMessage(caught, "Unknown file error.");
       setError(localizeMolecularStructureError(message, language));
@@ -1040,6 +1087,8 @@ export default function App() {
             <section className="side-dock" aria-label={es ? "Vista y átomos" : "Display and atoms"}>
               <h2 className="dock-title">{es ? "Vista" : "Display"}</h2>
               <div ref={setOptionsSlot} />
+              {volumeIsOpen && structure.operations?.length ? <p className="option-note" role="status">{es ? "La superficie se oculta mientras la estructura tenga cambios: la rejilla corresponde a los átomos originales. Deshaz los cambios para verla." : "The surface is hidden while the structure has changes: the grid belongs to the original atoms. Undo them to see it."}</p> : null}
+              {grids && /\.cub/i.test(volume!.name) ? <label className="option-check volume-cell"><input type="checkbox" checked={volume!.periodic} onChange={(event) => setCubePeriodic(event.target.checked)} /><span>{es ? "La rejilla es la celda de un cristal" : "The grid is the cell of a crystal"}</span></label> : null}
               <h2 className="dock-title">{es ? "Átomos" : "Atoms"}<span>{groupSiteIds.length ? `${groupSiteIds.length} ${es ? "marcados" : "checked"}` : ""}</span></h2>
               <AtomList sites={structure.sites} selectedId={selectedId} selectedGroupIds={groupSiteIds} language={language} onSelect={selectSite} onToggleGroupSite={toggleGroupSite} />
               {groupSiteIds.length ? <div className="group-tools">
@@ -1051,7 +1100,10 @@ export default function App() {
             <section className="main-column">
               {structure.metadata.xyzFrameCount ? <FrameSelector frame={Number(structure.metadata.xyzFrame) - 1} count={Number(structure.metadata.xyzFrameCount)} locked={Boolean(structure.operations?.length)} language={language} onChange={showFrame} /> : null}
               <Suspense fallback={<div className="viewport-loading" role="status">{language === "es" ? "Preparando vista estructural…" : "Preparing structure view…"}</div>}>
-                <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} optionsSlot={optionsSlot} />
+                {overlaps.length ? <p className="overlap-warning" role="alert"><strong>{es
+                ? `Hay ${overlaps.length === 1 ? "un par" : `${overlaps.length} pares`} de átomos encimados (a menos de 0.5 Å).`
+                : `${overlaps.length === 1 ? "One pair" : `${overlaps.length} pairs`} of atoms overlap (closer than 0.5 Å).`}</strong> {overlaps.slice(0, 3).map(({ first, second, distance }) => `${first.label}–${second.label}: ${distance.toFixed(3)} Å`).join("; ")}{overlaps.length > 3 ? "…" : ""} {es ? "Revísalos antes de calcular." : "Check them before any calculation."}</p> : null}
+              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} optionsSlot={optionsSlot} grids={grids} />
               {structure.metadata.qcProgram && structure.metadata.xyzFrameCount ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
               </Suspense>
             </section>
@@ -1211,6 +1263,7 @@ export default function App() {
                 <dt>{es ? "Cristales" : "Crystals"}</dt><dd>CIF, POSCAR/CONTCAR, XYZ {es ? "extendido" : "extended"}</dd>
                 <dt>{es ? "Moléculas" : "Molecules"}</dt><dd>XYZ, MOL/SDF V2000, PDB, mmCIF</dd>
                 <dt>{es ? "Salidas" : "Outputs"}</dt><dd>ORCA, Gaussian</dd>
+                <dt>{es ? "Densidades" : "Densities"}</dt><dd>CUBE, CHGCAR/LOCPOT</dd>
                 <dt>{es ? "Proyectos" : "Projects"}</dt><dd>.avlattice.json, RO-Crate ZIP</dd>
               </dl><small>{text.local}</small></div>
             </div>

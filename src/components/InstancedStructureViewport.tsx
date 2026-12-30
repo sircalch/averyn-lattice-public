@@ -1,7 +1,9 @@
 import { angleArc } from "../core/angleArc";
 import { drawnRadius, type Representation } from "../core/atomRadii";
 import { contentBounds } from "../core/contentBounds";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { isosurface } from "../core/isosurface";
+import type { VolumetricGrid } from "../core/volumetric";
 import {
   AmbientLight,
   Color,
@@ -18,6 +20,7 @@ import {
   SphereGeometry,
   Vector3,
   WebGLRenderer,
+  BufferAttribute,
   BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
@@ -53,6 +56,13 @@ interface Props {
   readonly representation: Representation;
   /** Fades the far side towards the background, as printed figures do. */
   readonly depthCue?: boolean;
+  /** Grid whose isosurface is drawn, at `isovalue` and, if asked, at its negative. */
+  readonly surfaceGrid?: VolumetricGrid | undefined;
+  readonly isovalue?: number;
+  readonly negativeSurface?: boolean;
+  /** Colours of the positive and negative parts, as two "#rrggbb" together. */
+  readonly surfaceColors?: string;
+  readonly surfaceOpacity?: number;
   readonly yaw: number;
   readonly pitch: number;
   readonly zoom: number;
@@ -208,6 +218,7 @@ function disposeGroup(root: Group) {
 export function InstancedStructureViewport({
   structure, selectedId, representation, yaw, pitch, zoom, pan, panMode, language,
   onSelect, onRotate, onPan, onUnavailable, onZoom, imageCount = 0, depthCue = false, captureRef, bonds, distances, names, polyhedra, angles, hiddenElements,
+  surfaceGrid, isovalue = 0, negativeSurface = false, surfaceColors = "#e8c21a#22a7c4", surfaceOpacity = 0.6,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<ViewportRuntime | null>(null);
@@ -222,6 +233,10 @@ export function InstancedStructureViewport({
   const text = language === "es"
     ? { view: "Vista 3D WebGL instanciada de la estructura", hint: "Arrastra para rotar · selecciona un átomo · usa la lista para navegar con teclado" }
     : { view: "Instanced WebGL 3D structure view", hint: "Drag to rotate · select an atom · use the list for keyboard navigation" };
+
+  const surfaces = useMemo(() => surfaceGrid && isovalue > 0
+    ? [isosurface(surfaceGrid, isovalue), ...(negativeSurface ? [isosurface(surfaceGrid, -isovalue)] : [])]
+    : [], [surfaceGrid, isovalue, negativeSurface]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -307,6 +322,9 @@ export function InstancedStructureViewport({
     runtime.span = span;
     // Half the diagonal of what is drawn, not of its box: a sphere around the centre holds every rotation.
     runtime.reach = Math.max(...points.map((point) => center.distanceTo(new Vector3(point[0], point[1], point[2]))), 0) + Math.max(0.4, ...structure.sites.map((site) => drawnRadius(site.element, representation)));
+    for (const { positions } of surfaces) for (let index = 0; index < positions.length; index += 3) {
+      runtime.reach = Math.max(runtime.reach, Math.hypot(positions[index]! - center.x, positions[index + 1]! - center.y, positions[index + 2]! - center.z));
+    }
     runtime.center.copy(center);
     runtime.largestRadius = 0;
     // Smooth spheres for figures; fewer facets only when there are thousands of atoms.
@@ -454,6 +472,20 @@ export function InstancedStructureViewport({
         root.add(mesh);
       }
     }
+    surfaces.forEach(({ positions, normals, indices }, index) => {
+      if (!indices.length) return;
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position", new BufferAttribute(positions, 3));
+      geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+      geometry.setIndex(new BufferAttribute(indices, 1));
+      const mesh = new Mesh(geometry, new MeshPhongMaterial({
+        color: surfaceColors.slice(index * 7, index * 7 + 7), specular: 0x333333, shininess: 50, side: DoubleSide,
+        transparent: surfaceOpacity < 1, opacity: surfaceOpacity, depthWrite: surfaceOpacity >= 1,
+      }));
+      mesh.position.copy(center).negate();
+      mesh.frustumCulled = false;
+      root.add(mesh);
+    });
     if (distances?.length) {
       const dashes: (readonly [Vector3, Vector3])[] = [];
       for (const { from, to, text: label } of distances) {
@@ -500,7 +532,7 @@ export function InstancedStructureViewport({
     root.add(runtime.halo);
     placeHalo(runtime, selectedIdRef.current);
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length - imageCount);
-  }, [structure, imageCount, representation, bonds, distances, names, polyhedra, angles, hiddenElements]);
+  }, [structure, imageCount, representation, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -517,7 +549,7 @@ export function InstancedStructureViewport({
     const runtime = runtimeRef.current;
     if (runtime) setDepthCue(runtime, depthCue);
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
-  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, bonds, distances, names, polyhedra, angles, hiddenElements]);
+  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     if (!captureRef) return undefined;

@@ -1,5 +1,25 @@
 # Validation results (2026-12-26)
 
+## Grids and isosurfaces (2026-12-30, not released)
+
+Nine grids made with `compare_volumetric.py` (molecular densities, a benzene π orbital at both signs, an
+oblique grid, one of 6.8 million points, and two CHGCAR files) were read and drawn at one isovalue.
+
+| Compared with | Largest difference |
+|---|---|
+| ASE 3.29.0: grid values, relative to the largest | 5.0e-8 (single precision) |
+| ASE 3.29.0: atom positions | 6.5e-9 Å |
+| scikit-image 0.26.0 marching cubes: nearest vertices, both ways | 6.3e-7 Å |
+| scikit-image 0.26.0 marching cubes: surface area | 0.008 % |
+
+The largest file (88 MB) took 0.7 s to read and 0.14 s to draw a surface. Unit tests also check a sphere against
+its exact area and volume, oblique and left-handed grids, and that a random field gives a surface without holes.
+
+The overlapping-atom warning was run on the 214 readable files of the third round (200 COD, 14 PDB). It names two: 4020256, which
+lists two hydrogens twice, and 4HHB, where CG and CD of proline D58 are 0.23 Å apart in the deposited file.
+
+Not covered: the grids come from analytic functions written by ASE, not from ORCA, Gaussian or VASP runs.
+
 ## CIF symmetry from the space-group name, and CIF export (2026-12-29, not released)
 
 Lattice's own decoder gives the same operations as spglib 2.8.0 for the 530 settings of International
@@ -130,10 +150,13 @@ node validation/real.mjs lattice.json cod rcsb      # folders with downloaded .c
 python validation/compare_real.py lattice.json results.json
 node validation/symmetry.mjs out-symmetry cod
 python validation/compare_symmetry.py out-symmetry
+python validation/compare_volumetric.py generate out-grids
+node validation/volumetric.mjs out-grids
+python validation/compare_volumetric.py compare out-grids
 ```
 
 Requires Node with the project's dependencies, Python with ASE 3.29.0 and NumPy; the symmetry comparison also
-needs gemmi and SciPy, and `make_space_groups.py` needs spglib and gemmi.
+needs gemmi and SciPy, the grid comparison SciPy and scikit-image, and `make_space_groups.py` needs spglib and gemmi.
 
 ---
 

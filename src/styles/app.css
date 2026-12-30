@@ -557,3 +557,13 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .supercell-form .text-button, .slab-form .text-button { margin-top: 6px; }
 .measurements-panel > .button { margin: 0 12px 10px 14px; }
 .atom-create-panel, .supercell-panel, .slab-panel { padding-bottom: 8px; }
+.surface-options { display: grid; gap: 4px; margin: 6px 0; padding: 6px 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+.surface-options input[type="text"] { width: 100%; height: 26px; padding: 0 6px; border: 1px solid #b9bec3; border-radius: 3px; background: #fff; color: var(--ink); font: 12px var(--display); font-variant-numeric: tabular-nums; }
+.surface-options input[type="range"] { width: 100%; margin: 0; }
+.surface-options input[aria-invalid="true"] { border-color: #b42318; }
+.surface-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; }
+.surface-colors label { display: inline-flex; align-items: center; gap: 5px; }
+.surface-colors input[type="color"] { width: 26px; height: 20px; padding: 0; border: 1px solid #b9bec3; border-radius: 3px; background: none; }
+.surface-options .option-note { margin: 0; }
+.overlap-warning { margin: 0; padding: 7px 12px; border-bottom: 1px solid #ecd9a8; background: #fdf6e3; color: #6b4e00; font-size: 12px; line-height: 1.5; }
+.volume-cell { padding: 0 10px 8px; font-size: 12px; }

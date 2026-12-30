@@ -26,8 +26,8 @@ Then follow the [getting started guide](docs/GUIDE.md). Everything else is in th
 
 ## What it does
 
-- Opens CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF V2000, ORCA and Gaussian outputs (geometries and their energies) and RO-Crate ZIP v1 packages.
-- Shows the structure in 3D, with a cell and atom inspector.
+- Opens CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF V2000, ORCA and Gaussian outputs (geometries and their energies), densities and orbitals (`.cube`, `CHGCAR`) and RO-Crate ZIP v1 packages.
+- Shows the structure in 3D, with a cell and atom inspector, and draws densities and orbitals as surfaces.
 - Edits atoms, builds supercells, with undo and redo.
 - Measures distances and angles.
 - Makes figures: bonds by distance, coordination polyhedra, distance and atom labels, views along an axis, and a 4000 px PNG.

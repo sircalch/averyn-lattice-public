@@ -26,8 +26,8 @@ Sigue la [guía de inicio](docs/GUIA.md). Todo lo demás está en el [manual](do
 
 ## Qué hace
 
-- Abre CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF V2000, salidas de ORCA y Gaussian (geometrías y sus energías) y paquetes RO-Crate ZIP v1.
-- Muestra la estructura en 3D, con inspector de celda y átomos.
+- Abre CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF V2000, salidas de ORCA y Gaussian (geometrías y sus energías), densidades y orbitales (`.cube`, `CHGCAR`) y paquetes RO-Crate ZIP v1.
+- Muestra la estructura en 3D, con inspector de celda y átomos, y dibuja densidades y orbitales como superficies.
 - Edita átomos, genera superceldas, deshace y rehace.
 - Mide distancias y ángulos.
 - Guarda proyectos y exporta a CIF, extended XYZ, POSCAR y MOL/SDF. Algunos formatos pierden información al convertir.

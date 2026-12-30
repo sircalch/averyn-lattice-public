@@ -14,11 +14,13 @@ The screenshots were taken from the same interface running in a browser; the ins
 
 ![Start screen](images/en/01-start.png)
 
-Click **Open structure** and choose a file: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, an ORCA or Gaussian output (`.out`, `.log`; every geometry of an optimization becomes a frame), a saved project (`.avlattice.json`) or an Averyn Lattice RO-Crate ZIP. The example buttons load a structure without any file of yours. The **Español** button, at the top right, changes the language.
+Click **Open structure** and choose a file: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, an ORCA or Gaussian output (`.out`, `.log`; every geometry of an optimization becomes a frame), a density or orbital grid (`.cube`, or VASP `CHGCAR`, `LOCPOT` and similar), a saved project (`.avlattice.json`) or an Averyn Lattice RO-Crate ZIP. The example buttons load a structure without any file of yours. The **Español** button, at the top right, changes the language.
 
 Files stay on your computer. A file that cannot be read is refused with a message that says why. What each format keeps and loses is listed in [FORMATS.md](FORMATS.md).
 
 If a CIF names its space group but lists no symmetry operations, the cell is completed from the name. When the name is not enough to do it safely, only the listed atoms are shown. **Reader notes** says what was done in each case.
+
+If two atoms are closer than 0.5 Å, a warning above the view names them. It is usually a repeated atom or an error in the file. Species that share a partially occupied site do not count.
 
 ## 2. The window
 
@@ -42,7 +44,7 @@ Select an atom by clicking it in the view or in the list. **Inspect** then shows
 - **Representation:** space filling (van der Waals radii of Alvarez, 2013), ball and stick (sizes that follow the covalent radius), or wireframe.
 - **Repeat atoms on cell faces:** also draws the periodic copies of atoms that sit on a face, edge or corner of the cell. They are only drawn: they are not counted as atoms or exported, and clicking one selects the original atom.
 - **Depth cueing:** makes what is farther away paler.
-- **Renderer** (in **Image and renderer**): *Instanced 3D (WebGL)* is the normal one. *Compatible SVG* is a simpler fallback; bonds, polyhedra, labels, copies on the faces and the PNG image need WebGL.
+- **Renderer** (in **Image and renderer**): *Instanced 3D (WebGL)* is the normal one. *Compatible SVG* is a simpler fallback; bonds, polyhedra, surfaces, labels, copies on the faces and the PNG image need WebGL.
 
 Element colors are the traditional CPK/Jmol ones.
 
@@ -60,6 +62,14 @@ These change only the drawing and the PNG image. They are not saved or exported 
 - **Polyhedra** draws the coordination polyhedron around each metal (also Si, and P, S, As or Se surrounded by O or F) with 4 to 16 non-metal neighbours, hydrogen not counted. A square-planar site appears as a flat square. Check that the neighbours are the ones you expect.
 - **Hide hydrogens** removes them from the drawing only. **Visible atoms** does the same for each other element; polyhedra stay even if their corner atoms are hidden.
 - **Polyhedra of** (when there are several kinds) chooses which metals get a polyhedron.
+
+![Orbital drawn as a surface](images/en/08-surface.png)
+
+- **Grid surface** (after opening a `.cube` or VASP grid) draws the points where the density or orbital equals the **Isovalue**. Type it or use the slider. The initial value is only a starting point: state the one you use in your figure. If there are negative values, their part is drawn in another colour. **Opacity** and both colours can be changed.
+- **Data** chooses among several orbitals, or between the total and the spin density.
+- Below are the size of the grid, its extreme values and its integral. For an electron density the integral should be close to the number of electrons in the calculation; for an orbital, that of the square should be close to 1.
+- **The grid is the cell of a crystal** adds the cell to a `.cube`, because the format does not say whether it is periodic.
+- The surface is hidden if you change the structure, because the grid belongs to the original atoms. The grid is not saved in the project: open the file again to see it.
 
 ![Labels on the image](images/en/05-labels.png)
 
@@ -105,6 +115,6 @@ If you close without saving, the program may offer **Restore draft** next time. 
 
 ## 9. Limits
 
-- Files up to 4 MiB and structures up to 5,000 atoms.
+- Files up to 4 MiB (64 MiB for ORCA and Gaussian outputs; 128 MiB and 12 million values for grids) and structures up to 5,000 atoms.
 - Alternate conformations in PDBx/mmCIF are not handled; such files are refused.
 - Beta software without independent scientific validation. What has been compared with ASE is in [validation/RESULTS.md](../validation/RESULTS.md).

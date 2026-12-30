@@ -14,11 +14,13 @@ Las capturas son de la misma interfaz abierta en un navegador; la ventana instal
 
 ![Pantalla inicial](images/es/01-start.png)
 
-Pulsa **Abrir estructura** y elige un archivo: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, una salida de ORCA o Gaussian (`.out`, `.log`; cada geometría de una optimización es un cuadro), un proyecto guardado (`.avlattice.json`) o un ZIP RO-Crate de Averyn Lattice. Los botones de ejemplo cargan una estructura sin usar archivos tuyos. El botón **English**, arriba a la derecha, cambia el idioma.
+Pulsa **Abrir estructura** y elige un archivo: CIF, XYZ, extended XYZ, POSCAR/CONTCAR, PDB, MOL/SDF V2000, una salida de ORCA o Gaussian (`.out`, `.log`; cada geometría de una optimización es un cuadro), una rejilla de densidad u orbital (`.cube`, o `CHGCAR`, `LOCPOT` y similares de VASP), un proyecto guardado (`.avlattice.json`) o un ZIP RO-Crate de Averyn Lattice. Los botones de ejemplo cargan una estructura sin usar archivos tuyos. El botón **English**, arriba a la derecha, cambia el idioma.
 
 Tus archivos no salen del equipo. Un archivo que no se puede leer se rechaza con un mensaje que dice por qué. Lo que conserva y pierde cada formato está en [FORMATS.md](FORMATS.md) (en inglés).
 
 Si un CIF dice su grupo espacial pero no trae las operaciones de simetría, la celda se completa a partir del nombre. Cuando el nombre no basta para hacerlo con seguridad, solo se muestran los átomos escritos. **Notas del lector** dice qué se hizo en cada caso.
+
+Si dos átomos están a menos de 0.5 Å, un aviso sobre la vista dice cuáles son. Suele ser un átomo repetido o un error del archivo. Las especies que comparten un sitio con ocupación parcial no cuentan.
 
 ## 2. La ventana
 
@@ -42,7 +44,7 @@ Selecciona un átomo en la vista o en la lista. **Inspeccionar** muestra sus coo
 - **Representación:** esferas (radios de van der Waals de Alvarez, 2013), bolas y varillas (tamaños proporcionales al radio covalente), o alambre.
 - **Repetir átomos en las caras:** dibuja también las copias periódicas de los átomos que están en una cara, arista o vértice de la celda. Son solo dibujo: no cuentan como átomos ni se exportan, y al pulsar una se selecciona el átomo original.
 - **Profundidad:** aclara lo que está más lejos.
-- **Renderizador** (en **Imagen y renderizador**): *3D instanciado (WebGL)* es el normal. *SVG compatible* es una alternativa más simple; los enlaces, poliedros, etiquetas, copias en las caras y la imagen PNG necesitan WebGL.
+- **Renderizador** (en **Imagen y renderizador**): *3D instanciado (WebGL)* es el normal. *SVG compatible* es una alternativa más simple; los enlaces, poliedros, superficies, etiquetas, copias en las caras y la imagen PNG necesitan WebGL.
 
 Los colores de los elementos son los tradicionales CPK/Jmol.
 
@@ -60,6 +62,14 @@ Cambian solo el dibujo y la imagen PNG. No se guardan ni se exportan con la estr
 - **Poliedros** dibuja el poliedro de coordinación alrededor de cada metal (también Si, y P, S, As o Se rodeados de O o F) con 4 a 16 vecinos no metálicos, sin contar hidrógenos. Un sitio cuadrado plano aparece como un cuadrado. Revisa que los vecinos sean los que esperas.
 - **Ocultar hidrógenos** los quita solo del dibujo. **Átomos visibles** hace lo mismo con cada uno de los demás elementos; los poliedros se conservan aunque ocultes los átomos de sus vértices.
 - **Poliedros de** (cuando hay varios tipos) elige qué metales llevan poliedro.
+
+![Orbital dibujado como superficie](images/es/08-surface.png)
+
+- **Superficie de la rejilla** (al abrir un archivo `.cube` o de VASP) dibuja los puntos donde la densidad o el orbital vale el **Isovalor**. Escríbelo o usa la barra. El valor inicial es solo un punto de partida: indica en tu figura el que uses. Si hay valores negativos, su parte se dibuja con otro color. **Opacidad** y los dos colores se pueden cambiar.
+- **Datos** elige entre varios orbitales, o entre la densidad total y la de espín.
+- Debajo aparecen el tamaño de la rejilla, sus valores extremos y la integral. En una densidad electrónica, la integral debe acercarse al número de electrones del cálculo; en un orbital, la del cuadrado debe acercarse a 1.
+- **La rejilla es la celda de un cristal** añade la celda a un `.cube`, porque el formato no dice si es periódico.
+- La superficie se oculta si cambias la estructura, porque la rejilla corresponde a los átomos originales. La rejilla no se guarda en el proyecto: para volver a verla, abre de nuevo el archivo.
 
 ![Etiquetas sobre la imagen](images/es/05-labels.png)
 
@@ -105,6 +115,6 @@ Si cierras sin guardar, al volver puede ofrecer **Restaurar borrador**. No lo us
 
 ## 9. Límites
 
-- Archivos de hasta 4 MiB y estructuras de hasta 5,000 átomos.
+- Archivos de hasta 4 MiB (64 MiB las salidas de ORCA y Gaussian; 128 MiB y 12 millones de valores las rejillas) y estructuras de hasta 5,000 átomos.
 - No se manejan las conformaciones alternativas en PDBx/mmCIF; esos archivos se rechazan.
 - Es una beta sin validación científica independiente. Lo comparado contra ASE está en [validation/RESULTS.md](../validation/RESULTS.md) (en inglés).

@@ -7,10 +7,12 @@ import { createPortal } from "react-dom";
 import { axisTriad } from "../core/axisTriad";
 import type { Representation } from "../core/atomRadii";
 import { Icon, type IconName } from "./Icon";
-import { Fragment, lazy, Suspense, useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Fragment, lazy, Suspense, useCallback, useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { elementColor } from "../core/elements";
 import { projectStructure } from "../core/viewportProjection";
 import type { StructureData } from "../core/structure";
+import { suggestedIsovalue, type VolumetricGrid } from "../core/volumetric";
+import { SurfaceOptions, type SurfaceSettings } from "./SurfaceOptions";
 
 import type { CaptureOptions } from "./InstancedStructureViewport";
 const InstancedStructureViewport = lazy(() => import("./InstancedStructureViewport").then((module) => ({ default: module.InstancedStructureViewport })));
@@ -25,12 +27,16 @@ interface Props {
   readonly distancePairs?: readonly (readonly string[])[];
   /** Where the display options go; without it they stay above the drawing. */
   readonly optionsSlot?: HTMLElement | null;
+  /** Densities or orbitals read with the structure. */
+  readonly grids?: readonly VolumetricGrid[] | undefined;
 }
 
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 10;
 /** Above this size the bond search is left for the user to start. */
 const AUTO_BOND_SITES = 2000;
+
+const FIRST_SURFACE: SurfaceSettings = { shown: true, grid: 0, isovalue: "", opacity: 0.6, negative: true, positiveColor: "#e8c21a", negativeColor: "#22a7c4" };
 
 const labels = {
   es: { rotateLeft: "Girar a la izquierda", rotateRight: "Girar a la derecha", pan: "Mover vista", reset: "Ajustar y centrar", savePng: "Guardar imagen PNG", zoom: "Zoom", view: "Vista 3D de la estructura", rotateHint: "Arrastrar: girar · botón derecho: mover · rueda: zoom", panHint: "Arrastrar: mover · rueda: zoom", representation: "Representación", spaceFilling: "Esferas", ballAndStick: "Bolas y varillas", wireframe: "Alambre", renderer: "Renderizador", instanced: "3D instanciado (WebGL)", svg: "SVG compatible" },
@@ -49,7 +55,7 @@ function readSavedView(): SavedView | undefined {
   }
 }
 
-export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, optionsSlot }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, optionsSlot, grids }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
@@ -100,6 +106,20 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const drawn = useMemo(() => images.length ? { ...structure, sites: [...structure.sites, ...images.map((item) => item.site)] } : structure, [structure, images]);
   const drawnPolyhedra = useMemo(() => polyhedra && images.length && structure.cell ? [...polyhedra, ...boundaryPolyhedra(polyhedra, structure.cell, structure.pbc)] : polyhedra, [polyhedra, images, structure]);
   const selectDrawn = useCallback((id: string) => onSelect(originals.get(id) ?? id), [onSelect, originals]);
+  const [surface, setSurface] = useState<SurfaceSettings>(FIRST_SURFACE);
+  const [surfaceOf, setSurfaceOf] = useState<readonly VolumetricGrid[]>();
+  // Another file starts from its own isovalue; colours and opacity stay as chosen.
+  if (grids && grids !== surfaceOf) {
+    setSurfaceOf(grids);
+    setSurface({ ...surface, shown: true, grid: 0, isovalue: String(suggestedIsovalue(grids[0]!)) });
+  }
+  const changeSurface = (change: Partial<SurfaceSettings>) => setSurface((current) => ({
+    ...current, ...change,
+    ...(change.grid === undefined || !grids ? {} : { isovalue: String(suggestedIsovalue(grids[change.grid]!)) }),
+  }));
+  const surfaceGrid = grids && surface.shown ? grids[surface.grid] : undefined;
+  // Large grids take a moment: the controls answer first and the surface follows.
+  const isovalue = useDeferredValue(Number(surface.isovalue));
   const [savedView, setSavedView] = useState(readSavedView);
   // Atom names written on the view. Tied to the loaded file, like the distance labels.
   const [named, setNamed] = useState<{ source: string; ids: string[] }>({ source: "", ids: [] });
@@ -219,6 +239,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     {instanced ? <label className="option-check"><input type="checkbox" checked={showPolyhedra} onChange={(event) => { setShowPolyhedra(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Poliedros" : "Polyhedra"}</span></label> : null}
     {instanced ? <label className="option-check"><input type="checkbox" checked={depthCue} onChange={(event) => setDepthCue(event.target.checked)} /><span>{es ? "Profundidad" : "Depth cueing"}</span></label> : null}
     {canHide ? <label className="option-check"><input type="checkbox" checked={hideHydrogens} onChange={(event) => setHideHydrogens(event.target.checked)} /><span>{es ? "Ocultar hidrógenos" : "Hide hydrogens"}</span></label> : null}
+    {instanced && grids ? <SurfaceOptions language={language} grids={grids} settings={surface} onChange={changeSurface} /> : null}
     {elements.length > 1 ? <fieldset className="element-toggles"><legend>{es ? "Átomos visibles" : "Visible atoms"}</legend>{elements.map((element) => <label key={element}><input type="checkbox" checked={!hiddenElements.includes(element)} disabled={!hiddenElements.includes(element) && elements.length - hiddenElements.length === 1} onChange={() => toggle("atoms", element)} />{colourOf(element)}<span>{element}</span></label>)}</fieldset> : null}
     {instanced && centres.length > 1 ? <fieldset className="element-toggles"><legend>{es ? "Poliedros de" : "Polyhedra of"}</legend>{centres.map((element) => <label key={element}><input type="checkbox" checked={!hiddenPolyhedra.includes(element)} onChange={() => toggle("polyhedra", element)} />{colourOf(element)}<span>{element}</span></label>)}</fieldset> : null}
     {bonds && instanced ? <p className="option-note" role="status">{es
@@ -295,6 +316,11 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           onUnavailable={disableInstancedRenderer}
           onZoom={zoomBy}
           depthCue={depthCue}
+          surfaceGrid={surfaceGrid}
+          isovalue={isovalue}
+          negativeSurface={surface.negative}
+          surfaceColors={surface.positiveColor + surface.negativeColor}
+          surfaceOpacity={surface.opacity}
         />
         </Suspense>
       ) : <svg

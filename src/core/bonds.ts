@@ -16,14 +16,10 @@ export type Bond = readonly [AtomicSite, AtomicSite, Vec3?];
 interface Point { readonly index: number; readonly position: Vec3; readonly shift?: Vec3; readonly positive?: boolean }
 
 /**
- * Pairs drawn as bonds when the user asks for bonds by distance. A display aid only:
- * it is not stored, exported or used by any calculation. With a cell, neighbours across a
- * periodic boundary are found in the adjacent cells.
+ * Visits each pair of sites closer than `reach` once per periodic image, with the shift that takes the
+ * second site to that image.
  */
-export function bondsByDistance(sites: readonly AtomicSite[], cell?: Cell, pbc: readonly [boolean, boolean, boolean] = [false, false, false]): Bond[] {
-  const radii = sites.map((site) => RADII[ELEMENT_SYMBOLS.indexOf(site.element)]);
-  const largest = Math.max(0, ...radii.map((radius) => radius ?? 0));
-  const reach = 2 * largest + BOND_TOLERANCE_ANGSTROM;
+function forEachPair(sites: readonly AtomicSite[], cell: Cell | undefined, pbc: readonly [boolean, boolean, boolean], reach: number, visit: (first: number, second: number, distance: number, shift?: Vec3) => void): void {
   const points: Point[] = sites.map((site, index) => ({ index, position: site.position }));
   if (cell) {
     // Copies of the atoms in the neighbouring cells, kept only where one could reach an original.
@@ -40,7 +36,6 @@ export function bondsByDistance(sites: readonly AtomicSite[], cell?: Cell, pbc: 
     }
   }
   points.sort((a, b) => a.position[0] - b.position[0]);
-  const bonds: Bond[] = [];
   for (let i = 0; i < points.length; i += 1) {
     for (let j = i + 1; j < points.length; j += 1) {
       let first = points[i]!;
@@ -50,13 +45,43 @@ export function bondsByDistance(sites: readonly AtomicSite[], cell?: Cell, pbc: 
       if (first.shift) [first, second] = [second, first];
       // A bond across the boundary is met from both ends; keep one.
       if (second.shift && (first.index > second.index || (first.index === second.index && !second.positive))) continue;
-      const radius = radii[first.index];
-      const other = radii[second.index];
-      if (radius === undefined || other === undefined) continue;
       const distance = Math.hypot(second.position[0] - first.position[0], second.position[1] - first.position[1], second.position[2] - first.position[2]);
-      if (distance < MINIMUM_BOND_ANGSTROM || distance > radius + other + BOND_TOLERANCE_ANGSTROM) continue;
-      bonds.push(second.shift ? [sites[first.index]!, sites[second.index]!, second.shift] : [sites[first.index]!, sites[second.index]!]);
+      if (distance <= reach) visit(first.index, second.index, distance, second.shift);
     }
   }
+}
+
+/**
+ * Pairs drawn as bonds when the user asks for bonds by distance. A display aid only:
+ * it is not stored, exported or used by any calculation. With a cell, neighbours across a
+ * periodic boundary are found in the adjacent cells.
+ */
+export function bondsByDistance(sites: readonly AtomicSite[], cell?: Cell, pbc: readonly [boolean, boolean, boolean] = [false, false, false]): Bond[] {
+  const radii = sites.map((site) => RADII[ELEMENT_SYMBOLS.indexOf(site.element)]);
+  const largest = Math.max(0, ...radii.map((radius) => radius ?? 0));
+  const bonds: Bond[] = [];
+  forEachPair(sites, cell, pbc, 2 * largest + BOND_TOLERANCE_ANGSTROM, (first, second, distance, shift) => {
+    const radius = radii[first];
+    const other = radii[second];
+    if (radius === undefined || other === undefined) return;
+    if (distance < MINIMUM_BOND_ANGSTROM || distance > radius + other + BOND_TOLERANCE_ANGSTROM) return;
+    bonds.push(shift ? [sites[first]!, sites[second]!, shift] : [sites[first]!, sites[second]!]);
+  });
   return bonds;
+}
+
+/** No chemical bond is this short (H–H is 0.74 Å). */
+export const OVERLAP_ANGSTROM = 0.5;
+
+/** Pairs of atoms on nearly the same place. Species or disordered positions that share a site up to full occupancy do not count. */
+export function overlappingAtoms(sites: readonly AtomicSite[], cell?: Cell, pbc: readonly [boolean, boolean, boolean] = [false, false, false]): { readonly first: AtomicSite; readonly second: AtomicSite; readonly distance: number }[] {
+  const pairs = new Map<string, { first: AtomicSite; second: AtomicSite; distance: number }>();
+  forEachPair(sites, cell, pbc, OVERLAP_ANGSTROM, (i, j, distance) => {
+    const first = sites[i]!;
+    const second = sites[j]!;
+    if (i === j || (first.occupancy ?? 1) + (second.occupancy ?? 1) <= 1.02) return; // 0.775 + 0.225 is often printed as 0.78 + 0.23
+    const known = pairs.get(`${i}:${j}`);
+    if (!known || distance < known.distance) pairs.set(`${i}:${j}`, { first, second, distance });
+  });
+  return [...pairs.values()].sort((a, b) => a.distance - b.distance);
 }
