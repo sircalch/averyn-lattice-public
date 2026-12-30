@@ -52,6 +52,18 @@ Un archivo con varios cuadros (por ejemplo, una optimización) se abre en el úl
 
 En una salida de ORCA o Gaussian, una gráfica bajo la vista muestra la energía de cada geometría, en kcal/mol sobre la más baja. Pulsa un punto para ver esa geometría; **Descargar datos (CSV)** guarda los números. En ORCA es la energía final *single point*; en Gaussian es la energía SCF, que no es la que se optimiza en cálculos post-HF.
 
+### Preparar un cálculo
+
+![Entrada de ORCA para el agua](images/es/12-input.png)
+
+En **Exportar**, **Preparar un cálculo** escribe la entrada para el programa que elijas con la estructura que ves. Lattice no lanza el cálculo: descarga el archivo y ejecútalo donde siempre.
+
+- **ORCA y Gaussian:** elige el cálculo, el método, la base, la carga, la multiplicidad, el disolvente, los procesos y la memoria. El método y la base admiten cualquier palabra clave del programa. Si la multiplicidad no es posible con ese número de electrones, te avisa.
+- **Quantum ESPRESSO y VASP:** solo para cristales. La malla de puntos k se calcula a partir de la distancia que indiques; si hay un hueco de 7 Å o más, como en una lámina, se usa un solo punto en esa dirección. Para VASP se escriben INCAR, KPOINTS y POSCAR.
+- No se incluyen pseudopotenciales ni POTCAR. Tampoco se escriben restricciones, magnetismo átomo a átomo ni correcciones como DFT+U: añádelos a mano.
+- Los valores que aparecen son un punto de partida, no una recomendación para tu sistema.
+- No se puede preparar un cálculo con átomos encimados o con ocupación parcial.
+
 ### Grupo espacial
 
 ![Simetría encontrada en el rutilo](images/es/11-symmetry.png)

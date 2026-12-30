@@ -48,6 +48,7 @@ import { BrandMark } from "./components/BrandMark";
 import { Icon } from "./components/Icon";
 import { MenuBar, type Menu } from "./components/MenuBar";
 
+const CalculationInputPanel = lazy(() => import("./components/CalculationInputPanel").then((module) => ({ default: module.CalculationInputPanel })));
 const SymmetryPanel = lazy(() => import("./components/SymmetryPanel").then((module) => ({ default: module.SymmetryPanel })));
 const VibrationPanel = lazy(() => import("./components/VibrationPanel").then((module) => ({ default: module.VibrationPanel })));
 const PowderPanel = lazy(() => import("./components/PowderPanel").then((module) => ({ default: module.PowderPanel })));
@@ -242,6 +243,8 @@ function compositionOf(structure: StructureData): string {
 export default function App() {
   const [optionsSlot, setOptionsSlot] = useState<HTMLDivElement | null>(null);
   const [toolTab, setToolTab] = useState<ToolTab>("inspect");
+  const [inputOpened, setInputOpened] = useState(false);
+  if (toolTab === "export" && !inputOpened) setInputOpened(true);
   const [language, setLanguage] = useState<Language>("es");
   const [workspaceMode, setWorkspaceMode] = useState<"builder" | "protein-comparison" | "scientific">("builder");
   const [enginePilotRequested, setEnginePilotRequested] = useState(false);
@@ -1216,6 +1219,8 @@ export default function App() {
               {structure.sites.some(isPartialSite) && <p className="muted-line" role="alert"><strong>{language === "es"
                 ? "Cuidado: esta estructura tiene sitios mixtos o parciales. Solo el CIF guarda la ocupancia. En XYZ, POSCAR y MOL cada especie sale como un átomo completo, con átomos encimados. No los uses para calcular sin elegir antes una sola especie por posición."
                 : "Warning: this structure has mixed or partial sites. Only CIF stores occupancy. In XYZ, POSCAR and MOL every species is written as a full atom, with overlapping atoms. Do not use them in calculations before choosing one species per position."}</strong></p>}
+              {/* Stays mounted after its first use, to keep what was typed; a new file starts again from its own defaults. */}
+              {inputOpened && <Suspense fallback={null}><CalculationInputPanel key={structure.filename + structure.sourceText.length} structure={structure} language={language} /></Suspense>}
               <section className="export-panel" aria-labelledby="edited-export-heading">
                 <div className="panel-heading"><div><h2 id="edited-export-heading">{text.exportEdited} · {structure.cell ? "extXYZ" : "XYZ"}</h2></div></div>
                 <details className="export-details"><summary>{language === "es" ? "Qué se conserva y qué se pierde" : "What is kept and lost"}</summary>

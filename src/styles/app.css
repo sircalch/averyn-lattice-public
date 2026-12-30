@@ -595,3 +595,12 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .symmetry-panel dt { color: var(--muted); }
 .symmetry-panel dd { margin: 0; text-align: right; }
 .symmetry-downloads { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+.calculation-fields { display: grid; gap: 8px; padding: 0 14px; font-size: 12px; }
+.calculation-fields label { display: grid; gap: 3px; min-width: 0; color: var(--muted); }
+.calculation-fields input:not([type="checkbox"]), .calculation-fields select { width: 100%; min-width: 0; }
+.calculation-fields .check-line { display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.calculation-pair { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 8px; }
+.calculation-input pre { max-height: 260px; margin: 8px 14px; padding: 8px 10px; overflow: auto; border: 1px solid var(--line-soft); background: #fff; font-size: 11px; line-height: 1.45; user-select: text; }
+.calculation-files, .calculation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 4px 14px; }
+.calculation-files [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.calculation-input .calculation-error { color: #9b1c1c; }

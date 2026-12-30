@@ -21,6 +21,9 @@ choices and no indication of which (`F d -3 m`) is used only if the chemical for
 option. When the group is unknown, contradicts its number or the cell, or stays ambiguous, only the listed
 atoms are shown and a reader note says why. A note also says when the cell was completed this way.
 
+**Prepare a calculation** (Export) writes input files for ORCA, Gaussian, Quantum ESPRESSO (`pw.x`) and VASP (INCAR, KPOINTS,
+POSCAR), without pseudopotentials. They are only written, not read back.
+
 **Find symmetry** (Inspect) writes two more CIF files: the conventional cell with the space group found, its operations
 and one atom per equivalent set (averaged onto its symmetric position), and the primitive cell in P 1.
 

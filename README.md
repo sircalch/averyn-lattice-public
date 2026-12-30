@@ -30,6 +30,7 @@ Then follow the [getting started guide](docs/GUIDE.md). Everything else is in th
 - Shows the structure in 3D, with a cell and atom inspector, and draws densities and orbitals as surfaces.
 - Edits atoms, builds supercells, with undo and redo.
 - Measures distances and angles.
+- Prepares input files for ORCA, Gaussian, Quantum ESPRESSO and VASP.
 - Finds the space group of a crystal and exports a CIF with its symmetry or its primitive cell.
 - Animates the vibrations and draws the IR spectrum of an ORCA or Gaussian output.
 - Simulates the X-ray powder pattern and compares it with a measured one.

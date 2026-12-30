@@ -1,5 +1,22 @@
 # Validation results (2026-12-26)
 
+## Input files for calculations (2026-12-30, not released)
+
+**ORCA 6.1.1**: the 20 inputs of `inputs.mjs` (molecules of two and three atoms: every task, a radical, an anion, two
+processes and the 12 solvents) were run and all ended normally. The search for the HCN transition state gives one
+imaginary frequency (1122i cm⁻¹).
+
+**Quantum ESPRESSO and VASP**: the inputs of 100 COD crystals were read with ASE 3.29.0 with the same elements, and the same
+cells and positions within 5e-9 Å; the k-point meshes follow the rule of `KSPACING`. The other 100 files were refused, 99 for
+partial occupancies and one for overlapping atoms. **Gaussian**: ASE reads the atoms of the five inputs.
+
+Not covered: Gaussian, Quantum ESPRESSO and VASP were not run.
+
+**Grids from a real calculation**: the electron density and the highest occupied orbital of water written by
+`orca_plot` (60³ points) agree with ASE (values 4.1e-8 relative, positions 3.6e-9 Å) and scikit-image (vertices 3.0e-7 Å, area
+0.0003 %). The square of the orbital integrates to 0.99999. The density integrates to 9.48 instead of 10 electrons on this
+coarse grid, the same as the sum over the values ASE reads.
+
 ## Space group found from the atoms (2026-12-30, version 0.11.0)
 
 430 crystals compared with spglib 2.8.0 at a tolerance of 0.01 Å: one made for each of the 230 space groups (random
@@ -53,7 +70,8 @@ its exact area and volume, oblique and left-handed grids, and that a random fiel
 The overlapping-atom warning was run on the 214 readable files of the third round (200 COD, 14 PDB). It names two: 4020256, which
 lists two hydrogens twice, and 4HHB, where CG and CD of proline D58 are 0.23 Å apart in the deposited file.
 
-Not covered: the grids come from analytic functions written by ASE, not from ORCA, Gaussian or VASP runs.
+The grids of this round come from analytic functions written by ASE; two from an ORCA run are in the section on input
+files. Not covered: grids from Gaussian or VASP runs.
 
 ## CIF symmetry from the space-group name, and CIF export (2026-12-29, version 0.11.0)
 
@@ -185,6 +203,8 @@ node validation/real.mjs lattice.json cod rcsb      # folders with downloaded .c
 python validation/compare_real.py lattice.json results.json
 node validation/symmetry.mjs out-symmetry cod
 python validation/compare_symmetry.py out-symmetry
+node validation/inputs.mjs inputs cod
+python validation/compare_inputs.py inputs C:/ORCA_6.1.1/orca.exe
 python validation/compare_found_symmetry.py generate powder.json cases.json      # after powder.mjs
 node validation/found_symmetry.mjs cases.json found.json
 python validation/compare_found_symmetry.py compare cases.json found.json

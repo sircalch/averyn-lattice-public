@@ -52,6 +52,18 @@ A file with several frames (for example an optimization) opens on the last one; 
 
 For an ORCA or Gaussian output, a plot under the view shows the energy of each geometry, in kcal/mol above the lowest. Click a point to see that geometry; **Download data (CSV)** saves the numbers. ORCA's is the final single point energy; Gaussian's is the SCF energy, which is not the optimized quantity in post-HF jobs.
 
+### Prepare a calculation
+
+![ORCA input for water](images/en/12-input.png)
+
+In **Export**, **Prepare a calculation** writes the input of the program you choose for the structure you see. Lattice does not run it: download the file and run it where you usually do.
+
+- **ORCA and Gaussian:** choose the task, method, basis set, charge, multiplicity, solvent, processes and memory. Method and basis set accept any keyword of the program. You are told if the multiplicity is not possible with that number of electrons.
+- **Quantum ESPRESSO and VASP:** only for crystals. The k-point mesh is calculated from the spacing you give; if there is a gap of 7 Å or more, as in a slab, a single point is used in that direction. For VASP, INCAR, KPOINTS and POSCAR are written.
+- Pseudopotentials and POTCAR are not included. Constraints, magnetism per atom and corrections such as DFT+U are not written either: add them by hand.
+- The values shown are a starting point, not a recommendation for your system.
+- A calculation cannot be prepared with overlapping atoms or partial occupancies.
+
 ### Space group
 
 ![Symmetry found in rutile](images/en/11-symmetry.png)

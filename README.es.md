@@ -30,6 +30,7 @@ Sigue la [guía de inicio](docs/GUIA.md). Todo lo demás está en el [manual](do
 - Muestra la estructura en 3D, con inspector de celda y átomos, y dibuja densidades y orbitales como superficies.
 - Edita átomos, genera superceldas, deshace y rehace.
 - Mide distancias y ángulos.
+- Prepara archivos de entrada para ORCA, Gaussian, Quantum ESPRESSO y VASP.
 - Averigua el grupo espacial de un cristal y exporta el CIF con su simetría o su celda primitiva.
 - Anima las vibraciones y dibuja el espectro IR de una salida de ORCA o Gaussian.
 - Simula el difractograma de polvo (rayos X) y lo compara con uno medido.
