@@ -14,7 +14,7 @@
 ## CIF symmetry and CIF export
 
 Symmetry operators listed in the file always take precedence. If there are none, the space group is looked
-up in a table of 564 settings, and only a setting that the cell metric allows is used. A name with two origin
+up in a table of 563 settings, and only a setting that the cell metric allows is used. A name with two origin
 choices and no indication of which (`F d -3 m`) is used only if the chemical formula and Z leave a single
 option. When the group is unknown, contradicts its number or the cell, or stays ambiguous, only the listed
 atoms are shown and a reader note says why. A note also says when the cell was completed this way.

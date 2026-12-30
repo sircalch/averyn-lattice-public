@@ -3,7 +3,7 @@
 ## CIF symmetry from the space-group name, and CIF export (2026-12-29, not released)
 
 Lattice's own decoder gives the same operations as spglib 2.8.0 for the 530 settings of International
-Tables, and as gemmi 0.7.5 for 34 further settings (`src/core/spaceGroup.test.ts`).
+Tables, and as gemmi 0.7.5 for 33 further settings (`src/core/spaceGroup.test.ts`).
 
 On the 200 COD files of the third round, the symmetry operators were hidden and the completed cell was
 compared with the one the listed operators give (largest distance allowed 0.01 Å):
