@@ -16,7 +16,6 @@ const slab = editing.makeSlab(halite, [1, 0, 0], 2, 7.5);
 const poscar = writePoscar(slab);
 writeFileSync(join(out, "slab.POSCAR"), typeof poscar === "string" ? poscar : poscar.text ?? poscar.content);
 const summary = (s) => ({ atoms: s.sites.length, a: s.cell.lengths.map((v) => Number(v.toFixed(4))), volume: Number(s.cell.volume.toFixed(3)) });
-const normal = slab.sites.map((site) => site.position);
 console.log("halite", summary(halite), "\nsupercell", summary(supercell), "\nslab", summary(slab), slab.metadata.generatedSurface, "d(hkl)", slab.metadata.surfaceInterplanarSpacingAngstrom, "warnings", JSON.stringify(halite.warnings));
 
 if (process.argv[3]) {
