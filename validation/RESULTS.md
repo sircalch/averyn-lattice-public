@@ -1,6 +1,6 @@
 # Validation results (2026-12-26)
 
-## Ordered structures from disordered crystals (2026-12-30, not released)
+## Ordered structures from disordered crystals (2026-12-30, version 0.13.0)
 
 Of the 200 COD crystals, 99 have partial atoms and 29 of them declare alternatives. In these 29, `ordered.mjs` keeps the main
 alternative as a real structure, and `compare_ordered.py` checks it with occupancies and groups read again by gemmi 0.7.5, and with ASE 3.29.0:
