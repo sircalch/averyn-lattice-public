@@ -111,6 +111,7 @@ export const STRUCTURE_MESSAGES_ES: ReadonlyArray<readonly [string, string]> = [
   ["PDB element symbol in columns 77–78 is missing or unsupported on line {line}.", "Falta el elemento (columnas 77–78) o no se admite en la línea {line} del PDB."],
   ["PDB coordinates exceed the supported ±1,000,000 Å limit on line {line}.", "Las coordenadas de la línea {line} del PDB superan ±1,000,000 Å."],
   ["PDB occupancy must be between 0 and 1 on line {line}.", "La ocupación de la línea {line} del PDB debe estar entre 0 y 1."],
+  ["The structure could not be ordered.", "No se pudo ordenar la estructura."],
   ["PDB atom serial {serial} is ambiguous for CONECT records.", "El número de átomo {serial} se repite en el PDB y no se pueden leer sus registros CONECT."],
   ["PDB contains more than {max} coordinate records.", "El PDB tiene más de {max} átomos."],
   ["PDB contains no supported ATOM or HETATM coordinate records.", "El PDB no tiene registros ATOM o HETATM que se puedan leer."],

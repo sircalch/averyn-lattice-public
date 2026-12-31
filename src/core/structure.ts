@@ -111,6 +111,8 @@ export type StructureOperation =
   | { readonly type: "translate-sites"; readonly siteIds: readonly string[]; readonly vectorAngstrom: Vec3; readonly previousSites: readonly AtomicSite[] }
   | { readonly type: "rotate-sites"; readonly siteIds: readonly string[]; readonly axisUnit: Vec3; readonly angleDegrees: number; readonly pivotAngstrom: Vec3; readonly previousSites: readonly AtomicSite[] }
   | { readonly type: "duplicate-sites"; readonly siteIds: readonly string[]; readonly vectorAngstrom: Vec3; readonly startIndex: number; readonly previousSites: readonly AtomicSite[]; readonly duplicatedSites: readonly AtomicSite[]; readonly previousConnections?: readonly AtomConnection[]; readonly duplicatedConnections: readonly AtomConnection[] }
+  /** Project-v6: atoms of the other disorder alternatives are removed, and those of the kept one become fully occupied. */
+  | { readonly type: "keep-main-alternative"; readonly removedIds: readonly string[]; readonly completedIds: readonly string[]; readonly previousSites: readonly AtomicSite[]; readonly previousConnections?: readonly AtomConnection[] }
   | { readonly type: "make-supercell"; readonly factors: Vec3; readonly previousCell: Cell; readonly previousSites: readonly AtomicSite[]; readonly previousConnections?: readonly AtomConnection[] }
   | { readonly type: "make-matrix-supercell"; readonly matrix: Mat3; readonly previousCell: Cell; readonly previousSites: readonly AtomicSite[]; readonly previousConnections?: readonly AtomConnection[] }
   /** Project-v1 legacy: `layers` records Miller-basis cell repeats using the original cut convention. */

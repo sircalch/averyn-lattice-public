@@ -10,6 +10,8 @@ const SDF_PROPERTIES_PROJECT_VERSION = 3;
 const HCOUNT_QUERY_PROJECT_VERSION = 4;
 const EXPLICIT_HYDROGEN_PROJECT_VERSION = 5;
 const PROJECT_VERSION = 5;
+/** Only written when the history needs it, so that other projects still open in earlier releases. */
+const ORDERING_PROJECT_VERSION = 6;
 const MAX_PROJECT_BYTES = 12 * 1024 * 1024;
 const OPERATION_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "set-cartesian-position": ["type", "siteId", "fromAngstrom", "toAngstrom"],
@@ -26,6 +28,7 @@ const OPERATION_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "translate-sites": ["type", "siteIds", "vectorAngstrom", "previousSites"],
   "rotate-sites": ["type", "siteIds", "axisUnit", "angleDegrees", "pivotAngstrom", "previousSites"],
   "duplicate-sites": ["type", "siteIds", "vectorAngstrom", "startIndex", "previousSites", "duplicatedSites", "previousConnections", "duplicatedConnections"],
+  "keep-main-alternative": ["type", "removedIds", "completedIds", "previousSites", "previousConnections"],
   "make-supercell": ["type", "factors", "previousCell", "previousSites", "previousConnections"],
   "make-matrix-supercell": ["type", "matrix", "previousCell", "previousSites", "previousConnections"],
   "make-slab": ["type", "miller", "layers", "vacuumAngstrom", "previousCell", "previousSites", "previousMetadata", "previousConnections"],
@@ -115,8 +118,9 @@ function parseSite(value: unknown, index: number, projectVersion: number): Atomi
   const element = normalizeElement(string(raw.element, `Site ${index + 1} element`, 3));
   if (!element) throw new StructureInputError(`Site ${index + 1} has an unsupported element symbol.`);
   const occupancy = raw.occupancy;
-  if (occupancy !== undefined && (typeof occupancy !== "number" || !Number.isFinite(occupancy) || occupancy < 0 || occupancy > 1)) {
-    throw new StructureInputError(`Site ${index + 1} occupancy must be between 0 and 1.`);
+  // Not limited to 0–1: some published CIF files go slightly over, and are kept as they are.
+  if (occupancy !== undefined && (typeof occupancy !== "number" || !Number.isFinite(occupancy))) {
+    throw new StructureInputError(`Site ${index + 1} occupancy must be a finite number.`);
   }
   const formalCharge = raw.formalCharge;
   if (formalCharge !== undefined && (typeof formalCharge !== "number" || !Number.isSafeInteger(formalCharge) || Math.abs(formalCharge) > 15)) {
@@ -393,6 +397,18 @@ function parseOperation(value: unknown, index: number, projectVersion: number): 
     const previousConnections = raw.previousConnections === undefined ? undefined : parseConnections(raw.previousConnections, `Operation ${index + 1} previous connections`);
     return { type: raw.type, siteIds, vectorAngstrom: rawVector as unknown as Vec3, startIndex, previousSites, duplicatedSites, ...(previousConnections === undefined ? {} : { previousConnections }), duplicatedConnections };
   }
+  if (raw.type === "keep-main-alternative") {
+    if (projectVersion < ORDERING_PROJECT_VERSION) throw new StructureInputError(`Operation ${index + 1} requires project schema version ${ORDERING_PROJECT_VERSION}.`);
+    const ids = (value: unknown, label: string) => {
+      if (!Array.isArray(value) || value.length > MAX_RENDER_SITES) throw new StructureInputError(`Operation ${index + 1} has an invalid list of ${label} atoms.`);
+      return value.map((id) => string(id, `Operation ${index + 1} ${label} atom`));
+    };
+    if (!Array.isArray(raw.previousSites) || raw.previousSites.length < 1 || raw.previousSites.length > MAX_RENDER_SITES) throw new StructureInputError(`Operation ${index + 1} has an invalid source snapshot.`);
+    const previousSites = raw.previousSites.map(parseVersionedSite);
+    if (new Set(previousSites.map((site) => site.id)).size !== previousSites.length) throw new StructureInputError(`Operation ${index + 1} source snapshot contains duplicate site identifiers.`);
+    const previousConnections = raw.previousConnections === undefined ? undefined : parseConnections(raw.previousConnections, `Operation ${index + 1} source connections`);
+    return { type: raw.type, removedIds: ids(raw.removedIds, "removed"), completedIds: ids(raw.completedIds, "completed"), previousSites, ...(previousConnections === undefined ? {} : { previousConnections }) };
+  }
   if (raw.type === "make-supercell") {
     const factors = vec3(raw.factors, `Operation ${index + 1} replication factors`);
     if (factors.some((factor) => !Number.isSafeInteger(factor) || factor < 1) || factors[0] * factors[1] * factors[2] <= 1) {
@@ -458,7 +474,7 @@ export function serializeProject(structure: StructureData): string {
   if ((structure.operations?.length ?? 0) > MAX_EDIT_OPERATIONS) throw new StructureInputError(`Project history is limited to ${MAX_EDIT_OPERATIONS} operations.`);
   const serialized = JSON.stringify({
     format: PROJECT_FORMAT,
-    schemaVersion: PROJECT_VERSION,
+    schemaVersion: structure.operations?.some(({ type }) => type === "keep-main-alternative") ? ORDERING_PROJECT_VERSION : PROJECT_VERSION,
     structure: { ...structure, operations: structure.operations ?? [] },
   }, null, 2);
   if (new TextEncoder().encode(serialized).byteLength > MAX_PROJECT_BYTES) throw new StructureInputError("Project exceeds the 12 MiB save limit.");
@@ -472,7 +488,7 @@ export function parseProject(text: string): StructureData {
   catch { throw new StructureInputError("Project file is not valid JSON."); }
   const project = record(rawProject, "Project file");
   assertOnlyFields(project, ["format", "schemaVersion", "structure"], "Project file");
-  if (project.format !== PROJECT_FORMAT || ![LEGACY_PROJECT_VERSION, PREVIOUS_PROJECT_VERSION, SDF_PROPERTIES_PROJECT_VERSION, HCOUNT_QUERY_PROJECT_VERSION, PROJECT_VERSION].includes(project.schemaVersion as number)) {
+  if (project.format !== PROJECT_FORMAT || ![LEGACY_PROJECT_VERSION, PREVIOUS_PROJECT_VERSION, SDF_PROPERTIES_PROJECT_VERSION, HCOUNT_QUERY_PROJECT_VERSION, PROJECT_VERSION, ORDERING_PROJECT_VERSION].includes(project.schemaVersion as number)) {
     throw new StructureInputError("Project format or schema version is unsupported.");
   }
   const raw = record(project.structure, "Project structure");
@@ -535,7 +551,7 @@ export function parseProject(text: string): StructureData {
   if (!Array.isArray(operationsRaw) || operationsRaw.length > MAX_EDIT_OPERATIONS) throw new StructureInputError(`Project operation history exceeds the ${MAX_EDIT_OPERATIONS}-operation limit.`);
   const operations = operationsRaw.map((operation, index) => parseOperation(operation, index, project.schemaVersion as number));
   const reopened: StructureData = {
-    name: string(raw.name, "Project structure name"),
+    name: string(raw.name === "" ? raw.filename : raw.name, "Project structure name", MAX_PROJECT_BYTES),
     filename: string(raw.filename, "Original filename"),
     format: raw.format,
     sourceText,

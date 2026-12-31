@@ -42,7 +42,9 @@ function pdbDisplacements(structure: StructureData): Map<string, Displacement> {
  * They describe the measured atoms, so an edited structure has none.
  */
 export function readDisplacements(structure: StructureData): ReadonlyMap<string, Displacement> | undefined {
-  if (structure.operations?.length) return undefined;
+  // Choosing one alternative moves no atom, so the tensors of the file are still those of the atoms that stay.
+  const chosen = structure.operations?.[0]?.type === "keep-main-alternative" ? structure.operations[0] : undefined;
+  if ((structure.operations?.length ?? 0) > (chosen ? 1 : 0)) return undefined;
   let found: Map<string, Displacement> | undefined;
   if (structure.format === "pdb" && /^ANISOU/m.test(structure.sourceText)) found = pdbDisplacements(structure);
   if (structure.format === "cif" && /_atom_site_aniso/i.test(structure.sourceText)) {
@@ -51,7 +53,7 @@ export function readDisplacements(structure: StructureData): ReadonlyMap<string,
     } catch {
       return undefined;
     }
-    const ids = new Set(structure.sites.map((site) => site.id));
+    const ids = new Set((chosen?.previousSites ?? structure.sites).map((site) => site.id));
     for (const id of found.keys()) if (!ids.has(id)) return undefined;
   }
   return found && [...found.values()].some((item) => !item.isotropic) ? found : undefined;

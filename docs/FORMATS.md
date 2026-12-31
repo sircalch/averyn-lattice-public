@@ -86,8 +86,9 @@ exports canonicalize resolved values to absolute `M ISO`. This is file-format
 compatibility behavior, not a model of isotope abundance or a basis for physical
 calculations; the dependency/data review remains open.
 
-Native project schema version `5` is the current writer format, identified by
-`format: "averyn-lattice-project"`; versions `1` through `5` are readable via
+Native projects are written with schema version `5`, or `6` if their history
+includes the ordering of a disordered crystal, and are identified by
+`format: "averyn-lattice-project"`; versions `1` through `6` are readable via
 the documented version-specific compatibility rules. Lengths and Cartesian coordinates are in ångström;
 cell angles are degrees; positions are Cartesian unless an explicit fractional
 tuple is present. The loader checks finite coordinates, element symbols, unique

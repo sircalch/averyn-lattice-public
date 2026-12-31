@@ -5,7 +5,7 @@ import { parseMolfile } from "./mol";
 import { parsePdb } from "./pdb";
 import { parseProject, serializeProject } from "./project";
 
-// Independent of project.test.ts (left untouched). Real mechanisms only: parseProject reads schema versions 1-5 and serializeProject
+// Independent of project.test.ts (left untouched). Real mechanisms only: parseProject reads schema versions 1-6 and serializeProject
 // writes version 5; there is no other migration in the repository.
 const cif = readFileSync("fixtures/cod-9008678.cif", "utf8");
 const pdb = readFileSync("fixtures/pdb-water.pdb", "utf8");
@@ -70,8 +70,8 @@ describe("project files with wrong data types", () => {
     sites[1] = { ...sites[1], id: sites[0]!.id };
     expect(() => open(duplicated)).toThrow();
   });
-  it("a schemaVersion that is not one of the integers 1-5 is refused", () => {
-    for (const version of [0, 6, -1, 5.5, "5", null, true, [5], Number.MAX_SAFE_INTEGER]) {
+  it("a schemaVersion that is not one of the integers 1-6 is refused", () => {
+    for (const version of [0, 7, -1, 5.5, "5", null, true, [5], Number.MAX_SAFE_INTEGER]) {
       const project = base();
       project.schemaVersion = version;
       expect(() => open(project)).toThrow();

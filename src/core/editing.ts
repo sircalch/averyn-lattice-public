@@ -583,6 +583,24 @@ function buildEquivalentLayerSlab(structure: StructureData, millerInput: Vec3, l
   };
 }
 
+type OrderingOperation = Extract<StructureOperation, { type: "keep-main-alternative" }>;
+
+function orderedState({ removedIds, completedIds, previousSites, previousConnections }: OrderingOperation): { sites: AtomicSite[]; connections?: AtomConnection[] } {
+  const known = new Set(previousSites.map((site) => site.id));
+  const removed = new Set(removedIds), completed = new Set(completedIds);
+  if (removed.size !== removedIds.length || completed.size !== completedIds.length || !(removed.size + completed.size)
+    || removed.size >= known.size || [...removed, ...completed].some((id) => !known.has(id)) || removedIds.some((id) => completed.has(id))) {
+    throw new StructureInputError("Main-alternative operation has inconsistent lists of atoms.");
+  }
+  const sites = previousSites.filter((site) => !removed.has(site.id)).map((site) => {
+    if (!completed.has(site.id)) return site;
+    const whole = { ...site };
+    delete (whole as { occupancy?: number }).occupancy;
+    return whole;
+  });
+  return { sites, ...(previousConnections ? { connections: previousConnections.filter((edge) => !removed.has(edge.atomA) && !removed.has(edge.atomB)) } : {}) };
+}
+
 /** Apply or reverse a recorded event without changing the event log. */
 export function applyStructureOperation(
   structure: StructureData,
@@ -844,6 +862,15 @@ export function applyStructureOperation(
       connections = operation.previousConnections ? [...operation.previousConnections] : undefined;
       sites.splice(operation.startIndex, count);
     }
+  } else if (operation.type === "keep-main-alternative") {
+    const before = { sites: operation.previousSites, connections: operation.previousConnections };
+    const after = orderedState(operation);
+    const [expected, next] = direction === "forward" ? [before, after] : [after, before];
+    if (sites.length !== expected.sites.length || sites.some((site, index) => !equalSite(site, expected.sites[index]!)) || !equalConnections(connections, expected.connections)) {
+      throw new StructureInputError("Main-alternative operation does not match the current structure state.");
+    }
+    sites.splice(0, sites.length, ...next.sites);
+    connections = next.connections ? [...next.connections] : undefined;
   } else if (operation.type === "make-supercell" || operation.type === "make-matrix-supercell" || operation.type === "make-slab" || operation.type === "make-slab-equivalent-layers") {
     const isSlab = operation.type === "make-slab" || operation.type === "make-slab-equivalent-layers";
     const build = (source: StructureData) => {
@@ -1153,6 +1180,14 @@ export function changeAtomElement(structure: StructureData, siteId: string, elem
   const prefix = new RegExp(`^${site.element}(?=$|[^A-Za-z])`);
   const label = prefix.test(site.label) ? site.label.replace(prefix, element) : site.label;
   return commitOperation(structure, { type: "set-element", siteId, fromElement: site.element, toElement: element, fromLabel: site.label, toLabel: label });
+}
+
+/** Turn a disordered structure into an ordered one: other alternatives are removed and the kept atoms become whole. */
+export function keepMainAlternative(structure: StructureData, removedIds: readonly string[], completedIds: readonly string[]): StructureData {
+  return commitOperation(structure, {
+    type: "keep-main-alternative", removedIds: [...removedIds], completedIds: [...completedIds], previousSites: structure.sites,
+    ...(structure.connections === undefined ? {} : { previousConnections: structure.connections }),
+  });
 }
 
 export function makeSupercell(structure: StructureData, factors: Vec3): StructureData {

@@ -69,6 +69,16 @@ En **Exportar**, **Preparar un cálculo** escribe la entrada para el programa qu
 - Los valores que aparecen son un punto de partida, no una recomendación para tu sistema.
 - No se puede preparar un cálculo con átomos encimados o con ocupación parcial.
 
+**Cristales desordenados.** Si el CIF declara posiciones alternativas, encima aparece **Cristal desordenado**. El botón **Dejar solo la posición principal** convierte la alternativa más ocupada en una estructura con átomos completos, con la que ya se puede calcular, medir y exportar.
+
+![Panel para ordenar un cristal desordenado](images/es/17-ordering.png)
+
+- Hazlo antes de cualquier otro cambio. Se puede deshacer y se guarda en el proyecto; ese proyecto no se abre con la versión 0.12.0 ni anteriores.
+- Antes de aceptar, mira si cambia la composición de la celda. Cambia si las alternativas tienen átomos distintos, si comparten sitio dos elementos o si un disolvente no está en todas las celdas.
+- El resultado es una de las disposiciones posibles, igual en todas las celdas, no el promedio del cristal. Dilo al publicar.
+- Los átomos parciales que el archivo no asigna a ninguna alternativa se quedan como están: decídelos a mano.
+- Revisa los hidrógenos cercanos entre moléculas y optimiza la geometría antes de usar la energía.
+
 ### Grupo espacial
 
 ![Simetría encontrada en el rutilo](images/es/11-symmetry.png)
@@ -186,6 +196,6 @@ Si cierras sin guardar, al volver puede ofrecer **Restaurar borrador**. No lo us
 
 - Archivos de hasta 4 MiB (64 MiB las salidas de ORCA y Gaussian; 128 MiB y 12 millones de valores las rejillas) y estructuras de hasta 5,000 átomos.
 - Si una proteína tiene posiciones alternativas, solo se muestra la conformación más ocupada de cada residuo.
-- En un cristal desordenado, el número de coordinación y las tablas de **Entorno del átomo** cuentan todas las posiciones, y las exportaciones las incluyen todas. Si el archivo no declara los grupos de desorden, tampoco se puede dejar solo la posición principal.
+- En un cristal desordenado, el número de coordinación y las tablas de **Entorno del átomo** cuentan todas las posiciones, y las exportaciones las incluyen todas, salvo que la conviertas en una estructura ordenada. Si el archivo no declara los grupos de desorden, tampoco se puede dejar solo la posición principal.
 - La estereoquímica de un MOL/SDF (cuñas) no se muestra ni se exporta; los radicales y los metalocenos con enlace a todo el anillo se rechazan.
 - Es una beta sin validación científica independiente. Lo comparado contra ASE está en [validation/RESULTS.md](../validation/RESULTS.md) (en inglés).

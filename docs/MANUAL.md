@@ -69,6 +69,16 @@ In **Export**, **Prepare a calculation** writes the input of the program you cho
 - The values shown are a starting point, not a recommendation for your system.
 - A calculation cannot be prepared with overlapping atoms or partial occupancies.
 
+**Disordered crystals.** If the CIF declares alternative positions, **Disordered crystal** appears above. The button **Keep only the main position** turns the most occupied alternative into a structure of whole atoms, which can then be calculated, measured and exported.
+
+![Panel to order a disordered crystal](images/en/17-ordering.png)
+
+- Do it before any other change. It can be undone and is saved in the project; that project does not open in version 0.12.0 or earlier.
+- Before accepting, see whether the composition of the cell changes. It does if the alternatives have different atoms, if two elements share a site or if a solvent is not in every cell.
+- The result is one of the possible arrangements, the same in every cell, not the average of the crystal. State it when publishing.
+- Partial atoms that the file puts in no alternative stay as they are: decide them by hand.
+- Check hydrogens that are close between molecules, and optimize the geometry before using the energy.
+
 ### Space group
 
 ![Symmetry found in rutile](images/en/11-symmetry.png)
@@ -186,6 +196,6 @@ If you close without saving, the program may offer **Restore draft** next time. 
 
 - Files up to 4 MiB (64 MiB for ORCA and Gaussian outputs; 128 MiB and 12 million values for grids) and structures up to 5,000 atoms.
 - If a protein has alternate positions, only the most occupied conformation of each residue is shown.
-- In a disordered crystal, the coordination number and tables of **Atom environment** count every position, and exports include them all. If the file does not declare disorder groups, the main position cannot be shown alone.
+- In a disordered crystal, the coordination number and tables of **Atom environment** count every position, and exports include them all, unless you turn it into an ordered structure. If the file does not declare disorder groups, the main position cannot be shown alone.
 - The stereochemistry of a MOL/SDF (wedges) is not shown or exported; radicals, and metallocenes bonded to a whole ring, are refused.
 - Beta software without independent scientific validation. What has been compared with ASE is in [validation/RESULTS.md](../validation/RESULTS.md).

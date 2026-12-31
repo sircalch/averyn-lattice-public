@@ -7,6 +7,7 @@ import { CoordinateEditor } from "./components/CoordinateEditor";
 import { FractionalCoordinateEditor } from "./components/FractionalCoordinateEditor";
 import { AtomCreationForm } from "./components/AtomCreationForm";
 import { SupercellForm } from "./components/SupercellForm";
+import { OrderingPanel } from "./components/OrderingPanel";
 import { SlabForm } from "./components/SlabForm";
 import { GroupTranslationForm } from "./components/GroupTranslationForm";
 import { GroupRotationForm } from "./components/GroupRotationForm";
@@ -21,7 +22,7 @@ import { parsePdb } from "./core/pdb";
 import { parseMolfile } from "./core/mol";
 import { writeMolfile } from "./core/molWriter";
 import { estimateImplicitHydrogenCounts } from "./core/molecularHydrogens";
-import { addAtom, addExplicitHydrogens, applyEngineOptimizedGeometry, applyEngineRelaxedGeometry, applyStructureOperation, type EngineOptimizationOutcome, changeAtomElement, duplicateSites, makeSlab, slabTerminations, makeSupercell, makeSupercellFromMatrix, MAX_UNDO_STEPS, removeAtom, rotateSites, setAtomBondOrder, setAtomConnection, setSiteCartesianPosition, setSiteFractionalPosition, setSiteFormalCharge, translateSites, type EngineRelaxationDetails } from "./core/editing";
+import { addAtom, addExplicitHydrogens, applyEngineOptimizedGeometry, applyEngineRelaxedGeometry, applyStructureOperation, type EngineOptimizationOutcome, changeAtomElement, duplicateSites, keepMainAlternative, makeSlab, slabTerminations, makeSupercell, makeSupercellFromMatrix, MAX_UNDO_STEPS, removeAtom, rotateSites, setAtomBondOrder, setAtomConnection, setSiteCartesianPosition, setSiteFractionalPosition, setSiteFormalCharge, translateSites, type EngineRelaxationDetails } from "./core/editing";
 import { parseProject, serializeProject } from "./core/project";
 import { base64ToBytes, bytesToBase64 } from "./core/sourceIntegrity";
 import { writeEditedStructure } from "./core/xyzWriter";
@@ -872,6 +873,15 @@ export default function App() {
     try { recordStructureUpdate(makeSupercellFromMatrix(structure, matrix), selectedId); }
     catch (caught) { setError(errorMessage(caught, "Matrix supercell generation failed.")); }
   };
+  const orderStructure = (removedIds: readonly string[], completedIds: readonly string[]) => {
+    if (!structure) return;
+    try {
+      const ordered = keepMainAlternative(structure, removedIds, completedIds);
+      recordStructureUpdate(ordered, ordered.sites.some((site) => site.id === selectedId) ? selectedId : ordered.sites[0]?.id);
+      setMeasurementMode(undefined);
+      setMeasurementIds([]);
+    } catch (caught) { setError(errorMessage(caught, "The structure could not be ordered.")); }
+  };
   const createSlab = (miller: readonly [number, number, number], layers: number, vacuumPerSideAngstrom: number, termination?: number) => {
     if (!structure) return;
     try { recordStructureUpdate(makeSlab(structure, miller, layers, vacuumPerSideAngstrom, termination), selectedId); }
@@ -962,6 +972,8 @@ export default function App() {
   };
 
   const es = language === "es";
+  // No longer true once the structure has been ordered.
+  const shownWarnings = structure?.warnings.filter((warning) => !warning.startsWith("Some sites are partially occupied") || structure.sites.some(isPartialSite)) ?? [];
   const openPicker = () => fileInput.current?.click();
   const measure = (mode: MeasurementMode) => { setToolTab("measure"); setMeasurementMode(mode); setMeasurementIds([]); };
   const toggleEngine = () => { setEnginePilotRequested(true); setEnginePilotOpen((open) => !open); };
@@ -1132,7 +1144,7 @@ export default function App() {
                 </> : <p className="muted-line">{text.noSite}</p>}
               </section>
 
-              <section className="panel warnings-panel"><div className="panel-heading"><div><h2>{text.warnings}</h2></div></div>{structure.warnings.length ? <ul>{structure.warnings.map((warning) => <li key={warning}>{localizeStructureWarning(warning, language)}</li>)}</ul> : <p className="muted-line">{text.noWarnings}</p>}<p className="muted-line">{text.noBonds}</p></section>
+              <section className="panel warnings-panel"><div className="panel-heading"><div><h2>{text.warnings}</h2></div></div>{shownWarnings.length ? <ul>{shownWarnings.map((warning) => <li key={warning}>{localizeStructureWarning(warning, language)}</li>)}</ul> : <p className="muted-line">{text.noWarnings}</p>}<p className="muted-line">{text.noBonds}</p></section>
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-edit" aria-labelledby="tool-tab-edit" hidden={toolTab !== "edit"}>
               <section className="panel atom-create-panel">
@@ -1180,6 +1192,7 @@ export default function App() {
               {structure.sites.some(isPartialSite) && <p className="muted-line" role="alert"><strong>{language === "es"
                 ? "Cuidado: esta estructura tiene sitios mixtos o parciales. Solo el CIF guarda la ocupancia. En XYZ, POSCAR y MOL cada especie sale como un átomo completo, con átomos encimados. No los uses para calcular sin elegir antes una sola especie por posición."
                 : "Warning: this structure has mixed or partial sites. Only CIF stores occupancy. In XYZ, POSCAR and MOL every species is written as a full atom, with overlapping atoms. Do not use them in calculations before choosing one species per position."}</strong></p>}
+              {toolTab === "export" && <OrderingPanel structure={structure} language={language} onKeep={orderStructure} />}
               {/* Stays mounted after its first use, to keep what was typed; a new file starts again from its own defaults. */}
               {inputOpened && <Suspense fallback={null}><CalculationInputPanel key={structure.filename + structure.sourceText.length} structure={structure} language={language} /></Suspense>}
               <section className="export-panel" aria-labelledby="edited-export-heading">

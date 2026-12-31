@@ -35,6 +35,9 @@ const sameSet = (a: DisorderPart, b: DisorderPart) => a.assembly === b.assembly 
 /** With a sum above 1, both are present at least some of the time, whatever the groups say. */
 const canExclude = (first: AtomicSite, second: AtomicSite) => (first.occupancy ?? 1) + (second.occupancy ?? 1) <= 1.02;
 
+/** Closer than any bond, so they cannot be present together. */
+const tooClose = (first: AtomicSite, second: AtomicSite, distance: number) => distance < 0.7 * ((covalentRadius(first.element) ?? 0) + (covalentRadius(second.element) ?? 0));
+
 /** Whether two atoms at that distance belong to different alternatives. */
 function apart(a: DisorderPart | undefined, b: DisorderPart | undefined, distance: number): boolean {
   if (!a || !b) return false;
@@ -50,8 +53,17 @@ function apart(a: DisorderPart | undefined, b: DisorderPart | undefined, distanc
 export function cannotBond(first: AtomicSite, second: AtomicSite, distance: number, disorder: Disorder | undefined, idOf: (id: string) => string = (id) => id): boolean {
   if (!canExclude(first, second)) return false;
   if (apart(disorder?.get(idOf(first.id)), disorder?.get(idOf(second.id)), distance)) return true;
-  return isPartialSite(first) && isPartialSite(second)
-    && distance < 0.7 * ((covalentRadius(first.element) ?? 0) + (covalentRadius(second.element) ?? 0));
+  return isPartialSite(first) && isPartialSite(second) && tooClose(first, second, distance);
+}
+
+/** Elements whose neighbours, unless bonded to each other, are never at a small angle. */
+const DIRECTED_BONDS: ReadonlySet<string> = new Set(["C", "N", "O", "Si", "P", "S"]);
+const MINIMUM_BOND_ANGLE_DEGREES = 75;
+
+function angleAt(centre: Vec3, a: Vec3, b: Vec3): number {
+  const u = a.map((value, axis) => value - centre[axis]!), v = b.map((value, axis) => value - centre[axis]!);
+  const cosine = u.reduce((sum, value, axis) => sum + value * v[axis]!, 0) / (Math.hypot(...u) * Math.hypot(...v));
+  return (Math.acos(Math.max(-1, Math.min(1, cosine))) * 180) / Math.PI;
 }
 
 const bondLength = ([first, second, shift = [0, 0, 0]]: Bond) => separation(first.position, [second.position[0] + shift[0], second.position[1] + shift[1], second.position[2] + shift[2]]);
@@ -63,7 +75,8 @@ export function withoutAlternativeBonds(bonds: readonly Bond[], disorder: Disord
 
 /**
  * Sites left when, wherever the file declares alternatives, only the most occupied one is kept.
- * Atoms of one group that are bonded, or bonded to the same ordered atom, are kept or left out together if their occupancies agree.
+ * Atoms of one group are kept or left out together if their occupancies agree and they come from the same symmetry copy,
+ * are bonded, or are bonded to the same ordered atom. Atoms too close to be bonded exclude each other whatever their groups.
  */
 export function mainAlternative({ sites, cell, pbc }: StructureData, disorder: Disorder): ReadonlySet<string> {
   const part = sites.map((site) => (isPartialSite(site) ? disorder.get(site.id) : undefined));
@@ -74,11 +87,17 @@ export function mainAlternative({ sites, cell, pbc }: StructureData, disorder: D
     return at;
   };
   const clashes: [number, number][] = [];
+  const joins: [number, number][] = [];
+  const equalOccupancy = (i: number, j: number) => Math.abs(sites[i]!.occupancy! - sites[j]!.occupancy!) < 0.02;
   const relate = (i: number, j: number, distance: number, joined: boolean) => {
+    if (tooClose(sites[i]!, sites[j]!, distance) && canExclude(sites[i]!, sites[j]!)) {
+      clashes.push([i, j]);
+      return;
+    }
     if (!sameSet(part[i]!, part[j]!)) return;
     if (apart(part[i], part[j], distance)) {
       if (canExclude(sites[i]!, sites[j]!)) clashes.push([i, j]);
-    } else if (joined && Math.abs(sites[i]!.occupancy! - sites[j]!.occupancy!) < 0.02) parent[root(i)] = root(j);
+    } else if (joined && equalOccupancy(i, j)) joins.push([i, j]);
   };
   const radius = (index: number) => covalentRadius(sites[index]!.element) ?? 0;
   const wide = (index: number) => VAN_DER_WAALS[sites[index]!.element] ?? radius(index) + 0.8;
@@ -97,13 +116,50 @@ export function mainAlternative({ sites, cell, pbc }: StructureData, disorder: D
       attached.set(ordered, [...(attached.get(ordered) ?? []), { index: other, position }]);
     }
   });
-  for (const list of attached.values()) list.forEach((first, k) => {
-    for (const second of list.slice(k + 1)) relate(first.index, second.index, separation(first.position, second.position), true);
+  const copyOf = (index: number) => sites[index]!.id.split(":")[1];
+  for (const [centre, list] of attached) list.forEach((first, k) => {
+    for (const second of list.slice(k + 1)) {
+      const i = first.index, j = second.index, distance = separation(first.position, second.position);
+      // Two orientations of a group about a symmetry element, which some files do not mark with a negative number.
+      if (part[i]!.group === part[j]!.group && copyOf(i) !== copyOf(j) && canExclude(sites[i]!, sites[j]!) && DIRECTED_BONDS.has(sites[centre]!.element)
+        && (distance > radius(i) + radius(j) + BOND_TOLERANCE_ANGSTROM || (sites[i]!.element === "H" && sites[j]!.element === "H"))
+        && angleAt(sites[centre]!.position, first.position, second.position) < MINIMUM_BOND_ANGLE_DEGREES) clashes.push([i, j]);
+      else relate(i, j, distance, true);
+    }
   });
+  const rivals = new Map<number, Set<number>>();
+  for (const [i, j] of clashes) for (const [a, b] of [[i, j], [j, i]] as const) rivals.set(a, (rivals.get(a) ?? new Set()).add(b));
+  /** Two sets of atoms become one, unless some atom of one excludes some atom of the other. */
+  const unite = (i: number, j: number) => {
+    const a = root(i), b = root(j);
+    if (a === b || rivals.get(a)?.has(b)) return;
+    parent[a] = b;
+    const merged = rivals.get(b) ?? new Set<number>();
+    for (const rival of rivals.get(a) ?? []) {
+      merged.add(rival);
+      rivals.get(rival)!.delete(a);
+      rivals.get(rival)!.add(b);
+    }
+    rivals.delete(a);
+    if (merged.size) rivals.set(b, merged);
+  };
+  // The site id is "row:copy". Atoms on special positions have fewer copies, numbered differently, and are left to their bonds.
+  const copies = new Map<string, number>();
+  const rowOf = (index: number) => sites[index]!.id.split(":")[0]!;
+  sites.forEach((_, index) => copies.set(rowOf(index), (copies.get(rowOf(index)) ?? 0) + 1));
+  const general = Math.max(...copies.values());
+  const units = new Map<string, number[]>();
+  part.forEach((value, index) => {
+    if (!value || copies.get(rowOf(index)) !== general) return;
+    const key = `${value.assembly} ${value.group} ${sites[index]!.id.split(":")[1]}`;
+    const leaders = units.get(key) ?? [];
+    const leader = leaders.find((other) => equalOccupancy(other, index));
+    if (leader === undefined) units.set(key, [...leaders, index]);
+    else unite(index, leader);
+  });
+  for (const [i, j] of joins) unite(i, j);
   const fragments = new Map<number, number[]>();
   part.forEach((value, index) => { if (value) fragments.set(root(index), [...(fragments.get(root(index)) ?? []), index]); });
-  const rivals = new Map<number, Set<number>>();
-  for (const [i, j] of clashes) for (const [a, b] of [[root(i), root(j)], [root(j), root(i)]] as const) if (a !== b) rivals.set(a, (rivals.get(a) ?? new Set()).add(b));
   const order = [...fragments].map(([id, members]) => ({
     id, members,
     occupancy: members.reduce((sum, index) => sum + sites[index]!.occupancy!, 0) / members.length,
@@ -112,6 +168,39 @@ export function mainAlternative({ sites, cell, pbc }: StructureData, disorder: D
   const kept = new Set<number>();
   for (const { id } of order) if (![...(rivals.get(id) ?? [])].some((rival) => kept.has(rival))) kept.add(id);
   return new Set(sites.filter((_, index) => !part[index] || kept.has(root(index))).map((site) => site.id));
+}
+
+/** What changes when only the main alternative is left as a real structure. */
+export interface OrderedChoice {
+  readonly removedIds: readonly string[];
+  readonly completedIds: readonly string[];
+  /** Partial atoms that the file puts in no group: they stay partial. */
+  readonly undeclared: number;
+  /** Atoms per element, counting occupancy, where the choice changes them. */
+  readonly changes: readonly { readonly element: string; readonly before: number; readonly after: number }[];
+}
+
+export function orderedChoice(structure: StructureData, disorder: Disorder): OrderedChoice | undefined {
+  const kept = mainAlternative(structure, disorder);
+  const removedIds = structure.sites.filter((site) => !kept.has(site.id)).map((site) => site.id);
+  const completed = new Set(structure.sites.filter((site) => kept.has(site.id) && isPartialSite(site) && disorder.has(site.id)).map((site) => site.id));
+  if (!removedIds.length && !completed.size) return undefined;
+  const counts = new Map<string, { before: number; after: number }>();
+  let undeclared = 0;
+  for (const site of structure.sites) {
+    const count = counts.get(site.element) ?? { before: 0, after: 0 };
+    const occupancy = site.occupancy ?? 1;
+    count.before += occupancy;
+    if (completed.has(site.id)) count.after += 1;
+    else if (kept.has(site.id)) {
+      count.after += occupancy;
+      if (isPartialSite(site)) undeclared += 1;
+    }
+    counts.set(site.element, count);
+  }
+  // Rounded occupancies of a complete set of alternatives do not add up to exactly one.
+  const changes = [...counts].filter(([, { before, after }]) => Math.abs(after - before) > 0.1).map(([element, count]) => ({ element, ...count }));
+  return { removedIds, completedIds: [...completed], undeclared, changes };
 }
 
 export const possibleBonds = (structure: Pick<StructureData, "sites" | "cell" | "pbc">, disorder: Disorder | undefined): Bond[] =>

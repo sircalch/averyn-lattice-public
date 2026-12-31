@@ -298,3 +298,18 @@ describe("versioned local project persistence", () => {
     expect(() => parseProject(JSON.stringify(wrongEndpoint))).toThrow(/inconsistent|does not end/i);
   });
 });
+
+describe("projects of unusual published files", () => {
+  const cif = (name: string, occupancy: string) => `data_t\n_chemical_name_systematic\n;\n${name}\n;\n_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_occupancy\nC1 C 0 0 0 ${occupancy}\n`;
+  it("opens again a structure with a chemical name of more than 200 characters", () => {
+    // Real case, COD 7039099.
+    const structure = parseCif(cif("tris(methyl)".repeat(30), "1"), "long.cif");
+    expect(structure.name.length).toBeGreaterThan(200);
+    expect(parseProject(serializeProject(structure)).name).toBe(structure.name);
+  });
+  it("opens again a structure with an occupancy slightly over one", () => {
+    // Real case, COD 9001618.
+    const structure = parseCif(cif("mineral", "1.01"), "over.cif");
+    expect(parseProject(serializeProject(structure)).sites).toEqual(structure.sites);
+  });
+});

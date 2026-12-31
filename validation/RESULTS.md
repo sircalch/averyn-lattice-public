@@ -1,5 +1,25 @@
 # Validation results (2026-12-26)
 
+## Ordered structures from disordered crystals (2026-12-30, not released)
+
+Of the 200 COD crystals, 99 have partial atoms and 29 of them declare alternatives. In these 29, `ordered.mjs` keeps the main
+alternative as a real structure, and `compare_ordered.py` checks it with occupancies and groups read again by gemmi 0.7.5, and with ASE 3.29.0:
+
+- In all 29 the atoms that stay do not move, only atoms of declared alternatives are removed, and none is left without neighbours. Undoing
+  gives back the original atoms, and the saved project opens with the same structure.
+- 26 have no partial atoms left, and all 26 are accepted for a calculation, with no two atoms (not H) closer than 1.0 Å and no carbon with
+  more than four neighbours. The other three have partial atoms that their files put in no group.
+- 24 of those 26 have the published composition, without H. In the other two it cannot be the same, and the window says so: Br and Cl share
+  a site (COD 4082977), and the alternatives have different atoms (COD 7022486).
+- Two of the 26 have hydrogens at 1.2 Å and 1.5 Å from those of a neighbouring group (COD 1565416 and 4080185).
+
+This check found, and corrected, three errors in the main position shown by version 0.12.0: a fluorine kept without its carbon
+(COD 7022486), two halogens at one site (COD 4082977) and an ethanol in both of its orientations (COD 7003191). It also found that
+projects with a name of more than 200 characters or an occupancy above 1 were saved but could not be opened again (COD 7039099 and 9001618).
+Now the 226 CIF and PDB files of `reopen.mjs` open again with the same structure, also those saved by earlier versions.
+
+Not covered: no calculation was run with these structures.
+
 ## Disordered crystals (2026-12-30, version 0.12.0)
 
 29 of the 200 COD crystals declare disorder groups and publish their bonds. Counting the bonds between two partial atoms,
