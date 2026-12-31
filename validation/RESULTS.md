@@ -18,7 +18,25 @@ This check found, and corrected, three errors in the main position shown by vers
 projects with a name of more than 200 characters or an occupancy above 1 were saved but could not be opened again (COD 7039099 and 9001618).
 Now the 226 CIF and PDB files of `reopen.mjs` open again with the same structure, also those saved by earlier versions.
 
-Not covered: no calculation was run with these structures.
+Not covered: no calculation of a whole ordered crystal was run.
+
+### Molecules of ordered crystals optimized with ORCA (2026-12-30, after version 0.13.0)
+
+`ordered_molecules.mjs` takes one molecule of an ordered crystal and writes its input with the same functions as the window, which
+cannot separate a molecule yet. Three neutral molecules were optimized with ORCA 6.1.1 (r2SCAN-3c, in vacuum; the processes were
+reduced from 4 to 1 by hand), and `compare_ordered_molecules.py` compares the result with the starting geometry:
+
+| Crystal | Atoms (from alternatives) | Energies | RMSD without H | Mean change of bonds without H: alternatives / other atoms |
+|---|---|---|---|---|
+| COD 2002973, C12 H10 N2 | 24 (24) | 9 | 0.076 Å | 0.017 Å / – |
+| COD 1555426, C13 H15 B F N O5 | 36 (12) | 13 | 0.201 Å | 0.007 / 0.009 Å |
+| COD 1564688, C21 H13 Br2 F3 | 39 (3) | 13 | 0.173 Å | 0.099 / 0.016 Å |
+
+All three converged and keep the same bonds. Bonds to H lengthen by 0.12–0.16 Å on average, as X-ray structures place H too close.
+The large change of COD 1564688 is its CF3 group, published with a C–F distance of 1.190 Å that becomes 1.364 Å: the main position
+keeps the published geometry, errors included, so the energy before optimization is not usable (it drops by 103–197 kcal/mol).
+
+Three molecules are examples, not a statistical test. The molecule in vacuum is also not the one in the crystal.
 
 ## Disordered crystals (2026-12-30, version 0.12.0)
 
