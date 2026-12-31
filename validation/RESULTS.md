@@ -1,5 +1,24 @@
 # Validation results (2026-12-26)
 
+## Thermal ellipsoids and whole molecules (2026-12-30, not released)
+
+With 200 COD crystals (126 with anisotropic displacements) and the PDB and mmCIF files of 2DN2, 3LZT and 3WTG:
+
+- **Tensors**: 20,392 agree with those built in NumPy from the values, cell and symmetry operations read by gemmi 0.7.5,
+  within 9e-16 Å². On special positions the operations agree with each other up to the rounding of the file, except in
+  COD 9015625, whose tensors do not have the symmetry of their positions.
+- **Principal axes**: 58,470 agree with NumPy within 9e-16 Å, and give the tensor back within 5e-15 Å².
+- **Published U_eq**: of 4,986 atoms, 96.5 % agree with the value in their file within its uncertainty or last digit, and all
+  but 6 within 0.002 Å². In five of those six U_eq is large and uncertain; the sixth (O2 of COD 9012222) is 0.00317 in the file and
+  0.00646 from its own tensor.
+- **Proteins**: 10,658 ANISOU records agree with gemmi within 1e-7 Å², and 8,994 mmCIF tensors with their table.
+- **Probability**: the scale from 1 % to 99 % agrees with the chi distribution of SciPy within 6e-9.
+- **Not positive definite**: 56 tensors have no ellipsoid; NumPy finds a zero or negative eigenvalue in all of them.
+- **Whole molecules**: the 1,064 groups found in the 200 crystals are those of SciPy; every atom moves by whole cells, and
+  39,668 bonds keep their length within 7e-15 Å. The 110 groups that go on from cell to cell are not moved.
+
+Tensors given as B or β were checked only with unit tests: none of these files uses them.
+
 ## Dihedrals and environment of an atom (2026-12-30, not released)
 
 With 200 COD crystals:
@@ -234,6 +253,8 @@ node validation/symmetry.mjs out-symmetry cod
 python validation/compare_symmetry.py out-symmetry
 node validation/geometry.mjs cod geometry.json
 python validation/compare_geometry.py geometry.json cod
+node validation/displacements.mjs cod displacements.json
+python validation/compare_displacements.py displacements.json cod
 python validation/compare_readers.py generate readers fixtures rcsb
 node validation/readers.mjs readers
 python validation/compare_readers.py compare readers

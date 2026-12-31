@@ -13,11 +13,13 @@ const VAN_DER_WAALS: Readonly<Record<string, number>> = {
   Cf: 3.05, Es: 2.7,
 };
 
-export type Representation = "space-filling" | "ball-and-stick" | "wireframe";
+export type Representation = "space-filling" | "ball-and-stick" | "wireframe" | "ellipsoids";
 
 /** Radius in Å used to draw an atom. Balls keep the relative sizes of the elements. */
 export function drawnRadius(element: string, representation: Representation): number {
   if (representation === "wireframe") return 0.07;
+  // Atoms drawn without ellipsoid: hydrogens, by custom, and those without usable data.
+  if (representation === "ellipsoids") return 0.1;
   const covalent = covalentRadius(element) ?? 1.5;
   if (representation === "space-filling") return VAN_DER_WAALS[element] ?? covalent + 0.8;
   return 0.14 + 0.19 * covalent;

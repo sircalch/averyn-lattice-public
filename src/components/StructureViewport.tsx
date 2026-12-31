@@ -11,14 +11,17 @@ import { Fragment, lazy, Suspense, useCallback, useDeferredValue, useMemo, useRe
 import { elementColor } from "../core/elements";
 import { projectStructure } from "../core/viewportProjection";
 import type { StructureData } from "../core/structure";
+import { wholeMolecules } from "../core/molecules";
+import { principalAxes, probabilityScale, readDisplacements } from "../core/displacements";
 import { suggestedIsovalue, type VolumetricGrid } from "../core/volumetric";
 import type { VibrationView } from "./VibrationPanel";
 import { SurfaceOptions, type SurfaceSettings } from "./SurfaceOptions";
 
-import type { CaptureOptions } from "./InstancedStructureViewport";
+import type { CaptureOptions, DrawnEllipsoid } from "./InstancedStructureViewport";
 const InstancedStructureViewport = lazy(() => import("./InstancedStructureViewport").then((module) => ({ default: module.InstancedStructureViewport })));
 
 const EXPORT_SIZES = [1000, 2000, 4000];
+const PROBABILITIES = [20, 30, 50, 70, 80, 90, 95, 99];
 
 interface Props {
   readonly structure: StructureData;
@@ -42,8 +45,8 @@ const AUTO_BOND_SITES = 2000;
 const FIRST_SURFACE: SurfaceSettings = { shown: true, grid: 0, isovalue: "", opacity: 0.6, negative: true, positiveColor: "#e8c21a", negativeColor: "#22a7c4" };
 
 const labels = {
-  es: { rotateLeft: "Girar a la izquierda", rotateRight: "Girar a la derecha", pan: "Mover vista", reset: "Ajustar y centrar", savePng: "Guardar imagen PNG", zoom: "Zoom", view: "Vista 3D de la estructura", rotateHint: "Arrastrar: girar · botón derecho: mover · rueda: zoom", panHint: "Arrastrar: mover · rueda: zoom", representation: "Representación", spaceFilling: "Esferas", ballAndStick: "Bolas y varillas", wireframe: "Alambre", renderer: "Renderizador", instanced: "3D instanciado (WebGL)", svg: "SVG compatible" },
-  en: { rotateLeft: "Rotate left", rotateRight: "Rotate right", pan: "Pan view", reset: "Fit and center", savePng: "Save PNG image", zoom: "Zoom", view: "3D structure view", rotateHint: "Drag: rotate · right button: pan · wheel: zoom", panHint: "Drag: pan · wheel: zoom", representation: "Representation", spaceFilling: "Space filling", ballAndStick: "Ball and stick", wireframe: "Wireframe", renderer: "Renderer", instanced: "Instanced 3D (WebGL)", svg: "Compatible SVG" },
+  es: { rotateLeft: "Girar a la izquierda", rotateRight: "Girar a la derecha", pan: "Mover vista", reset: "Ajustar y centrar", savePng: "Guardar imagen PNG", zoom: "Zoom", view: "Vista 3D de la estructura", rotateHint: "Arrastrar: girar · botón derecho: mover · rueda: zoom", panHint: "Arrastrar: mover · rueda: zoom", representation: "Representación", spaceFilling: "Esferas", ballAndStick: "Bolas y varillas", wireframe: "Alambre", ellipsoids: "Elipsoides térmicos", renderer: "Renderizador", instanced: "3D instanciado (WebGL)", svg: "SVG compatible" },
+  en: { rotateLeft: "Rotate left", rotateRight: "Rotate right", pan: "Pan view", reset: "Fit and center", savePng: "Save PNG image", zoom: "Zoom", view: "3D structure view", rotateHint: "Drag: rotate · right button: pan · wheel: zoom", panHint: "Drag: pan · wheel: zoom", representation: "Representation", spaceFilling: "Space filling", ballAndStick: "Ball and stick", wireframe: "Wireframe", ellipsoids: "Thermal ellipsoids", renderer: "Renderer", instanced: "Instanced 3D (WebGL)", svg: "Compatible SVG" },
 } as const;
 
 const SAVED_VIEW_KEY = "averyn.savedView";
@@ -64,7 +67,16 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panMode, setPanMode] = useState(false);
-  const [representation, setRepresentation] = useState<Representation>("ball-and-stick");
+  const [chosen, setRepresentation] = useState<Representation>("ball-and-stick");
+  const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
+  const measured = useMemo(() => readDisplacements(fullStructure), [fullStructure]);
+  // The choice is kept, but a file without these data is drawn as balls.
+  const representation = chosen === "ellipsoids" && (!measured || rendererMode === "svg") ? "ball-and-stick" : chosen;
+  const [probability, setProbability] = useState(50);
+  const [smallHydrogens, setSmallHydrogens] = useState(true);
+  const [contents, setContents] = useState<"cell" | "whole" | "one">("cell");
+  // Grids belong to the cell as it is in the file.
+  const arranged = fullStructure.cell && !grids && rendererMode === "instanced" ? contents : "cell";
   const [showBonds, setShowBonds] = useState(fullStructure.sites.length <= AUTO_BOND_SITES);
   const [metalContacts, setMetalContacts] = useState(false);
   const [completeCell, setCompleteCell] = useState(true);
@@ -82,12 +94,17 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   };
   const elements = useMemo(() => [...new Set(fullStructure.sites.map((site) => site.element))].filter((element) => element !== "H"), [fullStructure.sites]);
   const canHide = useMemo(() => fullStructure.sites.some((site) => site.element === "H") && fullStructure.sites.some((site) => site.element !== "H"), [fullStructure.sites]);
+  const molecules = useMemo(() => arranged === "cell" ? undefined
+    : wholeMolecules(fullStructure, withoutMetalContacts(bondsByDistance(fullStructure.sites, fullStructure.cell, fullStructure.pbc))), [arranged, fullStructure]);
+  const chosenMolecule = arranged === "one" ? molecules?.moleculeOf.get(selectedId ?? "") ?? 0 : undefined;
+  const arrangedStructure = useMemo(() => !molecules ? fullStructure
+    : { ...fullStructure, sites: molecules.sites.filter((site) => chosenMolecule === undefined || molecules.moleculeOf.get(site.id) === chosenMolecule) }, [fullStructure, molecules, chosenMolecule]);
   const structure = useMemo(() => {
     const noHydrogen = hideHydrogens && canHide;
-    if (!noHydrogen && !hiddenElements.length) return fullStructure;
-    return { ...fullStructure, sites: fullStructure.sites.filter((site) => !(noHydrogen && site.element === "H") && !hiddenElements.includes(site.element)) };
-  }, [fullStructure, hideHydrogens, canHide, hiddenElements]);
-  const hiddenCount = fullStructure.sites.length - structure.sites.length;
+    if (!noHydrogen && !hiddenElements.length) return arrangedStructure;
+    return { ...arrangedStructure, sites: arrangedStructure.sites.filter((site) => !(noHydrogen && site.element === "H") && !hiddenElements.includes(site.element)) };
+  }, [arrangedStructure, hideHydrogens, canHide, hiddenElements]);
+  const hiddenCount = arrangedStructure.sites.length - structure.sites.length;
   const distances = useMemo(() => (distancePairs ?? []).filter((item) => item.length === 2).flatMap(([firstId, secondId]) => {
     const first = structure.sites.find((site) => site.id === firstId);
     const second = structure.sites.find((site) => site.id === secondId);
@@ -105,12 +122,37 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const [longSide, setLongSide] = useState(EXPORT_SIZES[EXPORT_SIZES.length - 1]!);
   const [showPolyhedra, setShowPolyhedra] = useState(false);
   // Found among all atoms, so hiding the corner atoms keeps the polyhedra.
-  const allPolyhedra = useMemo(() => showPolyhedra ? coordinationPolyhedra(bondsByDistance(fullStructure.sites, fullStructure.cell, fullStructure.pbc)) : undefined, [showPolyhedra, fullStructure.sites, fullStructure.cell, fullStructure.pbc]);
+  const allPolyhedra = useMemo(() => showPolyhedra ? coordinationPolyhedra(bondsByDistance(arrangedStructure.sites, arrangedStructure.cell, arrangedStructure.pbc)) : undefined, [showPolyhedra, arrangedStructure]);
   const centres = useMemo(() => [...new Set((allPolyhedra ?? []).map((item) => item.element))], [allPolyhedra]);
   const polyhedra = useMemo(() => allPolyhedra?.filter((item) => !hiddenPolyhedra.includes(item.element)), [allPolyhedra, hiddenPolyhedra]);
-  const images = useMemo(() => completeCell && structure.cell ? boundaryImages(structure.sites, structure.cell, structure.pbc) : [], [completeCell, structure]);
+  const repeated = completeCell && arranged === "cell";
+  const images = useMemo(() => repeated && structure.cell ? boundaryImages(structure.sites, structure.cell, structure.pbc) : [], [repeated, structure]);
   const originals = useMemo(() => new Map(images.map((item) => [item.site.id, item.original])), [images]);
-  const drawn = useMemo(() => images.length ? { ...structure, sites: [...structure.sites, ...images.map((item) => item.site)] } : structure, [structure, images]);
+  const drawn = useMemo((): StructureData => {
+    if (arranged === "one") {
+      // One molecule is drawn alone, without the box of the cell.
+      const { cell, ...alone } = structure;
+      return cell ? alone : structure;
+    }
+    return images.length ? { ...structure, sites: [...structure.sites, ...images.map((item) => item.site)] } : structure;
+  }, [structure, images, arranged]);
+  const scale = useMemo(() => probabilityScale(probability / 100), [probability]);
+  const ellipsoids = useMemo(() => {
+    if (representation !== "ellipsoids" || !measured) return undefined;
+    const shapes = new Map<string, DrawnEllipsoid>();
+    for (const site of drawn.sites) {
+      const displacement = measured.get(originals.get(site.id) ?? site.id);
+      if (!displacement || (smallHydrogens && site.element === "H")) continue;
+      const principal = principalAxes(displacement.tensor);
+      if (principal) shapes.set(site.id, { axes: principal.axes, semiAxes: principal.rms.map((value) => value * scale) as unknown as DrawnEllipsoid["semiAxes"], isotropic: displacement.isotropic });
+    }
+    return shapes;
+  }, [representation, measured, drawn, originals, smallHydrogens, scale]);
+  const withoutEllipsoid = useMemo(() => ellipsoids ? structure.sites.filter((site) => !ellipsoids.has(site.id) && !(smallHydrogens && site.element === "H")).map((site) => site.label) : [], [ellipsoids, structure.sites, smallHydrogens]);
+  const selectedAxes = useMemo(() => {
+    const displacement = representation === "ellipsoids" && selectedId ? measured?.get(selectedId) : undefined;
+    return displacement && { displacement, principal: principalAxes(displacement.tensor) };
+  }, [representation, selectedId, measured]);
   const drawnPolyhedra = useMemo(() => polyhedra && images.length && structure.cell ? [...polyhedra, ...boundaryPolyhedra(polyhedra, structure.cell, structure.pbc)] : polyhedra, [polyhedra, images, structure]);
   const selectDrawn = useCallback((id: string) => onSelect(originals.get(id) ?? id), [onSelect, originals]);
   const [surface, setSurface] = useState<SurfaceSettings>(FIRST_SURFACE);
@@ -163,11 +205,10 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     setPan(savedView.pan);
   };
   // With the cell completed, bonds join the atoms that are drawn; otherwise they reach across the faces.
-  const allBonds = useMemo(() => !showBonds ? undefined : completeCell ? bondsByDistance(drawn.sites) : bondsByDistance(structure.sites, structure.cell, structure.pbc), [showBonds, completeCell, drawn, structure]);
+  const allBonds = useMemo(() => !showBonds ? undefined : repeated ? bondsByDistance(drawn.sites) : bondsByDistance(structure.sites, structure.cell, structure.pbc), [showBonds, repeated, drawn, structure]);
   const compoundBonds = useMemo(() => allBonds && withoutMetalContacts(allBonds), [allBonds]);
   const bonds = metalContacts ? allBonds : compoundBonds;
   const hasMetalContacts = (allBonds?.length ?? 0) > (compoundBonds?.length ?? 0);
-  const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
   const drag = useRef<{ x: number; y: number; moved: boolean; mode: "rotate" | "pan" } | undefined>(undefined);
   const suppressAtomClick = useRef(false);
   const capture = useRef<((options?: CaptureOptions) => Promise<Blob | null>) | null>(null);
@@ -240,11 +281,28 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const tool = (icon: IconName, label: string, run: () => void, state: { pressed?: boolean; disabled?: boolean } = {}) =>
     <button type="button" className="tool" title={label} aria-label={label} {...(state.pressed === undefined ? {} : { "aria-pressed": state.pressed })} disabled={state.disabled ?? false} onClick={run}><Icon name={icon} /></button>;
 
+  const endless = !molecules ? false : chosenMolecule === undefined ? molecules.endless.size === molecules.count : molecules.endless.has(chosenMolecule);
+  const moleculeNote = endless
+    ? (es ? "Los enlaces siguen de una celda a otra: no hay moléculas separadas y los átomos quedan en su sitio." : "Bonds go on from cell to cell: there are no separate molecules and the atoms stay in place.")
+    : arranged === "one"
+      ? (es ? "Para ver otra molécula, selecciona uno de sus átomos en la lista. Solo cambia la vista." : "To see another molecule, select one of its atoms in the list. Only the view changes.")
+      : (es ? "Los átomos se mueven celdas enteras para no cortar las moléculas. Solo cambia la vista." : "Atoms are moved by whole cells so that molecules are not cut. Only the view changes.");
+
   const options = <div className="display-options">
-    <label className="option-row"><span>{text.representation}</span><select aria-label={text.representation} value={representation} onChange={(event) => setRepresentation(event.target.value as Representation)}><option value="space-filling">{text.spaceFilling}</option><option value="ball-and-stick">{text.ballAndStick}</option><option value="wireframe">{text.wireframe}</option></select></label>
+    <label className="option-row"><span>{text.representation}</span><select aria-label={text.representation} value={representation} onChange={(event) => setRepresentation(event.target.value as Representation)}><option value="space-filling">{text.spaceFilling}</option><option value="ball-and-stick">{text.ballAndStick}</option><option value="wireframe">{text.wireframe}</option>{instanced && measured ? <option value="ellipsoids">{text.ellipsoids}</option> : null}</select></label>
+    {representation === "ellipsoids" ? <>
+      <label className="option-row"><span>{es ? "Probabilidad" : "Probability"}</span><select aria-label={es ? "Probabilidad de los elipsoides" : "Ellipsoid probability"} value={probability} onChange={(event) => setProbability(Number(event.target.value))}>{PROBABILITIES.map((value) => <option key={value} value={value}>{value} %</option>)}</select></label>
+      {canHide ? <label className="option-check option-nested"><input type="checkbox" checked={smallHydrogens} onChange={(event) => setSmallHydrogens(event.target.checked)} /><span>{es ? "Hidrógenos como esferas pequeñas" : "Hydrogens as small spheres"}</span></label> : null}
+      {withoutEllipsoid.length ? <p className="option-note" role="status">{es
+        ? `Se dibujan como esferas pequeñas, porque sus datos faltan o no son válidos (${withoutEllipsoid.length}): ${withoutEllipsoid.slice(0, 6).join(", ")}${withoutEllipsoid.length > 6 ? "…" : "."}`
+        : `Drawn as small spheres, because their data are missing or not valid (${withoutEllipsoid.length}): ${withoutEllipsoid.slice(0, 6).join(", ")}${withoutEllipsoid.length > 6 ? "…" : "."}`}</p> : null}
+      {selectedAxes ? <p className="option-note" role="status">{`${fullStructure.sites.find((site) => site.id === selectedId)?.label ?? ""}: U`}<sub>eq</sub>{` = ${((selectedAxes.displacement.tensor[0] + selectedAxes.displacement.tensor[1] + selectedAxes.displacement.tensor[2]) / 3).toFixed(4)} Å²`}{selectedAxes.principal && !selectedAxes.displacement.isotropic ? ` · ${es ? "ejes" : "axes"} ${selectedAxes.principal.rms.map((value) => value.toFixed(3)).join(", ")} Å (rms)` : null}</p> : null}
+    </> : null}
+    {instanced && fullStructure.cell && !grids ? <label className="option-row"><span>{es ? "Mostrar" : "Show"}</span><select aria-label={es ? "Átomos que se muestran" : "Atoms shown"} value={contents} onChange={(event) => setContents(event.target.value as typeof contents)}><option value="cell">{es ? "Celda" : "Cell"}</option><option value="whole">{es ? "Moléculas enteras" : "Whole molecules"}</option><option value="one">{es ? "Una molécula" : "One molecule"}</option></select></label> : null}
+    {molecules ? <p className="option-note" role="status">{moleculeNote}</p> : null}
     {instanced ? <label className="option-check"><input type="checkbox" checked={showBonds} onChange={(event) => { setShowBonds(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Enlaces por distancia" : "Bonds by distance"}</span></label> : null}
     {instanced && hasMetalContacts ? <label className="option-check option-nested"><input type="checkbox" checked={metalContacts} onChange={(event) => setMetalContacts(event.target.checked)} /><span>{es ? "También entre metales" : "Between metals too"}</span></label> : null}
-    {instanced && structure.cell ? <label className="option-check"><input type="checkbox" checked={completeCell} onChange={(event) => setCompleteCell(event.target.checked)} /><span>{es ? "Repetir átomos en las caras" : "Repeat atoms on cell faces"}</span></label> : null}
+    {instanced && structure.cell && arranged === "cell" ? <label className="option-check"><input type="checkbox" checked={completeCell} onChange={(event) => setCompleteCell(event.target.checked)} /><span>{es ? "Repetir átomos en las caras" : "Repeat atoms on cell faces"}</span></label> : null}
     {instanced ? <label className="option-check"><input type="checkbox" checked={showPolyhedra} onChange={(event) => { setShowPolyhedra(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Poliedros" : "Polyhedra"}</span></label> : null}
     {instanced ? <label className="option-check"><input type="checkbox" checked={depthCue} onChange={(event) => setDepthCue(event.target.checked)} /><span>{es ? "Profundidad" : "Depth cueing"}</span></label> : null}
     {canHide ? <label className="option-check"><input type="checkbox" checked={hideHydrogens} onChange={(event) => setHideHydrogens(event.target.checked)} /><span>{es ? "Ocultar hidrógenos" : "Hide hydrogens"}</span></label> : null}
@@ -306,6 +364,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           imageCount={images.length}
           selectedId={selectedId}
           representation={representation}
+          ellipsoids={ellipsoids}
           yaw={yaw}
           pitch={pitch}
           zoom={zoom}

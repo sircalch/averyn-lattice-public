@@ -45,7 +45,8 @@ Selecciona un átomo en la vista o en la lista. **Inspeccionar** muestra sus coo
 - **Acercar:** la rueda del ratón o la barra de zoom.
 - **Ajustar y centrar:** vuelve al encuadre inicial.
 - **Mirar por un eje:** los botones x, y, z y, si hay celda, a, b, c. La esquina inferior izquierda muestra hacia dónde apunta cada eje.
-- **Representación:** esferas (radios de van der Waals de Alvarez, 2013), bolas y varillas (tamaños proporcionales al radio covalente), o alambre.
+- **Representación:** esferas (radios de van der Waals de Alvarez, 2013), bolas y varillas (tamaños proporcionales al radio covalente), alambre o, si el archivo trae los datos, elipsoides térmicos (ver [Figuras](#4-figuras)).
+- **Mostrar** (con celda): *Celda* deja los átomos donde están en el archivo. *Moléculas enteras* junta las que corta el borde de la celda, moviendo átomos celdas completas. *Una molécula* deja solo la del átomo seleccionado, sin la celda; para ver otra, selecciona uno de sus átomos en la lista. Solo cambia el dibujo: las coordenadas y exportaciones son las mismas. Si los enlaces siguen de una celda a otra, como en NaCl, no hay moléculas y los átomos no se mueven.
 - **Repetir átomos en las caras:** dibuja también las copias periódicas de los átomos que están en una cara, arista o vértice de la celda. Son solo dibujo: no cuentan como átomos ni se exportan, y al pulsar una se selecciona el átomo original.
 - **Profundidad:** aclara lo que está más lejos.
 - **Renderizador** (en **Imagen y renderizador**): *3D instanciado (WebGL)* es el normal. *SVG compatible* es una alternativa más simple; los enlaces, poliedros, superficies, etiquetas, copias en las caras y la imagen PNG necesitan WebGL.
@@ -101,6 +102,12 @@ Cambian solo el dibujo y la imagen PNG. No se guardan ni se exportan con la estr
 - **Poliedros** dibuja el poliedro de coordinación alrededor de cada metal (también Si, y P, S, As o Se rodeados de O o F) con 4 a 16 vecinos no metálicos, sin contar hidrógenos. Un sitio cuadrado plano aparece como un cuadrado. Revisa que los vecinos sean los que esperas.
 - **Ocultar hidrógenos** los quita solo del dibujo. **Átomos visibles** hace lo mismo con cada uno de los demás elementos; los poliedros se conservan aunque ocultes los átomos de sus vértices.
 - **Poliedros de** (cuando hay varios tipos) elige qué metales llevan poliedro.
+
+![Elipsoides térmicos de una molécula](images/es/15-ellipsoids.png)
+
+- **Elipsoides térmicos** (en **Representación**) dibuja cuánto y hacia dónde vibra cada átomo, como ORTEP. Aparece si el CIF, mmCIF o PDB trae desplazamientos anisótropos. **Probabilidad** es la de encontrar el átomo dentro de su elipsoide; lo habitual es 50 %, y debe decirse en el pie de figura. Las líneas negras son las tres elipses principales.
+- Los hidrógenos se dibujan como esferas pequeñas de tamaño fijo, salvo que lo desmarques. Un átomo sin datos, o con datos que no dan un elipsoide, también, y se avisa cuáles son.
+- Al seleccionar un átomo se ven su U<sub>eq</sub> y la longitud de sus tres ejes. Si editas la estructura los elipsoides dejan de estar disponibles, porque describen los átomos medidos.
 
 ![Orbital dibujado como superficie](images/es/08-surface.png)
 
@@ -175,5 +182,6 @@ Si cierras sin guardar, al volver puede ofrecer **Restaurar borrador**. No lo us
 
 - Archivos de hasta 4 MiB (64 MiB las salidas de ORCA y Gaussian; 128 MiB y 12 millones de valores las rejillas) y estructuras de hasta 5,000 átomos.
 - Si una proteína tiene posiciones alternativas, solo se muestra la conformación más ocupada de cada residuo.
+- En un cristal desordenado se dibujan a la vez todas las posiciones, también con enlaces entre ellas; todavía no se puede elegir solo la principal.
 - La estereoquímica de un MOL/SDF (cuñas) no se muestra ni se exporta; los radicales y los metalocenos con enlace a todo el anillo se rechazan.
 - Es una beta sin validación científica independiente. Lo comparado contra ASE está en [validation/RESULTS.md](../validation/RESULTS.md) (en inglés).

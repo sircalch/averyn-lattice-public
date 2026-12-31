@@ -45,7 +45,8 @@ Select an atom by clicking it in the view or in the list. **Inspect** then shows
 - **Zoom:** the mouse wheel or the zoom slider.
 - **Fit and center:** back to the initial framing.
 - **Look along an axis:** the x, y, z buttons and, when there is a cell, a, b, c. The lower left corner shows where each axis points.
-- **Representation:** space filling (van der Waals radii of Alvarez, 2013), ball and stick (sizes that follow the covalent radius), or wireframe.
+- **Representation:** space filling (van der Waals radii of Alvarez, 2013), ball and stick (sizes that follow the covalent radius), wireframe or, if the file has the data, thermal ellipsoids (see [Figures](#4-figures)).
+- **Show** (with a cell): *Cell* leaves the atoms where the file puts them. *Whole molecules* joins those cut by the cell boundary, moving atoms by complete cells. *One molecule* keeps only that of the selected atom, without the cell; to see another, select one of its atoms in the list. Only the drawing changes: coordinates and exports are the same. If bonds go on from cell to cell, as in NaCl, there are no molecules and the atoms do not move.
 - **Repeat atoms on cell faces:** also draws the periodic copies of atoms that sit on a face, edge or corner of the cell. They are only drawn: they are not counted as atoms or exported, and clicking one selects the original atom.
 - **Depth cueing:** makes what is farther away paler.
 - **Renderer** (in **Image and renderer**): *Instanced 3D (WebGL)* is the normal one. *Compatible SVG* is a simpler fallback; bonds, polyhedra, surfaces, labels, copies on the faces and the PNG image need WebGL.
@@ -101,6 +102,12 @@ These change only the drawing and the PNG image. They are not saved or exported 
 - **Polyhedra** draws the coordination polyhedron around each metal (also Si, and P, S, As or Se surrounded by O or F) with 4 to 16 non-metal neighbours, hydrogen not counted. A square-planar site appears as a flat square. Check that the neighbours are the ones you expect.
 - **Hide hydrogens** removes them from the drawing only. **Visible atoms** does the same for each other element; polyhedra stay even if their corner atoms are hidden.
 - **Polyhedra of** (when there are several kinds) chooses which metals get a polyhedron.
+
+![Thermal ellipsoids of a molecule](images/en/15-ellipsoids.png)
+
+- **Thermal ellipsoids** (in **Representation**) draws how much and in which direction each atom vibrates, as ORTEP does. It appears if the CIF, mmCIF or PDB has anisotropic displacements. **Probability** is that of finding the atom inside its ellipsoid; 50 % is usual, and the figure caption should state it. The black lines are the three principal ellipses.
+- Hydrogens are drawn as small spheres of fixed size unless you uncheck it. So is an atom without data, or whose data do not give an ellipsoid, and a notice names them.
+- Selecting an atom shows its U<sub>eq</sub> and the length of its three axes. Ellipsoids are not available once you edit the structure, because they describe the measured atoms.
 
 ![Orbital drawn as a surface](images/en/08-surface.png)
 
@@ -175,5 +182,6 @@ If you close without saving, the program may offer **Restore draft** next time. 
 
 - Files up to 4 MiB (64 MiB for ORCA and Gaussian outputs; 128 MiB and 12 million values for grids) and structures up to 5,000 atoms.
 - If a protein has alternate positions, only the most occupied conformation of each residue is shown.
+- In a disordered crystal every position is drawn at once, with bonds between them too; the main one cannot be chosen alone yet.
 - The stereochemistry of a MOL/SDF (wedges) is not shown or exported; radicals, and metallocenes bonded to a whole ring, are refused.
 - Beta software without independent scientific validation. What has been compared with ASE is in [validation/RESULTS.md](../validation/RESULTS.md).

@@ -42,6 +42,7 @@ import type { Polyhedron } from "../core/polyhedra";
 import { elementColor } from "../core/elements";
 import { sharedPositionGroups } from "../core/occupancy";
 import type { AtomicSite, StructureData, Vec3 } from "../core/structure";
+import type { PrincipalAxes } from "../core/displacements";
 
 interface Props {
   /** Bonds by distance to draw, when the user turns them on. */
@@ -55,6 +56,8 @@ interface Props {
   readonly structure: StructureData;
   readonly selectedId: string | undefined;
   readonly representation: Representation;
+  /** With the "ellipsoids" representation: axes and drawn semi-axes in Å, by site id. Other atoms are small balls. */
+  readonly ellipsoids?: ReadonlyMap<string, DrawnEllipsoid> | undefined;
   /** Fades the far side towards the background, as printed figures do. */
   readonly depthCue?: boolean;
   /** Grid whose isosurface is drawn, at `isovalue` and, if asked, at its negative. */
@@ -85,6 +88,13 @@ interface Props {
   readonly captureRef?: MutableRefObject<((options?: CaptureOptions) => Promise<Blob | null>) | null>;
 }
 
+export interface DrawnEllipsoid {
+  readonly axes: PrincipalAxes["axes"];
+  readonly semiAxes: Vec3;
+  /** Without principal ellipses, as spheres from an isotropic displacement are drawn. */
+  readonly isotropic: boolean;
+}
+
 export interface CaptureOptions {
   readonly longSide?: number;
   readonly transparent?: boolean;
@@ -101,7 +111,10 @@ interface InstanceEntry {
   readonly index: number;
   readonly site: AtomicSite;
   readonly baseColor: Color;
+  /** Largest semi-axis. */
   readonly radius: number;
+  readonly turn: Quaternion;
+  readonly scale: Vector3;
 }
 
 interface ViewportRuntime {
@@ -146,6 +159,19 @@ function cellCorners(structure: StructureData): Vec3[] {
   const add = (p: Vec3, q: Vec3): Vec3 => [p[0] + q[0], p[1] + q[1], p[2] + q[2]];
   const zero: Vec3 = [0, 0, 0];
   return [zero, a, b, add(a, b), c, add(a, c), add(b, c), add(add(a, b), c)];
+}
+
+/** Darkens the three principal ellipses, where one local coordinate of the unit sphere is zero. */
+function withPrincipalEllipses(material: MeshPhongMaterial): MeshPhongMaterial {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `varying vec3 vLocal;\n${shader.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\nvLocal = position;");
+    shader.fragmentShader = `varying vec3 vLocal;\n${shader.fragmentShader}`.replace("#include <color_fragment>", `#include <color_fragment>
+      float ellipseDistance = min(min(abs(vLocal.x), abs(vLocal.y)), abs(vLocal.z));
+      float ellipseEdge = fwidth(ellipseDistance);
+      diffuseColor.rgb = mix(vec3(0.02), diffuseColor.rgb, smoothstep(0.04 - ellipseEdge, 0.04 + ellipseEdge, ellipseDistance));`);
+  };
+  material.customProgramCacheKey = () => "principal-ellipses";
+  return material;
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -224,7 +250,7 @@ function disposeGroup(root: Group) {
 }
 
 export function InstancedStructureViewport({
-  structure, selectedId, representation, yaw, pitch, zoom, pan, panMode, language,
+  structure, selectedId, representation, ellipsoids, yaw, pitch, zoom, pan, panMode, language,
   onSelect, onRotate, onPan, onUnavailable, onZoom, imageCount = 0, depthCue = false, captureRef, bonds, distances, names, polyhedra, angles, hiddenElements,
   surfaceGrid, isovalue = 0, negativeSurface = false, surfaceColors = "#e8c21a#22a7c4", surfaceOpacity = 0.6,
   motion, motionPlaying = false, motionArrows = false,
@@ -331,7 +357,7 @@ export function InstancedStructureViewport({
     const span = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 1);
     runtime.span = span;
     // Half the diagonal of what is drawn, not of its box: a sphere around the centre holds every rotation.
-    runtime.reach = Math.max(...points.map((point) => center.distanceTo(new Vector3(point[0], point[1], point[2]))), 0) + Math.max(0.4, ...structure.sites.map((site) => drawnRadius(site.element, representation)));
+    runtime.reach = Math.max(...points.map((point) => center.distanceTo(new Vector3(point[0], point[1], point[2]))), 0) + Math.max(0.4, ...structure.sites.map((site) => Math.max(drawnRadius(site.element, representation), ...(ellipsoids?.get(site.id)?.semiAxes ?? []))));
     for (const { positions } of surfaces) for (let index = 0; index < positions.length; index += 3) {
       runtime.reach = Math.max(runtime.reach, Math.hypot(positions[index]! - center.x, positions[index + 1]! - center.y, positions[index + 2]! - center.z));
     }
@@ -342,16 +368,26 @@ export function InstancedStructureViewport({
     const geometry = new SphereGeometry(1, around, down);
     // Mixed and partial sites are drawn as sphere sectors, one per species; an empty sector is white.
     const sectors = new Map<string, { start: number; share: number }>();
-    const vacancies: { position: Vec3; start: number; share: number; radius: number }[] = [];
+    const vacancies: { position: Vec3; start: number; share: number; turn: Quaternion; scale: Vector3 }[] = [];
+    const shapeOf = (site: AtomicSite) => {
+      const ellipsoid = ellipsoids?.get(site.id);
+      if (!ellipsoid) return { turn: new Quaternion(), scale: new Vector3().setScalar(drawnRadius(site.element, representation)) };
+      const basis = new Matrix4().makeBasis(...ellipsoid.axes.map((axis) => new Vector3(...axis)) as [Vector3, Vector3, Vector3]);
+      return { turn: new Quaternion().setFromRotationMatrix(basis), scale: new Vector3(...ellipsoid.semiAxes) };
+    };
+    // Sectors fit together only if the species of a position share one shape: that of the most abundant.
+    const sharedShape = new Map<string, ReturnType<typeof shapeOf>>();
     if (representation !== "wireframe") for (const group of sharedPositionGroups(structure)) {
       const total = group.reduce((sum, site) => sum + site.occupancy!, 0);
       let start = 0;
+      const main = group.reduce((best, site) => (site.occupancy! > best.occupancy! ? site : best));
+      if (ellipsoids) for (const site of group) sharedShape.set(site.id, shapeOf(main));
       for (const site of group) {
         const share = site.occupancy! / Math.max(1, total);
         sectors.set(site.id, { start, share });
         start += share;
       }
-      if (total < 0.999) vacancies.push({ position: group[0]!.position, start, share: 1 - total, radius: Math.max(...group.map((site) => drawnRadius(site.element, representation))) });
+      if (total < 0.999) vacancies.push({ position: group[0]!.position, start, share: 1 - total, ...(ellipsoids ? shapeOf(main) : { turn: new Quaternion(), scale: new Vector3().setScalar(Math.max(...group.map((site) => drawnRadius(site.element, representation)))) }) });
     }
     const geometries = new Map<string, SphereGeometry>();
     const sectorGeometry = (start: number, share: number) => {
@@ -362,34 +398,35 @@ export function InstancedStructureViewport({
       geometries.set(key, created);
       return { key, geometry: created };
     };
-    const byShape = new Map<string, { element: string; geometry: SphereGeometry; sites: AtomicSite[] }>();
+    const byShape = new Map<string, { element: string; geometry: SphereGeometry; ellipses: boolean; sites: AtomicSite[] }>();
     for (const site of structure.sites) {
       const sector = sectors.get(site.id) ?? { start: 0, share: 1 };
       const shape = sectorGeometry(sector.start, sector.share);
-      const key = `${site.element}:${shape.key}`;
-      const group = byShape.get(key) ?? { element: site.element, geometry: shape.geometry, sites: [] };
+      const ellipsoid = ellipsoids?.get(site.id);
+      const ellipses = Boolean(ellipsoid && !ellipsoid.isotropic);
+      const key = `${site.element}:${shape.key}:${ellipses}`;
+      const group = byShape.get(key) ?? { element: site.element, geometry: shape.geometry, ellipses, sites: [] };
       group.sites.push(site);
       byShape.set(key, group);
     }
 
-    for (const [key, { element, geometry: shape, sites }] of byShape) {
+    for (const [key, { element, geometry: shape, ellipses, sites }] of byShape) {
       const material = representation === "wireframe"
         ? new MeshLambertMaterial({ color: 0xffffff })
         : new MeshPhongMaterial({ color: 0xffffff, specular: 0x3c3c3c, shininess: 70 });
+      if (ellipses && material instanceof MeshPhongMaterial) withPrincipalEllipses(material);
       const mesh = new InstancedMesh(shape, material, sites.length);
       const matrix = new Matrix4();
       const position = new Vector3();
-      const orientation = new Quaternion();
-      const scale = new Vector3();
       sites.forEach((site, index) => {
-        const radius = drawnRadius(element, representation);
+        const { turn, scale } = sharedShape.get(site.id) ?? shapeOf(site);
+        const radius = Math.max(scale.x, scale.y, scale.z);
         runtime.largestRadius = Math.max(runtime.largestRadius, radius);
         position.set(site.position[0] - center.x, site.position[1] - center.y, site.position[2] - center.z);
-        scale.setScalar(radius);
-        matrix.compose(position, orientation, scale);
+        matrix.compose(position, turn, scale);
         mesh.setMatrixAt(index, matrix);
         const baseColor = new Color(elementColor(element));
-        runtime.instances.set(site.id, { mesh, index, site, baseColor, radius });
+        runtime.instances.set(site.id, { mesh, index, site, baseColor, radius, turn, scale });
         mesh.setColorAt(index, baseColor);
       });
       mesh.instanceMatrix.needsUpdate = true;
@@ -402,7 +439,7 @@ export function InstancedStructureViewport({
 
     for (const vacancy of vacancies) {
       const mesh = new InstancedMesh(sectorGeometry(vacancy.start, vacancy.share).geometry, new MeshPhongMaterial({ color: 0xffffff, shininess: 20 }), 1);
-      mesh.setMatrixAt(0, new Matrix4().compose(new Vector3(...vacancy.position).sub(center), new Quaternion(), new Vector3().setScalar(vacancy.radius)));
+      mesh.setMatrixAt(0, new Matrix4().compose(new Vector3(...vacancy.position).sub(center), vacancy.turn, vacancy.scale));
       mesh.frustumCulled = false;
       root.add(mesh);
     }
@@ -449,7 +486,7 @@ export function InstancedStructureViewport({
         }
       }
       for (const [element, segments] of halves) {
-        const radius = representation === "wireframe" ? 0.045 : 0.1;
+        const radius = representation === "wireframe" ? 0.045 : representation === "ellipsoids" ? 0.055 : 0.1;
         const mesh = cylinderSegments(segments, radius, new Color(elementColor(element)).getHex());
         root.add(mesh);
         runtime.sticks.push({ mesh, radius, ends: ends.get(element)! });
@@ -551,7 +588,7 @@ export function InstancedStructureViewport({
     root.add(runtime.halo);
     placeHalo(runtime, selectedIdRef.current);
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length - imageCount);
-  }, [structure, imageCount, representation, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -562,13 +599,13 @@ export function InstancedStructureViewport({
     const canvas = canvasRef.current;
     if (canvas) updatePickSample(canvas, runtime, selectedId);
     runtime.renderer.render(runtime.scene, runtime.camera);
-  }, [selectedId, structure, representation]);
+  }, [selectedId, structure, representation, ellipsoids]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
     if (runtime) setDepthCue(runtime, depthCue);
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
-  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, ellipsoids, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   // Declared after the two effects above, so the scene and the view are ready when the motion starts.
   useEffect(() => {
@@ -605,8 +642,7 @@ export function InstancedStructureViewport({
         const by = motion.get(site.id) ?? still;
         return new Vector3(site.position[0] + phase * by[0], site.position[1] + phase * by[1], site.position[2] + phase * by[2]).sub(center);
       };
-      const turn = new Quaternion();
-      for (const { mesh, index, site, radius } of runtime.instances.values()) mesh.setMatrixAt(index, new Matrix4().compose(moved(site), turn, new Vector3().setScalar(radius)));
+      for (const { mesh, index, site, turn, scale } of runtime.instances.values()) mesh.setMatrixAt(index, new Matrix4().compose(moved(site), turn, scale));
       for (const mesh of runtime.meshes.values()) mesh.instanceMatrix.needsUpdate = true;
       for (const { mesh, radius, ends } of runtime.sticks) {
         ends.forEach(({ from, to, shift }, index) => {
@@ -650,7 +686,7 @@ export function InstancedStructureViewport({
       placeHalo(runtime, selectedIdRef.current);
       render();
     };
-  }, [motion, motionPlaying, motionArrows, structure, imageCount, representation, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [motion, motionPlaying, motionArrows, structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     if (!captureRef) return undefined;
@@ -782,7 +818,8 @@ function placeHalo(runtime: ViewportRuntime, selectedId: string | undefined) {
   runtime.halo.visible = Boolean(entry);
   if (!entry) return;
   runtime.halo.position.set(...entry.site.position).sub(runtime.center);
-  runtime.halo.scale.setScalar(entry.radius + Math.max(0.05, entry.radius * 0.14));
+  runtime.halo.quaternion.copy(entry.turn);
+  runtime.halo.scale.copy(entry.scale).addScalar(Math.max(0.05, entry.radius * 0.14));
   runtime.halo.updateMatrixWorld(true);
 }
 

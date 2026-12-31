@@ -156,7 +156,8 @@ export function parsePdb(text: string, filename = "structure.pdb"): StructureDat
   const selectedModelNumber = modelStarts.length > 0
     ? records[modelStarts[0]!]!.slice(10, 14).trim()
     : undefined;
-  let hasTemperatureFactor = records.some((line) => lineRecord(line) === "ANISOU");
+  const hasTensors = records.some((line) => lineRecord(line) === "ANISOU");
+  let hasTemperatureFactor = false;
   let hasCharge = false;
   const hasConnectivity = records.some((line) => ["CONECT", "LINK", "SSBOND"].includes(lineRecord(line)));
   const hasConect = records.some((line) => lineRecord(line) === "CONECT");
@@ -262,7 +263,7 @@ export function parsePdb(text: string, filename = "structure.pdb"): StructureDat
       }
     }
   }
-  if (hasTemperatureFactor) warnings.push("Temperature factors and ANISOU tensors are preserved only in the original source and are not modeled.");
+  if (hasTemperatureFactor && !hasTensors) warnings.push("Temperature factors are preserved only in the original source.");
   if (hasCharge) warnings.push("PDB formal-charge fields are preserved only in the original source and are not modeled.");
   connections.sort((left, right) => left.atomA < right.atomA ? -1 : left.atomA > right.atomA ? 1 : left.atomB < right.atomB ? -1 : left.atomB > right.atomB ? 1 : 0);
   if (connections.length) warnings.push("PDB CONECT connectivity is displayed without assigning bond order or covalent semantics; it can include non-covalent contacts.");

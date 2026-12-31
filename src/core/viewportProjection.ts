@@ -1,3 +1,4 @@
+import type { Representation } from "./atomRadii";
 import { Euler, Vector3 } from "three";
 import type { StructureData, Vec3 } from "./structure";
 
@@ -50,7 +51,7 @@ export function projectStructure(
   zoom = 1,
   panX = 0,
   panY = 0,
-  representation: "space-filling" | "ball-and-stick" | "wireframe" = "space-filling",
+  representation: Representation = "space-filling",
 ): ProjectedStructure {
   const vertices = cellVertices(structure);
   const inputCoordinates = [...structure.sites.map((site) => site.position), ...vertices];

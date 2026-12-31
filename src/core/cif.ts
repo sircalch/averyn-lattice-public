@@ -1,3 +1,4 @@
+import type { Displacement, DisplacementTensor } from "./displacements";
 import { alternateNotice, mainConformation, unknownElementNotice } from "./conformers";
 import { MAX_LISTED_NAME, readRecord, recordMetadata } from "./records";
 import { normalizeElement } from "./elements";
@@ -180,15 +181,22 @@ function parseAffineTerm(expression: string): { coefficients: [number, number, n
   return { coefficients, offset };
 }
 
-function parseSymmetryOperator(operator: string): (fractional: Vec3) => Vec3 {
+interface SymmetryOperation {
+  (fractional: Vec3): Vec3;
+  /** Rows of the rotation part, which also turns the displacement tensors. */
+  readonly rotation: readonly (readonly [number, number, number])[];
+}
+
+function parseSymmetryOperator(operator: string): SymmetryOperation {
   const components = operator.split(",");
   if (components.length !== 3) throw new StructureInputError(`Invalid CIF symmetry operator: ${operator}`);
   const affine = components.map(parseAffineTerm);
-  return (fractional) => affine.map(({ coefficients, offset }) => {
+  const apply = (fractional: Vec3) => affine.map(({ coefficients, offset }) => {
     const value = coefficients[0] * fractional[0] + coefficients[1] * fractional[1] + coefficients[2] * fractional[2] + offset;
     const wrapped = ((value % 1) + 1) % 1;
     return Math.abs(wrapped - 1) < 1e-9 || Math.abs(wrapped) < 1e-9 ? 0 : wrapped;
   }) as unknown as Vec3;
+  return Object.assign(apply, { rotation: affine.map(({ coefficients }) => coefficients) });
 }
 
 function getNumber(scalars: ReadonlyMap<string, string>, ...tags: string[]): number {
@@ -257,14 +265,14 @@ function normalizeCifElement(value: string, isElementField: boolean): string | u
 /** Positions of one listed site under the operators, counting images on a special position once. */
 function equivalentPositions(
   fractional: Vec3,
-  operators: readonly ((fractional: Vec3) => Vec3)[],
+  operators: readonly SymmetryOperation[],
   mergeDistance: number,
   cell: ReturnType<typeof cellFromParameters>,
-): Vec3[] {
-  const generated: Vec3[] = [];
+): { readonly fractional: Vec3; readonly rotation?: SymmetryOperation["rotation"] }[] {
+  const generated: { fractional: Vec3; rotation: SymmetryOperation["rotation"] }[] = [];
   for (const operation of operators) {
     const transformed = operation(fractional);
-    if (!generated.some((existing) => periodicDistance(existing, transformed, cell) < mergeDistance)) generated.push(transformed);
+    if (!generated.some((existing) => periodicDistance(existing.fractional, transformed, cell) < mergeDistance)) generated.push({ fractional: transformed, rotation: operation.rotation });
   }
   return generated;
 }
@@ -317,7 +325,84 @@ export function parseCif(text: string, filename = "structure.cif", record?: numb
   return readRecord(blocks.length, record, (index) => parseBlock(text, filename, blocks, index));
 }
 
-function parseBlock(text: string, filename: string, blocks: readonly CifBlock[], record: number): StructureData {
+/** Displacement of each site that `parseCif` gives for the same text and record, by site id. */
+export function cifDisplacements(text: string, record?: number): Map<string, Displacement> {
+  ensureInputSize(text);
+  const blocks = structureBlocks(text);
+  let found = new Map<string, Displacement>();
+  readRecord(blocks.length, record, (index) => {
+    found = new Map();
+    return parseBlock(text, "", blocks, index, found);
+  });
+  return found;
+}
+
+const TENSOR_ORDER = [[1, 1], [2, 2], [3, 3], [2, 3], [1, 3], [1, 2]] as const;
+
+/** A value that is absent or unreadable leaves the atom without ellipsoid; it never prevents opening the file. */
+function optionalNumber(value: string | undefined): number | undefined {
+  if (!value || value === "." || value === "?") return undefined;
+  try { return parseCifNumber(value, "displacement"); } catch { return undefined; }
+}
+
+/** Reads the displacement of each row of the atom loop, as a function of the rotation that generated the image. */
+function displacementReader(loops: readonly LoopTable[], atomLoop: LoopTable, cell: ReturnType<typeof cellFromParameters> | undefined) {
+  const tensorTags = {
+    u: TENSOR_ORDER.map(([i, j]) => `_atom_site_aniso_u_${i}${j}`),
+    b: TENSOR_ORDER.map(([i, j]) => `_atom_site_aniso_b_${i}${j}`),
+    beta: TENSOR_ORDER.map(([i, j]) => `_atom_site_aniso_beta_${i}${j}`),
+    cartesianU: TENSOR_ORDER.map(([i, j]) => `_atom_site_anisotrop.u[${i}][${j}]`),
+    cartesianB: TENSOR_ORDER.map(([i, j]) => `_atom_site_anisotrop.b[${i}][${j}]`),
+  };
+  const tensors = new Map<string, { kind: keyof typeof tensorTags; values: DisplacementTensor }>();
+  for (const loop of loops) for (const kind of ["u", "b", "beta", "cartesianU", "cartesianB"] as const) {
+    const columns = tensorTags[kind].map((tag) => loop.tags.indexOf(tag));
+    const key = columnIndex(loop, "_atom_site_aniso_label", "_atom_site_anisotrop.id");
+    if (key < 0 || columns.some((column) => column < 0)) continue;
+    for (const row of loop.rows) {
+      const values = columns.map((column) => optionalNumber(row[column]));
+      if (values.every((value) => value !== undefined) && !tensors.has(row[key]!)) tensors.set(row[key]!, { kind, values: values as unknown as DisplacementTensor });
+    }
+  }
+  const labelColumn = columnIndex(atomLoop, "_atom_site_label");
+  const idColumn = columnIndex(atomLoop, "_atom_site.id");
+  const uColumn = columnIndex(atomLoop, "_atom_site_u_iso_or_equiv", "_atom_site.u_iso_or_equiv");
+  const bColumn = columnIndex(atomLoop, "_atom_site_b_iso_or_equiv", "_atom_site.b_iso_or_equiv");
+  const perU = 8 * Math.PI ** 2;
+  // The columns of the inverse cell matrix are the reciprocal vectors; only their lengths are needed.
+  const reciprocal = cell && [0, 1, 2].map((axis) => {
+    const [p, q] = [cell.vectors[(axis + 1) % 3]!, cell.vectors[(axis + 2) % 3]!];
+    return Math.hypot(p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]) / cell.volume;
+  });
+  return (row: readonly string[], rotation: SymmetryOperation["rotation"] | undefined, sameAxes: boolean): Displacement | undefined => {
+    const found = tensors.get((idColumn >= 0 ? row[idColumn] : row[labelColumn]) ?? "");
+    if (found?.kind.startsWith("cartesian")) {
+      if (!sameAxes) return undefined;
+      return { tensor: found.values.map((value) => (found.kind === "cartesianB" ? value / perU : value)) as unknown as DisplacementTensor, isotropic: false };
+    }
+    if (found && cell && reciprocal) {
+      // Contravariant components on the cell axes: X = R (N U N) Rᵀ, and on Cartesian axes A X Aᵀ.
+      const fractional = [[0, 5, 4], [5, 1, 3], [4, 3, 2]].map((line, i) => line.map((place, j) => {
+        const value = found.values[place]!;
+        return found.kind === "beta" ? value / (2 * Math.PI ** 2) : (found.kind === "b" ? value / perU : value) * reciprocal[i]! * reciprocal[j]!;
+      }));
+      const turn = rotation ?? [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+      // Cartesian component `axis` of the cell vector that each original axis turns into.
+      const basis = [0, 1, 2].map((axis) => [0, 1, 2].map((k) => [0, 1, 2].reduce((sum, i) => sum + cell.vectors[i]![axis]! * turn[i]![k]!, 0)));
+      const component = (p: number, q: number) => {
+        let sum = 0;
+        for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) sum += basis[p]![i]! * fractional[i]![j]! * basis[q]![j]!;
+        return sum;
+      };
+      return { tensor: TENSOR_ORDER.map(([p, q]) => component(p - 1, q - 1)) as unknown as DisplacementTensor, isotropic: false };
+    }
+    const b = optionalNumber(row[bColumn]);
+    const u = optionalNumber(row[uColumn]) ?? (b === undefined ? undefined : b / perU);
+    return u !== undefined && u > 0 ? { tensor: [u, u, u, 0, 0, 0], isotropic: true } : undefined;
+  };
+}
+
+function parseBlock(text: string, filename: string, blocks: readonly CifBlock[], record: number, displacements?: Map<string, Displacement>): StructureData {
   const block = blocks[record];
   if (!block) throw new StructureInputError("That structure does not exist in the CIF.");
   const { scalars, loops } = block;
@@ -514,13 +599,11 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
   })) {
     warnings.push("Some sites are partially occupied; every listed species is shown at its position.");
   }
-  if (loops.some((loop) => loop.tags.some((tag) => tag.startsWith("_atom_site_anisotrop.")))) {
-    warnings.push("Anisotropic displacement parameters are preserved in the source but are not represented in this view.");
-  }
   if (loops.some((loop) => loop.tags.some((tag) => tag.startsWith("_struct_conn.")))) {
     warnings.push("Explicit CIF connection records are preserved in the source but are not represented as bonds in this view.");
   }
 
+  const displacementOf = displacements && displacementReader(loops, atomLoop, cell);
   const sites: AtomicSite[] = [];
   for (const [siteIndex, row] of atomRows.entries()) {
     const isValue = (value: string | undefined) => Boolean(value && value !== "." && value !== "?");
@@ -577,13 +660,13 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
     const occupancyValue = occupancyIndex >= 0 ? row[occupancyIndex] : undefined;
     const occupancy = isValue(occupancyValue) ? parseCifNumber(occupancyValue!, `${label} occupancy`) : undefined;
     const mergeDistance = mergeDistanceFor(occupancy);
-    const generated: Vec3[] = [];
+    const generated: { readonly fractional: Vec3; readonly rotation?: SymmetryOperation["rotation"] }[] = [];
     if (!cell) {
       // Non-periodic: the Cartesian coordinates are the positions.
     } else if (!hasFractionalCoordinates && !listsOperators) {
       // Preserve the protein's declared asymmetric-unit image; wrapping each
       // Cartesian atom independently can split bonded chains at cell edges.
-      generated.push(fractional);
+      generated.push({ fractional });
     } else {
       // A file without operators may already list the whole cell: skip an atom that symmetry generated from an
       // earlier one. Species and disordered halves that share a site up to full occupancy are all kept.
@@ -602,8 +685,10 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
         ...(Object.keys(residue).length ? { residue } : {}),
         ...(occupancy === undefined ? {} : { occupancy }),
       });
+      const displacement = displacementOf?.(row, undefined, true);
+      if (displacement) displacements!.set(`${siteIndex}:0`, displacement);
     }
-    for (const [imageIndex, siteFractional] of generated.entries()) {
+    for (const [imageIndex, { fractional: siteFractional, rotation }] of generated.entries()) {
       if (sites.length >= MAX_RENDER_SITES) throw new StructureInputError("Symmetry expansion exceeds the 5,000-rendered-site limit for this version.");
       sites.push({
         id: `${siteIndex}:${imageIndex}`,
@@ -615,6 +700,13 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
         ...(Object.keys(residue).length ? { residue } : {}),
         ...(occupancy === undefined ? {} : { occupancy }),
       });
+      if (displacementOf) {
+        // Cartesian tensors can be used only if the atom is where the file puts it.
+        const placed = sites[sites.length - 1]!.position;
+        const sameAxes = !hasFractionalCoordinates && !rotation && placed.every((value, axis) => Math.abs(value - coordinates[axis]!) < 0.01);
+        const displacement = displacementOf(row, rotation, sameAxes);
+        if (displacement) displacements!.set(`${siteIndex}:${imageIndex}`, displacement);
+      }
     }
   }
 
@@ -631,6 +723,7 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
     "_atom_site_type_symbol", "_atom_site.type_symbol",
     ...fractionalTags.flat(), ...cartesianTags.flat(),
     "_atom_site_occupancy", "_atom_site.occupancy",
+    "_atom_site_u_iso_or_equiv", "_atom_site_b_iso_or_equiv", "_atom_site_adp_type",
   ].includes(tag))) {
     warnings.push("Additional atom-site fields are preserved in the source file but are not interpreted in this view.");
   }
