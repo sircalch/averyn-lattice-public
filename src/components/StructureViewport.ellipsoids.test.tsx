@@ -65,4 +65,12 @@ describe("ellipsoids and molecules in the view", () => {
     expect(drawn.structure.sites.map((site) => site.label)).toEqual(["C2", "O2"]);
     expect(drawn.structure.cell).toBeUndefined();
   });
+  it("draws only the main position of a disordered crystal, as whole atoms", async () => {
+    const text = source(false).replace("_atom_site_U_iso_or_equiv", "_atom_site_occupancy\n_atom_site_disorder_group").split("\n")
+      .map((line) => line.replace(/^(C1 .*) 0\.02$/, "$1 1 .").replace(/^(O1 .*) 0\.02$/, "$1 0.7 1").replace(/^(H1 .*) 0\.04$/, "$1 0.3 2").replace(/^([CO]2 .*) 0\.02$/, "$1 1 .")).join("\n");
+    await show(text);
+    fireEvent.click(screen.getByLabelText("Disorder: main position only"));
+    expect(drawn.structure.sites.map((site) => [site.label, site.occupancy])).toEqual([["C1", 1], ["O1", undefined], ["C2", 1], ["O2", 1]]);
+    expect(screen.getByText(/1 atoms hidden/)).toBeTruthy();
+  });
 });

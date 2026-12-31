@@ -30,7 +30,7 @@ Sigue la [guía de inicio](docs/GUIA.md). Todo lo demás está en el [manual](do
 - Muestra la estructura en 3D, con inspector de celda y átomos, y dibuja densidades y orbitales como superficies.
 - Edita átomos, genera superceldas, deshace y rehace.
 - Mide distancias, ángulos y diedros, y describe el entorno de cada átomo: número de coordinación, τ₄, τ₅, distorsión y tablas en CSV.
-- Dibuja elipsoides térmicos con la probabilidad que elijas, y moléculas enteras aunque la celda las corte.
+- Dibuja elipsoides térmicos con la probabilidad que elijas, y moléculas enteras aunque la celda las corte. En cristales desordenados puede dejar solo la posición principal.
 - Prepara archivos de entrada para ORCA, Gaussian, Quantum ESPRESSO y VASP.
 - Averigua el grupo espacial de un cristal y exporta el CIF con su simetría o su celda primitiva.
 - Anima las vibraciones y dibuja el espectro IR de una salida de ORCA o Gaussian.

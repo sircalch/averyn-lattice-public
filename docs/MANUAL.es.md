@@ -109,6 +109,10 @@ Cambian solo el dibujo y la imagen PNG. No se guardan ni se exportan con la estr
 - Los hidrógenos se dibujan como esferas pequeñas de tamaño fijo, salvo que lo desmarques. Un átomo sin datos, o con datos que no dan un elipsoide, también, y se avisa cuáles son.
 - Al seleccionar un átomo se ven su U<sub>eq</sub> y la longitud de sus tres ejes. Si editas la estructura los elipsoides dejan de estar disponibles, porque describen los átomos medidos.
 
+![Cristal desordenado con solo la posición principal](images/es/16-disorder.png)
+
+- **Desorden: solo la posición principal** aparece si el CIF declara posiciones alternativas (grupos de desorden). Deja en cada lugar la alternativa más ocupada, dibujada con átomos completos; si dos tienen la misma ocupación, la de número de grupo menor. Dilo en el pie de figura. Con la opción apagada se ven todas, sin enlaces entre una alternativa y otra. Si editas la estructura, estas reglas dejan de aplicarse.
+
 ![Orbital dibujado como superficie](images/es/08-surface.png)
 
 - **Superficie de la rejilla** (al abrir un archivo `.cube` o de VASP) dibuja los puntos donde la densidad o el orbital vale el **Isovalor**. Escríbelo o usa la barra. El valor inicial es solo un punto de partida: indica en tu figura el que uses. Si hay valores negativos, su parte se dibuja con otro color. **Opacidad** y los dos colores se pueden cambiar.
@@ -182,6 +186,6 @@ Si cierras sin guardar, al volver puede ofrecer **Restaurar borrador**. No lo us
 
 - Archivos de hasta 4 MiB (64 MiB las salidas de ORCA y Gaussian; 128 MiB y 12 millones de valores las rejillas) y estructuras de hasta 5,000 átomos.
 - Si una proteína tiene posiciones alternativas, solo se muestra la conformación más ocupada de cada residuo.
-- En un cristal desordenado se dibujan a la vez todas las posiciones, también con enlaces entre ellas; todavía no se puede elegir solo la principal.
+- En un cristal desordenado, el número de coordinación y las tablas de **Entorno del átomo** cuentan todas las posiciones, y las exportaciones las incluyen todas. Si el archivo no declara los grupos de desorden, tampoco se puede dejar solo la posición principal.
 - La estereoquímica de un MOL/SDF (cuñas) no se muestra ni se exporta; los radicales y los metalocenos con enlace a todo el anillo se rechazan.
 - Es una beta sin validación científica independiente. Lo comparado contra ASE está en [validation/RESULTS.md](../validation/RESULTS.md) (en inglés).

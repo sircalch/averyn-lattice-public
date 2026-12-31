@@ -1,3 +1,4 @@
+import type { DisorderPart } from "./disorder";
 import type { Displacement, DisplacementTensor } from "./displacements";
 import { alternateNotice, mainConformation, unknownElementNotice } from "./conformers";
 import { MAX_LISTED_NAME, readRecord, recordMetadata } from "./records";
@@ -325,17 +326,21 @@ export function parseCif(text: string, filename = "structure.cif", record?: numb
   return readRecord(blocks.length, record, (index) => parseBlock(text, filename, blocks, index));
 }
 
-/** Displacement of each site that `parseCif` gives for the same text and record, by site id. */
-export function cifDisplacements(text: string, record?: number): Map<string, Displacement> {
+/** What only the views use, by the id of each site that `parseCif` gives for the same text and record. */
+interface SiteDetails { readonly displacements: Map<string, Displacement>; readonly disorder: Map<string, DisorderPart> }
+
+function siteDetails(text: string, record?: number): SiteDetails {
   ensureInputSize(text);
   const blocks = structureBlocks(text);
-  let found = new Map<string, Displacement>();
+  let found: SiteDetails = { displacements: new Map(), disorder: new Map() };
   readRecord(blocks.length, record, (index) => {
-    found = new Map();
+    found = { displacements: new Map(), disorder: new Map() };
     return parseBlock(text, "", blocks, index, found);
   });
   return found;
 }
+export const cifDisplacements = (text: string, record?: number): Map<string, Displacement> => siteDetails(text, record).displacements;
+export const cifDisorder = (text: string, record?: number): Map<string, DisorderPart> => siteDetails(text, record).disorder;
 
 const TENSOR_ORDER = [[1, 1], [2, 2], [3, 3], [2, 3], [1, 3], [1, 2]] as const;
 
@@ -402,7 +407,7 @@ function displacementReader(loops: readonly LoopTable[], atomLoop: LoopTable, ce
   };
 }
 
-function parseBlock(text: string, filename: string, blocks: readonly CifBlock[], record: number, displacements?: Map<string, Displacement>): StructureData {
+function parseBlock(text: string, filename: string, blocks: readonly CifBlock[], record: number, details?: SiteDetails): StructureData {
   const block = blocks[record];
   if (!block) throw new StructureInputError("That structure does not exist in the CIF.");
   const { scalars, loops } = block;
@@ -603,7 +608,9 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
     warnings.push("Explicit CIF connection records are preserved in the source but are not represented as bonds in this view.");
   }
 
-  const displacementOf = displacements && displacementReader(loops, atomLoop, cell);
+  const disorderGroupIndex = columnIndex(atomLoop, "_atom_site_disorder_group");
+  const disorderAssemblyIndex = columnIndex(atomLoop, "_atom_site_disorder_assembly");
+  const displacementOf = details && displacementReader(loops, atomLoop, cell);
   const sites: AtomicSite[] = [];
   for (const [siteIndex, row] of atomRows.entries()) {
     const isValue = (value: string | undefined) => Boolean(value && value !== "." && value !== "?");
@@ -686,7 +693,7 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
         ...(occupancy === undefined ? {} : { occupancy }),
       });
       const displacement = displacementOf?.(row, undefined, true);
-      if (displacement) displacements!.set(`${siteIndex}:0`, displacement);
+      if (displacement) details!.displacements.set(`${siteIndex}:0`, displacement);
     }
     for (const [imageIndex, { fractional: siteFractional, rotation }] of generated.entries()) {
       if (sites.length >= MAX_RENDER_SITES) throw new StructureInputError("Symmetry expansion exceeds the 5,000-rendered-site limit for this version.");
@@ -705,7 +712,10 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
         const placed = sites[sites.length - 1]!.position;
         const sameAxes = !hasFractionalCoordinates && !rotation && placed.every((value, axis) => Math.abs(value - coordinates[axis]!) < 0.01);
         const displacement = displacementOf(row, rotation, sameAxes);
-        if (displacement) displacements!.set(`${siteIndex}:${imageIndex}`, displacement);
+        if (displacement) details!.displacements.set(`${siteIndex}:${imageIndex}`, displacement);
+        const group = Number(optionalNumber(field(disorderGroupIndex)) ?? 0);
+        const assembly = field(disorderAssemblyIndex);
+        if (group) details!.disorder.set(`${siteIndex}:${imageIndex}`, { assembly: isValue(assembly) ? assembly! : ".", group, listed: fractionalToCartesian(fractional, cell!) });
       }
     }
   }
@@ -724,6 +734,7 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
     ...fractionalTags.flat(), ...cartesianTags.flat(),
     "_atom_site_occupancy", "_atom_site.occupancy",
     "_atom_site_u_iso_or_equiv", "_atom_site_b_iso_or_equiv", "_atom_site_adp_type",
+    "_atom_site_disorder_group", "_atom_site_disorder_assembly",
   ].includes(tag))) {
     warnings.push("Additional atom-site fields are preserved in the source file but are not interpreted in this view.");
   }

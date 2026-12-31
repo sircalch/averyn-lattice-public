@@ -19,7 +19,7 @@ interface Point { readonly index: number; readonly position: Vec3; readonly shif
  * Visits each pair of sites closer than `reach` once per periodic image, with the shift that takes the
  * second site to that image.
  */
-function forEachPair(sites: readonly AtomicSite[], cell: Cell | undefined, pbc: readonly [boolean, boolean, boolean], reach: number, visit: (first: number, second: number, distance: number, shift?: Vec3) => void): void {
+export function forEachPair(sites: readonly AtomicSite[], cell: Cell | undefined, pbc: readonly [boolean, boolean, boolean], reach: number, visit: (first: number, second: number, distance: number, shift?: Vec3) => void): void {
   const points: Point[] = sites.map((site, index) => ({ index, position: site.position }));
   if (cell) {
     // Copies of the atoms in the neighbouring cells, kept only where one could reach an original.

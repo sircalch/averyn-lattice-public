@@ -1,7 +1,7 @@
 import { covalentRadius } from "./bonds";
 
 /** Van der Waals radii in Å from S. Alvarez, Dalton Trans. 2013, 42, 8617 (doi:10.1039/C3DT50599E), as tabulated by ASE. */
-const VAN_DER_WAALS: Readonly<Record<string, number>> = {
+export const VAN_DER_WAALS: Readonly<Record<string, number>> = {
   H: 1.2, He: 1.43, Li: 2.12, Be: 1.98, B: 1.91, C: 1.77, N: 1.66, O: 1.5, F: 1.46, Ne: 1.58, Na: 2.5, Mg: 2.51,
   Al: 2.25, Si: 2.19, P: 1.9, S: 1.89, Cl: 1.82, Ar: 1.83, K: 2.73, Ca: 2.62, Sc: 2.58, Ti: 2.46, V: 2.42, Cr: 2.45,
   Mn: 2.45, Fe: 2.44, Co: 2.4, Ni: 2.4, Cu: 2.38, Zn: 2.39, Ga: 2.32, Ge: 2.29, As: 1.88, Se: 1.82, Br: 1.86,

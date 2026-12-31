@@ -1,5 +1,22 @@
 # Validation results (2026-12-26)
 
+## Disordered crystals (2026-12-30, not released)
+
+29 of the 200 COD crystals declare disorder groups and publish their bonds. Counting the bonds between two partial atoms,
+by pair of labels and length (0.02 Å), and only for atoms that appear in the published list:
+
+| | Published, drawn | Drawn, not published | Published, not drawn |
+|---|---|---|---|
+| Bonds by distance alone | 531 | 624 | 5 |
+| Leaving out bonds between alternatives | 530 | 1 | 6 |
+
+- The published bond that is lost is an F–H of 0.55 Å between two alternatives (COD 7022486). The one that is left (COD 4064901)
+  joins a partial Sn that the file does not put in any group.
+- **Main position**: in the 29 assemblies with positive groups of a single, different occupancy each, exactly the atoms of the most
+  occupied group stay. No two atoms of different groups stay closer than 1.0 Å (0.6 Å with hydrogen) in any file. The other
+  assemblies, with equal occupancies or symmetry copies, were looked at one by one.
+- In 70 more crystals there are partial atoms without declared groups: there only bonds that are impossibly short are left out.
+
 ## Thermal ellipsoids and whole molecules (2026-12-30, not released)
 
 With 200 COD crystals (126 with anisotropic displacements) and the PDB and mmCIF files of 2DN2, 3LZT and 3WTG:
@@ -253,6 +270,8 @@ node validation/symmetry.mjs out-symmetry cod
 python validation/compare_symmetry.py out-symmetry
 node validation/geometry.mjs cod geometry.json
 python validation/compare_geometry.py geometry.json cod
+node validation/disorder.mjs cod disorder.json
+python validation/compare_disorder.py disorder.json cod
 node validation/displacements.mjs cod displacements.json
 python validation/compare_displacements.py displacements.json cod
 python validation/compare_readers.py generate readers fixtures rcsb

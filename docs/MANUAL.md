@@ -109,6 +109,10 @@ These change only the drawing and the PNG image. They are not saved or exported 
 - Hydrogens are drawn as small spheres of fixed size unless you uncheck it. So is an atom without data, or whose data do not give an ellipsoid, and a notice names them.
 - Selecting an atom shows its U<sub>eq</sub> and the length of its three axes. Ellipsoids are not available once you edit the structure, because they describe the measured atoms.
 
+![Disordered crystal with only the main position](images/en/16-disorder.png)
+
+- **Disorder: main position only** appears if the CIF declares alternative positions (disorder groups). In each place it keeps the most occupied alternative, drawn with whole atoms; if two have the same occupancy, the one with the lower group number. State it in the figure caption. With the option off, all are shown, without bonds between one alternative and another. These rules no longer apply once you edit the structure.
+
 ![Orbital drawn as a surface](images/en/08-surface.png)
 
 - **Grid surface** (after opening a `.cube` or VASP grid) draws the points where the density or orbital equals the **Isovalue**. Type it or use the slider. The initial value is only a starting point: state the one you use in your figure. If there are negative values, their part is drawn in another colour. **Opacity** and both colours can be changed.
@@ -182,6 +186,6 @@ If you close without saving, the program may offer **Restore draft** next time. 
 
 - Files up to 4 MiB (64 MiB for ORCA and Gaussian outputs; 128 MiB and 12 million values for grids) and structures up to 5,000 atoms.
 - If a protein has alternate positions, only the most occupied conformation of each residue is shown.
-- In a disordered crystal every position is drawn at once, with bonds between them too; the main one cannot be chosen alone yet.
+- In a disordered crystal, the coordination number and tables of **Atom environment** count every position, and exports include them all. If the file does not declare disorder groups, the main position cannot be shown alone.
 - The stereochemistry of a MOL/SDF (wedges) is not shown or exported; radicals, and metallocenes bonded to a whole ring, are refused.
 - Beta software without independent scientific validation. What has been compared with ASE is in [validation/RESULTS.md](../validation/RESULTS.md).
