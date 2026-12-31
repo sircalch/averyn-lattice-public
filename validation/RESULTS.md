@@ -1,6 +1,6 @@
 # Validation results (2026-12-26)
 
-## One molecule of a crystal, and missing atoms (2026-12-30, not released)
+## One molecule of a crystal, and missing atoms (2026-12-30, version 0.14.0)
 
 `single_molecules.mjs` writes the ORCA input of every molecule of the 200 COD crystals, ordered first if they declare alternatives, and
 `compare_single_molecules.py` checks them with ASE 3.29.0 and SciPy:
