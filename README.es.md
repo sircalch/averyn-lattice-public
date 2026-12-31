@@ -29,7 +29,8 @@ Sigue la [guía de inicio](docs/GUIA.md). Todo lo demás está en el [manual](do
 - Abre CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF, salidas de ORCA y Gaussian (geometrías y sus energías), densidades y orbitales (`.cube`, `CHGCAR`) y paquetes RO-Crate ZIP v1.
 - Muestra la estructura en 3D, con inspector de celda y átomos, y dibuja densidades y orbitales como superficies.
 - Edita átomos, genera superceldas, deshace y rehace.
-- Mide distancias, ángulos y diedros, y describe el entorno de cada átomo: número de coordinación, τ₄, τ₅, distorsión y tablas en CSV.
+- Mide distancias, ángulos y diedros, y describe el entorno de cada átomo: número de coordinación, τ₄, τ₅, distorsión y tablas en CSV. En cristales, con las incertidumbres del CIF.
+- Encuentra los puentes de hidrógeno, los dibuja y escribe su tabla.
 - Dibuja elipsoides térmicos con la probabilidad que elijas, y moléculas enteras aunque la celda las corte. En cristales desordenados puede dejar solo la posición principal, también como estructura ordenada para calcular.
 - Prepara archivos de entrada para ORCA, Gaussian, Quantum ESPRESSO y VASP.
 - Averigua el grupo espacial de un cristal y exporta el CIF con su simetría o su celda primitiva.

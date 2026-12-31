@@ -330,7 +330,7 @@ export function parseCif(text: string, filename = "structure.cif", record?: numb
 /** What only the views use, by the id of each site that `parseCif` gives for the same text and record. */
 interface SiteDetails { readonly displacements: Map<string, Displacement>; readonly disorder: Map<string, DisorderPart>; precision?: ListedPrecision }
 
-/** Standard uncertainties written in a CIF, and the symmetry that ties the values they belong to. */
+/** Listed atoms of a CIF with their standard uncertainties, and the symmetry that places their images. */
 export interface ListedPrecision {
   readonly cell: Cell;
   /** Å for a, b, c and degrees for α, β, γ; 0 if the file gives none. */
@@ -339,6 +339,8 @@ export interface ListedPrecision {
   readonly sites: ReadonlyMap<string, {
     /** The listed atom, shared by all its images. */
     readonly row: number;
+    /** Fractional coordinates written in the file. */
+    readonly listed: Vec3;
     readonly su: readonly (number | undefined)[];
     /** Placed by geometry in the refinement: on its parent atom (riding), or as part of a rigid group. */
     readonly placed?: "riding" | "group";
@@ -740,7 +742,7 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
         ...(Object.keys(residue).length ? { residue } : {}),
         ...(occupancy === undefined ? {} : { occupancy }),
       });
-      if (details && hasFractionalCoordinates && rotation) precise.set(`${siteIndex}:${imageIndex}`, { row: siteIndex, su, rotation, siteRotations, ...(placedAs ? { placed: placedAs } : {}) });
+      if (details && hasFractionalCoordinates && rotation) precise.set(`${siteIndex}:${imageIndex}`, { row: siteIndex, listed: fractional, su, rotation, siteRotations, ...(placedAs ? { placed: placedAs } : {}) });
       if (displacementOf) {
         // Cartesian tensors can be used only if the atom is where the file puts it.
         const placed = sites[sites.length - 1]!.position;
@@ -754,7 +756,7 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
     }
   }
 
-  if (details && cell && [...precise.values()].some(({ su }) => su.some((value) => value))) {
+  if (details && cell && precise.size) {
     const cellSu = ["_cell_length_a", "_cell_length_b", "_cell_length_c", "_cell_angle_alpha", "_cell_angle_beta", "_cell_angle_gamma"]
       .map((tag) => listedUncertainty(scalars.get(tag) ?? scalars.get(tag.replace("_cell_", "_cell."))) ?? 0);
     details.precision = { cell, cellSu, rotations: operators.map((operation) => operation.rotation), sites: precise };

@@ -29,7 +29,8 @@ Then follow the [getting started guide](docs/GUIDE.md). Everything else is in th
 - Opens CIF, XYZ, extended XYZ, POSCAR, PDB, MOL/SDF, ORCA and Gaussian outputs (geometries and their energies), densities and orbitals (`.cube`, `CHGCAR`) and RO-Crate ZIP v1 packages.
 - Shows the structure in 3D, with a cell and atom inspector, and draws densities and orbitals as surfaces.
 - Edits atoms, builds supercells, with undo and redo.
-- Measures distances, angles and dihedrals, and describes the environment of each atom: coordination number, τ₄, τ₅, distortion, and tables in CSV.
+- Measures distances, angles and dihedrals, and describes the environment of each atom: coordination number, τ₄, τ₅, distortion, and tables in CSV. For crystals, with uncertainties from the CIF.
+- Finds hydrogen bonds, draws them and writes their table.
 - Draws thermal ellipsoids at the probability you choose, and whole molecules even when the cell cuts them. In disordered crystals it can keep the main position only, also as an ordered structure for calculations.
 - Prepares input files for ORCA, Gaussian, Quantum ESPRESSO and VASP.
 - Finds the space group of a crystal and exports a CIF with its symmetry or its primitive cell.

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { anglesCsv, coordinationShape, distancesCsv, MAX_ANGLES, MAX_REACH_ANGSTROM, neighbourAngles, neighbourFinder, type Neighbour } from "../core/coordination";
 import { isPartialSite } from "../core/occupancy";
 import type { StructureData } from "../core/structure";
+import { saveCsv } from "./saveCsv";
 import { readUncertainties, withUncertainty } from "../core/uncertainties";
 
 interface Props {
@@ -11,15 +12,6 @@ interface Props {
 }
 
 const LISTED = 120;
-
-function save(content: string, name: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: "text/csv" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 const name = ({ site, cell }: Neighbour) => cell.some(Boolean) ? `${site.label} (${cell.join(" ")})` : site.label;
 
@@ -80,8 +72,8 @@ export function CoordinationPanel({ structure, selectedId, language }: Props) {
       {periodic && neighbours.some((item) => item.cell.some(Boolean)) && <p className="muted-line">{es ? "Los números entre paréntesis son la celda vecina del átomo." : "The numbers in brackets are the neighbouring cell of the atom."}</p>}
       <div className="coordination-export">
         <label><input type="checkbox" checked={everyAtom} onChange={(event) => setEveryAtom(event.target.checked)} />{es ? "Todos los átomos" : "Every atom"}</label>
-        <button type="button" className="text-button" onClick={() => save(distancesCsv(structure, indices(), reach, uncertainty), `${base}${suffix}-distances.csv`)}>{es ? "Distancias (CSV)" : "Distances (CSV)"}</button>
-        <button type="button" className="text-button" onClick={() => { const table = anglesCsv(structure, indices(), reach, uncertainty); setTooMany(!table); if (table) save(table, `${base}${suffix}-angles.csv`); }}>{es ? "Ángulos (CSV)" : "Angles (CSV)"}</button>
+        <button type="button" className="text-button" onClick={() => saveCsv(distancesCsv(structure, indices(), reach, uncertainty), `${base}${suffix}-distances.csv`)}>{es ? "Distancias (CSV)" : "Distances (CSV)"}</button>
+        <button type="button" className="text-button" onClick={() => { const table = anglesCsv(structure, indices(), reach, uncertainty); setTooMany(!table); if (table) saveCsv(table, `${base}${suffix}-angles.csv`); }}>{es ? "Ángulos (CSV)" : "Angles (CSV)"}</button>
       </div>
       {tooMany && <p className="coordinate-error" role="alert">{es ? `Son más de ${MAX_ANGLES} ángulos: usa una distancia menor o un solo átomo.` : `There are more than ${MAX_ANGLES} angles: use a shorter distance or one atom.`}</p>}
     </>}

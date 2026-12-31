@@ -172,6 +172,16 @@ Por defecto la medida es directa, entre las posiciones que se ven. **Usar imáge
 - **Varianza angular**, en un octaedro: desviación de sus 12 ángulos respecto a 90°.
 - **Distancias (CSV)** y **Ángulos (CSV)** guardan las tablas para Excel u otro programa; con **Todos los átomos**, las de la estructura completa. Si el CIF tiene incertidumbres, una columna las da: vacía si no se puede calcular y 0 si la simetría fija el valor.
 
+**Puentes de hidrógeno**, más abajo, los encuentra y da su tabla D–H···A: distancias, ángulo y, si el CIF las permite, incertidumbres.
+
+![Puentes de hidrógeno entre moléculas](images/es/20-hydrogen-bonds.png)
+
+- **Dibujar** los marca en la vista con líneas de puntos. Con **Mostrar: Una molécula** aparecen también las moléculas que unen. Si ocultas los hidrógenos, la línea va del donador al aceptor.
+- Se cuentan si H···A es menor que la suma de radios de van der Waals (Alvarez, 2013) y el ángulo es de 110° o más. Los donadores son N, O y F; **También C–H···A** añade los contactos débiles del carbono.
+- Aceptores: N, O, F, S, Cl, Se, Br y I. No se cuenta un nitrógeno sin par libre, como el de un amonio o una amida.
+- En un cristal tal como viene en su CIF, cada hidrógeno del archivo sale una vez, con la operación de simetría del aceptor. En cualquier otra estructura salen todos.
+- Hacen falta los hidrógenos en el archivo, y es un criterio geométrico: no dice nada de la energía. Pulsa una fila para seleccionar su hidrógeno.
+
 ## 6. Editar
 
 ![Pestaña Editar](images/es/06-edit.png)

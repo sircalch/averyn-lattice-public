@@ -3,6 +3,9 @@ import { mainAlternative, possibleBonds, readDisorder, withoutAlternativeBonds }
 import { boundaryImages, boundaryPolyhedra } from "../core/boundaryImages";
 import { coordinationPolyhedra, withoutMetalContacts } from "../core/polyhedra";
 import { viewAlong } from "../core/viewAngles";
+import { hydrogenBonds } from "../core/hydrogenBonds";
+import { hydrogenBondLines, joinedMolecules } from "../core/hydrogenBondView";
+import type { HydrogenBondChoice } from "./HydrogenBondPanel";
 import { measurementText, readUncertainties, type MeasuredPoint } from "../core/uncertainties";
 import { createPortal } from "react-dom";
 import { axisTriad } from "../core/axisTriad";
@@ -11,7 +14,7 @@ import { Icon, type IconName } from "./Icon";
 import { Fragment, lazy, Suspense, useCallback, useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { elementColor } from "../core/elements";
 import { projectStructure } from "../core/viewportProjection";
-import type { StructureData } from "../core/structure";
+import type { AtomicSite, StructureData } from "../core/structure";
 import { sharedPositionGroups } from "../core/occupancy";
 import { wholeMolecules } from "../core/molecules";
 import { principalAxes, probabilityScale, readDisplacements } from "../core/displacements";
@@ -30,6 +33,8 @@ interface Props {
   readonly selectedId: string | undefined;
   readonly onSelect: (id: string) => void;
   readonly language: "es" | "en";
+  readonly hydrogenBondChoice?: HydrogenBondChoice;
+  readonly onHydrogenBondChoice?: (choice: HydrogenBondChoice) => void;
   readonly distancePairs?: readonly (readonly string[])[];
   /** Where the display options go; without it they stay above the drawing. */
   readonly optionsSlot?: HTMLElement | null;
@@ -63,7 +68,7 @@ function readSavedView(): SavedView | undefined {
   }
 }
 
-export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, optionsSlot, grids, vibration }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, optionsSlot, grids, vibration }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
@@ -112,15 +117,20 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     const kept = { ...fullStructure, sites: fullStructure.sites.filter((site) => shownParts.has(site.id)) };
     return new Set(sharedPositionGroups(kept).filter((group) => group.length === 1 && disorder.has(group[0]!.id)).map((group) => group[0]!.id));
   }, [fullStructure, shownParts, disorder]);
+  /** The site as it is drawn, or nothing if it is hidden. */
+  const asShown = useCallback((site: AtomicSite, id = site.id): AtomicSite | undefined => {
+    if ((shownParts && !shownParts.has(id)) || (hideHydrogens && canHide && site.element === "H") || hiddenElements.includes(site.element)) return undefined;
+    if (!wholeAtoms?.has(id)) return site;
+    const { occupancy, ...whole } = site;
+    return occupancy === undefined ? site : whole;
+  }, [hideHydrogens, canHide, hiddenElements, shownParts, wholeAtoms]);
   const structure = useMemo(() => {
-    const noHydrogen = hideHydrogens && canHide;
-    if (!noHydrogen && !hiddenElements.length && !shownParts) return arrangedStructure;
-    return { ...arrangedStructure, sites: arrangedStructure.sites.filter((site) => (!shownParts || shownParts.has(site.id)) && !(noHydrogen && site.element === "H") && !hiddenElements.includes(site.element)).map((site) => {
-      if (!wholeAtoms?.has(site.id)) return site;
-      const { occupancy, ...whole } = site;
-      return occupancy === undefined ? site : whole;
-    }) };
-  }, [arrangedStructure, hideHydrogens, canHide, hiddenElements, shownParts, wholeAtoms]);
+    if (!(hideHydrogens && canHide) && !hiddenElements.length && !shownParts) return arrangedStructure;
+    return { ...arrangedStructure, sites: arrangedStructure.sites.flatMap((site) => asShown(site) ?? []) };
+  }, [arrangedStructure, hideHydrogens, canHide, hiddenElements, shownParts, asShown]);
+  const weakHydrogenBonds = hydrogenBondChoice?.weak ?? false;
+  const joined = useMemo(() => hydrogenBondChoice?.shown && rendererMode === "instanced" ? hydrogenBonds(fullStructure, weakHydrogenBonds) : undefined, [hydrogenBondChoice?.shown, rendererMode, fullStructure, weakHydrogenBonds]);
+  const [neighbourMolecules, setNeighbourMolecules] = useState(true);
   const hiddenCount = arrangedStructure.sites.length - structure.sites.length;
   const textOf = useCallback((atoms: readonly MeasuredPoint[], digits: number) => measurementText(atoms, readUncertainties(fullStructure), digits), [fullStructure]);
   const distances = useMemo(() => (distancePairs ?? []).filter((item) => item.length === 2).flatMap(([firstId, secondId]) => {
@@ -144,13 +154,22 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const centres = useMemo(() => [...new Set((allPolyhedra ?? []).map((item) => item.element))], [allPolyhedra]);
   const polyhedra = useMemo(() => allPolyhedra?.filter((item) => !hiddenPolyhedra.includes(item.element)), [allPolyhedra, hiddenPolyhedra]);
   const repeated = completeCell && arranged === "cell";
-  const images = useMemo(() => repeated && structure.cell ? boundaryImages(structure.sites, structure.cell, structure.pbc) : [], [repeated, structure]);
+  const images = useMemo(() => {
+    if (repeated && structure.cell) return boundaryImages(structure.sites, structure.cell, structure.pbc);
+    if (!joined || !neighbourMolecules || !molecules || chosenMolecule === undefined || molecules.endless.has(chosenMolecule)) return [];
+    // Hydrogen bonds between alternatives that are not drawn bring no molecule.
+    const visible = shownParts ? joined.filter((bond) => bond.points.every((point) => shownParts.has(point.id))) : joined;
+    return joinedMolecules(chosenMolecule, molecules, visible).flatMap(({ site, original }) => {
+      const drawnSite = asShown(site, original);
+      return drawnSite ? [{ site: drawnSite, original }] : [];
+    });
+  }, [repeated, structure, joined, neighbourMolecules, molecules, chosenMolecule, shownParts, asShown]);
   const originals = useMemo(() => new Map(images.map((item) => [item.site.id, item.original])), [images]);
   const drawn = useMemo((): StructureData => {
     if (arranged === "one") {
       // One molecule is drawn alone, without the box of the cell.
       const { cell, ...alone } = structure;
-      return cell ? alone : structure;
+      return cell ? { ...alone, sites: [...structure.sites, ...images.map((item) => item.site)] } : structure;
     }
     return images.length ? { ...structure, sites: [...structure.sites, ...images.map((item) => item.site)] } : structure;
   }, [structure, images, arranged]);
@@ -224,7 +243,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   };
   // With the cell completed, bonds join the atoms that are drawn; otherwise they reach across the faces.
   const allBonds = useMemo(() => !showBonds ? undefined
-    : withoutAlternativeBonds(repeated ? bondsByDistance(drawn.sites) : bondsByDistance(structure.sites, structure.cell, structure.pbc), disorder, (id) => originals.get(id) ?? id), [showBonds, repeated, drawn, structure, disorder, originals]);
+    : withoutAlternativeBonds(repeated || images.length ? bondsByDistance(drawn.sites) : bondsByDistance(structure.sites, structure.cell, structure.pbc), disorder, (id) => originals.get(id) ?? id), [showBonds, repeated, images, drawn, structure, disorder, originals]);
+  const contacts = useMemo(() => joined && hydrogenBondLines(joined, drawn.sites, (id) => originals.get(id) ?? id), [joined, drawn, originals]);
   const compoundBonds = useMemo(() => allBonds && withoutMetalContacts(allBonds), [allBonds]);
   const bonds = metalContacts ? allBonds : compoundBonds;
   const hasMetalContacts = (allBonds?.length ?? 0) > (compoundBonds?.length ?? 0);
@@ -322,6 +342,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     {instanced ? <label className="option-check"><input type="checkbox" checked={showBonds} onChange={(event) => { setShowBonds(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Enlaces por distancia" : "Bonds by distance"}</span></label> : null}
     {instanced && hasMetalContacts ? <label className="option-check option-nested"><input type="checkbox" checked={metalContacts} onChange={(event) => setMetalContacts(event.target.checked)} /><span>{es ? "También entre metales" : "Between metals too"}</span></label> : null}
     {instanced && structure.cell && arranged === "cell" ? <label className="option-check"><input type="checkbox" checked={completeCell} onChange={(event) => setCompleteCell(event.target.checked)} /><span>{es ? "Repetir átomos en las caras" : "Repeat atoms on cell faces"}</span></label> : null}
+    {instanced && canHide && hydrogenBondChoice && onHydrogenBondChoice ? <label className="option-check"><input type="checkbox" checked={hydrogenBondChoice.shown} onChange={(event) => { onHydrogenBondChoice({ ...hydrogenBondChoice, shown: event.target.checked }); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Puentes de hidrógeno" : "Hydrogen bonds"}</span></label> : null}
+    {joined && arranged === "one" && !endless ? <label className="option-check option-nested"><input type="checkbox" checked={neighbourMolecules} onChange={(event) => setNeighbourMolecules(event.target.checked)} /><span>{es ? "Con las moléculas que unen" : "With the molecules they join"}</span></label> : null}
     {instanced ? <label className="option-check"><input type="checkbox" checked={showPolyhedra} onChange={(event) => { setShowPolyhedra(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Poliedros" : "Polyhedra"}</span></label> : null}
     {instanced ? <label className="option-check"><input type="checkbox" checked={depthCue} onChange={(event) => setDepthCue(event.target.checked)} /><span>{es ? "Profundidad" : "Depth cueing"}</span></label> : null}
     {canHide ? <label className="option-check"><input type="checkbox" checked={hideHydrogens} onChange={(event) => setHideHydrogens(event.target.checked)} /><span>{es ? "Ocultar hidrógenos" : "Hide hydrogens"}</span></label> : null}
@@ -332,6 +354,10 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     {bonds && instanced ? <p className="option-note" role="status">{es
       ? `${bonds.length} enlaces dibujados por distancia (radios covalentes + 0.4 Å). No se guardan ni se exportan.`
       : `${bonds.length} bonds drawn by distance (covalent radii + 0.4 Å). They are not saved or exported.`}</p> : null}
+    {contacts && instanced ? <p className="option-note" role="status">{!joined?.length
+      ? (es ? "No hay puentes de hidrógeno con los criterios de la pestaña Medir." : "There are no hydrogen bonds with the criteria of the Measure tab.")
+      : es ? `${contacts.length} puentes de hidrógeno dibujados, entre átomos que se ven. La tabla está en Medir.`
+        : `${contacts.length} hydrogen bonds drawn, between visible atoms. The table is in Measure.`}</p> : null}
     {hiddenCount ? <p className="option-note" role="status">{es
       ? `${hiddenCount} ${hiddenElements.length || shownParts ? "átomos" : "hidrógenos"} ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
       : `${hiddenCount} ${hiddenElements.length || shownParts ? "atoms" : "hydrogens"} hidden in the view and image only. Measurements and exports keep them.`}</p> : null}
@@ -397,6 +423,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           captureRef={capture}
           bonds={bonds}
           distances={distances}
+          contacts={contacts}
           angles={angles}
           hiddenElements={hiddenElements}
           names={names}

@@ -34,6 +34,7 @@ import type { VibrationView } from "./components/VibrationPanel";
 import { MAX_QC_OUTPUT_BYTES, parseQcOutput } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
 import { CoordinationPanel } from "./components/CoordinationPanel";
+import { HydrogenBondPanel, type HydrogenBondChoice } from "./components/HydrogenBondPanel";
 import { RecordSelector } from "./components/RecordSelector";
 import { EnergyPlot } from "./components/EnergyPlot";
 import { isVolumetricFilename, MAX_GRID_FILE_BYTES, parseVolumetric, type VolumetricFile } from "./core/volumetric";
@@ -351,6 +352,7 @@ export default function App() {
   };
   const toggleGroupSite = (id: string) => setGroupSiteIds((current) => current.includes(id) ? current.filter((siteId) => siteId !== id) : [...current, id]);
   let measurementResult: { value: string; labels: string } | undefined;
+  const [hydrogenBondChoice, setHydrogenBondChoice] = useState<HydrogenBondChoice>({ shown: false, weak: false });
   const uncertainty = useMemo(() => structure && readUncertainties(structure), [structure]);
   let measurementError: string | undefined;
   if (!measurementMode && measurementIds.length >= 2 && measurementIds.length <= 4 && structure) {
@@ -1090,7 +1092,7 @@ export default function App() {
                 {overlaps.length ? <p className="overlap-warning" role="alert"><strong>{es
                 ? `Hay ${overlaps.length === 1 ? "un par" : `${overlaps.length} pares`} de átomos encimados (a menos de 0.5 Å).`
                 : `${overlaps.length === 1 ? "One pair" : `${overlaps.length} pairs`} of atoms overlap (closer than 0.5 Å).`}</strong> {overlaps.slice(0, 3).map(({ first, second, distance }) => `${first.label}–${second.label}: ${distance.toFixed(3)} Å`).join("; ")}{overlaps.length > 3 ? "…" : ""} {es ? "Revísalos antes de calcular." : "Check them before any calculation."}</p> : null}
-              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} />
+              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} hydrogenBondChoice={hydrogenBondChoice} onHydrogenBondChoice={setHydrogenBondChoice} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} />
               {vibrations && vibrationsOpen ? <Suspense fallback={null}><VibrationPanel key={structure.sourceText.length + structure.filename} vibrations={vibrations} structure={structure} drawable={vibrationsDrawable} language={language} onView={setVibrationView} onShowGeometry={vibrationFrame === undefined ? undefined : () => showFrame(vibrationFrame)} onClose={() => setVibrationsOpen(false)} /></Suspense> : null}
               {structure.metadata.qcProgram && structure.metadata.xyzFrameCount && !(vibrations && vibrationsOpen) ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
               {powderOpen && structure.cell && structure.pbc.every(Boolean) ? <Suspense fallback={null}><PowderPanel structure={structure} language={language} onClose={() => setPowderOpen(false)} /></Suspense> : null}
@@ -1179,6 +1181,7 @@ export default function App() {
                 {annotatedPairs.length ? <button className="text-button" type="button" onClick={() => setAnnotations({ source: "", pairs: [] })}>{language === "es" ? `Quitar anotaciones (${annotatedPairs.length})` : `Remove labels (${annotatedPairs.length})`}</button> : null}
               </section>
               {toolTab === "measure" && <CoordinationPanel structure={structure} selectedId={selectedId} language={language} />}
+              {toolTab === "measure" && <HydrogenBondPanel structure={structure} language={language} choice={hydrogenBondChoice} onChoice={setHydrogenBondChoice} onSelect={selectSite} />}
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-export" aria-labelledby="tool-tab-export" hidden={toolTab !== "export"}>
               {structure.sites.some(isPartialSite) && <p className="muted-line" role="alert"><strong>{language === "es"

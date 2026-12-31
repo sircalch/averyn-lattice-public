@@ -172,6 +172,16 @@ By default the measurement is direct, between the positions shown. **Use periodi
 - **Angle variance**, in an octahedron: how far its 12 angles are from 90°.
 - **Distances (CSV)** and **Angles (CSV)** save the tables for Excel or another program; with **Every atom**, those of the whole structure. If the CIF has uncertainties, a column gives them: empty if it cannot be calculated and 0 if symmetry fixes the value.
 
+**Hydrogen bonds**, further down, finds them and gives their D–H···A table: distances, angle and, if the CIF allows it, uncertainties.
+
+![Hydrogen bonds between molecules](images/en/20-hydrogen-bonds.png)
+
+- **Draw** marks them in the view with dashed lines. With **Show: One molecule** the molecules they join appear too. If you hide the hydrogens, the line goes from the donor to the acceptor.
+- They count if H···A is shorter than the sum of van der Waals radii (Alvarez, 2013) and the angle is 110° or more. Donors are N, O and F; **C–H···A too** adds the weak contacts of carbon.
+- Acceptors: N, O, F, S, Cl, Se, Br and I. A nitrogen without a free electron pair, as in ammonium or an amide, does not count.
+- In a crystal as it is in its CIF, each hydrogen of the file appears once, with the symmetry operation of the acceptor. In any other structure all of them appear.
+- The file must have hydrogens, and the criterion is geometric: it says nothing about the energy. Click a row to select its hydrogen.
+
 ## 6. Editing
 
 ![Edit tab](images/en/06-edit.png)

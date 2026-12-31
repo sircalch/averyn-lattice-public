@@ -50,6 +50,8 @@ interface Props {
   readonly distances?: readonly { readonly from: Vec3; readonly to: Vec3; readonly text: string }[];
   readonly names?: readonly { readonly at: Vec3; readonly text: string }[];
   readonly polyhedra?: readonly Polyhedron[] | undefined;
+  /** Hydrogen bonds, drawn as thin dashed lines. */
+  readonly contacts?: readonly { readonly from: Vec3; readonly to: Vec3 }[] | undefined;
   readonly angles?: readonly { readonly from: Vec3; readonly vertex: Vec3; readonly to: Vec3; readonly text: string }[];
   /** Elements not drawn; their atoms are already absent from `structure`. */
   readonly hiddenElements?: readonly string[];
@@ -251,7 +253,7 @@ function disposeGroup(root: Group) {
 
 export function InstancedStructureViewport({
   structure, selectedId, representation, ellipsoids, yaw, pitch, zoom, pan, panMode, language,
-  onSelect, onRotate, onPan, onUnavailable, onZoom, imageCount = 0, depthCue = false, captureRef, bonds, distances, names, polyhedra, angles, hiddenElements,
+  onSelect, onRotate, onPan, onUnavailable, onZoom, imageCount = 0, depthCue = false, captureRef, bonds, distances, names, polyhedra, angles, contacts, hiddenElements,
   surfaceGrid, isovalue = 0, negativeSurface = false, surfaceColors = "#e8c21a#22a7c4", surfaceOpacity = 0.6,
   motion, motionPlaying = false, motionArrows = false,
 }: Props) {
@@ -541,6 +543,16 @@ export function InstancedStructureViewport({
       mesh.frustumCulled = false;
       root.add(mesh);
     });
+    if (contacts?.length) {
+      const dashes: (readonly [Vector3, Vector3])[] = [];
+      for (const { from, to } of contacts) {
+        const a = centred(from);
+        const b = centred(to);
+        const count = Math.max(3, Math.round(a.distanceTo(b) / 0.25));
+        for (let index = 0; index < count; index += 1) dashes.push([a.clone().lerp(b, (index + 0.2) / count), a.clone().lerp(b, (index + 0.75) / count)]);
+      }
+      root.add(cylinderSegments(dashes, 0.035, 0x1b8a9c));
+    }
     if (distances?.length) {
       const dashes: (readonly [Vector3, Vector3])[] = [];
       for (const { from, to, text: label } of distances) {
@@ -588,7 +600,7 @@ export function InstancedStructureViewport({
     root.add(runtime.halo);
     placeHalo(runtime, selectedIdRef.current);
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length - imageCount);
-  }, [structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -605,7 +617,7 @@ export function InstancedStructureViewport({
     const runtime = runtimeRef.current;
     if (runtime) setDepthCue(runtime, depthCue);
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
-  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, ellipsoids, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   // Declared after the two effects above, so the scene and the view are ready when the motion starts.
   useEffect(() => {
@@ -686,7 +698,7 @@ export function InstancedStructureViewport({
       placeHalo(runtime, selectedIdRef.current);
       render();
     };
-  }, [motion, motionPlaying, motionArrows, structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [motion, motionPlaying, motionArrows, structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     if (!captureRef) return undefined;

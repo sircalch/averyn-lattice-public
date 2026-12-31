@@ -1,5 +1,20 @@
 # Validation results (2026-12-26)
 
+## Hydrogen bonds (2026-12-31, not released)
+
+`hydrogen_bonds.mjs` finds the hydrogen bonds of the 200 COD crystals and `compare_hydrogen_bonds.py` compares them with the 23 tables that
+the authors published in the same files, read with gemmi:
+
+- **N, O and F donors**: 75 of 78 published ones are found. The other three have angles of 102–106°, below the limit of 110°.
+- **C donors** (optional): 19 of 23. Three have angles of 103–107° and one, C–H···I, is longer than the sum of radii.
+- **Values**: distances and angles agree in 81 of the 94, within the last digit or three uncertainties. The other 13 differ by at most
+  0.007 Å and 1°; 11 of them are in one file with H positions to 0.001 Å.
+- **Symmetry**: the operation given for the acceptor puts it where the published one does in all 94.
+- **Uncertainty of D···A**: median ratio to the published one 1.02 (0.59–2.42, 94 values).
+- Four contacts with N, O or F donors are found in those files and are not in the published tables, all with H···A longer than 2.5 Å.
+
+Not covered: acceptors such as π systems, and any estimate of strength.
+
 ## Uncertainties of distances and angles (2026-12-31, not released)
 
 104 of the 200 COD crystals list distances calculated by their refinement program, almost always SHELXL, which uses the full covariance

@@ -143,7 +143,7 @@ function calculator(structure: StructureData): Uncertainty | undefined {
   } catch {
     return undefined;
   }
-  if (!listed || structure.sites.some((site) => !listed.sites.has(site.id))) return undefined;
+  if (!listed || ![...listed.sites.values()].some(({ su }) => su.some((value) => value)) || structure.sites.some((site) => !listed.sites.has(site.id))) return undefined;
   const { cell, sites } = listed;
   const metric = cell.vectors.map((a) => cell.vectors.map((b) => dot(a, b)));
   const cellPart = cellBlock(listed);

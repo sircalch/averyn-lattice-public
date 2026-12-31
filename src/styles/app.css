@@ -614,5 +614,8 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .coordination-table th { color: var(--muted); font-weight: 400; text-align: left; }
 .coordination-table th, .coordination-table td { padding: 3px 0; border-bottom: 1px solid var(--line-soft); overflow-wrap: anywhere; }
 .coordination-table :is(th, td):last-child { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hydrogen-bond-table :is(th, td):not(:first-child) { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hydrogen-bond-table .text-button { min-height: 0; padding: 0; text-align: left; }
+.hydrogen-bond-table small { display: block; color: var(--muted); font-size: 11px; }
 .coordination-export { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 14px 12px; font-size: 12px; }
 .coordination-export label { display: inline-flex; align-items: center; gap: 5px; }
