@@ -1,6 +1,6 @@
 # Validation results (2026-12-26)
 
-## Disordered crystals (2026-12-30, not released)
+## Disordered crystals (2026-12-30, version 0.12.0)
 
 29 of the 200 COD crystals declare disorder groups and publish their bonds. Counting the bonds between two partial atoms,
 by pair of labels and length (0.02 Å), and only for atoms that appear in the published list:
@@ -17,7 +17,7 @@ by pair of labels and length (0.02 Å), and only for atoms that appear in the pu
   assemblies, with equal occupancies or symmetry copies, were looked at one by one.
 - In 70 more crystals there are partial atoms without declared groups: there only bonds that are impossibly short are left out.
 
-## Thermal ellipsoids and whole molecules (2026-12-30, not released)
+## Thermal ellipsoids and whole molecules (2026-12-30, version 0.12.0)
 
 With 200 COD crystals (126 with anisotropic displacements) and the PDB and mmCIF files of 2DN2, 3LZT and 3WTG:
 
@@ -36,7 +36,7 @@ With 200 COD crystals (126 with anisotropic displacements) and the PDB and mmCIF
 
 Tensors given as B or β were checked only with unit tests: none of these files uses them.
 
-## Dihedrals and environment of an atom (2026-12-30, not released)
+## Dihedrals and environment of an atom (2026-12-30, version 0.12.0)
 
 With 200 COD crystals:
 
@@ -51,7 +51,7 @@ With 200 COD crystals:
 
 Not covered: uncertainties are not calculated.
 
-## Molecules, alternate positions and files with several structures (2026-12-30, not released)
+## Molecules, alternate positions and files with several structures (2026-12-30, version 0.12.0)
 
 **MOL/SDF**: 446 molecules read with the same elements, charges, isotopes, bonds and coordinates as RDKit 2026.03.5: the 200
 NCI molecules distributed with RDKit in their original file and rewritten as V3000, and 23 drawings and 3D models with
@@ -65,7 +65,7 @@ read on its own.
 
 Not covered: files written by ChemDraw or by the CCDC.
 
-## Input files for calculations (2026-12-30, not released)
+## Input files for calculations (2026-12-30, version 0.12.0)
 
 **ORCA 6.1.1**: the 20 inputs of `inputs.mjs` (molecules of two and three atoms: every task, a radical, an anion, two
 processes and the 12 solvents) were run and all ended normally. The search for the HCN transition state gives one

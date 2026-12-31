@@ -12,7 +12,7 @@ Open source under [Apache-2.0](LICENSE).
 
 ## Download
 
-1. Open this repository's **Releases** section and download `Averyn.Lattice_0.11.0_x64-setup.exe` (about 3 MB).
+1. Open this repository's **Releases** section and download `Averyn.Lattice_0.12.0_x64-setup.exe` (about 3 MB).
 2. Check the file before opening it. In PowerShell, inside your downloads folder:
 
    ```powershell
