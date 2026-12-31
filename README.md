@@ -67,7 +67,7 @@ Some tests are skipped because they need research data that is not published.
 
 If you use Averyn Lattice in your work, cite it with the data in [CITATION.cff](CITATION.cff) and state the version.
 
-DOI of version 0.11.0 beta: [10.5281/zenodo.25784716](https://doi.org/10.5281/zenodo.25784716). DOI that always points to the latest version: [10.5281/zenodo.25650402](https://doi.org/10.5281/zenodo.25650402).
+DOI of version 0.12.0 beta: [10.5281/zenodo.25817915](https://doi.org/10.5281/zenodo.25817915). DOI that always points to the latest version: [10.5281/zenodo.25650402](https://doi.org/10.5281/zenodo.25650402).
 
 ## Supporting the project
 
