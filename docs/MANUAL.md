@@ -69,6 +69,15 @@ In **Export**, **Prepare a calculation** writes the input of the program you cho
 - The values shown are a starting point, not a recommendation for your system.
 - A calculation cannot be prepared with overlapping atoms or partial occupancies.
 
+**One molecule of a crystal.** ORCA and Gaussian calculate single molecules, not crystals. With a crystal open, **Atoms** writes only the molecule of the selected atom, in one piece even if the cell cuts it. Select another atom to change the molecule, or choose **The whole cell**.
+
+![ORCA input for one molecule of a crystal](images/en/18-one-molecule.png)
+
+- Molecules are separated by distance, as in the view. For frameworks, layers and endless chains only the whole cell is offered.
+- If the molecule is an ion, type its charge. A notice appears if the number of electrons is odd, but it cannot recognize every ion.
+- Only the molecule must be free of partial atoms, even if the solvent has them.
+- If the file has fewer atoms than its formula, a notice says which are missing. They are usually hydrogens, and without them the calculation is not valid.
+
 **Disordered crystals.** If the CIF declares alternative positions, **Disordered crystal** appears above. The button **Keep only the main position** turns the most occupied alternative into a structure of whole atoms, which can then be calculated, measured and exported.
 
 ![Panel to order a disordered crystal](images/en/17-ordering.png)

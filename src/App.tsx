@@ -1194,7 +1194,7 @@ export default function App() {
                 : "Warning: this structure has mixed or partial sites. Only CIF stores occupancy. In XYZ, POSCAR and MOL every species is written as a full atom, with overlapping atoms. Do not use them in calculations before choosing one species per position."}</strong></p>}
               {toolTab === "export" && <OrderingPanel structure={structure} language={language} onKeep={orderStructure} />}
               {/* Stays mounted after its first use, to keep what was typed; a new file starts again from its own defaults. */}
-              {inputOpened && <Suspense fallback={null}><CalculationInputPanel key={structure.filename + structure.sourceText.length} structure={structure} language={language} /></Suspense>}
+              {inputOpened && <Suspense fallback={null}><CalculationInputPanel key={structure.filename + structure.sourceText.length} structure={structure} {...(selectedId === undefined ? {} : { selectedId })} language={language} /></Suspense>}
               <section className="export-panel" aria-labelledby="edited-export-heading">
                 <div className="panel-heading"><div><h2 id="edited-export-heading">{text.exportEdited} · {structure.cell ? "extXYZ" : "XYZ"}</h2></div></div>
                 <details className="export-details"><summary>{language === "es" ? "Qué se conserva y qué se pierde" : "What is kept and lost"}</summary>

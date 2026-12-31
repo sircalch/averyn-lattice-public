@@ -4,7 +4,9 @@ import {
   type InputFile, type MolecularTask, type PeriodicTask, type Solvent,
 } from "../core/inputWriter";
 import { errorMessage } from "../core/errorMessage";
-import type { StructureData } from "../core/structure";
+import { compositionText, isolated, moleculesOf } from "../core/singleMolecule";
+import { MISSING_ATOMS_NOTICE, type StructureData } from "../core/structure";
+import { localizeStructureWarning } from "../core/structureMessages";
 
 type Program = "orca" | "gaussian" | "espresso" | "vasp";
 const PROGRAMS: Readonly<Record<Program, string>> = { orca: "ORCA", gaussian: "Gaussian", espresso: "Quantum ESPRESSO", vasp: "VASP" };
@@ -31,13 +33,14 @@ const METHODS = {
   gaussian: { method: "B3LYP EmpiricalDispersion=GD3BJ", basis: "def2TZVP", methods: ["B3LYP EmpiricalDispersion=GD3BJ", "PBE1PBE EmpiricalDispersion=GD3BJ", "M062X", "wB97XD"], bases: ["def2SVP", "def2TZVP", "6-31G(d,p)", "6-311+G(d,p)"] },
 } as const;
 
-export function CalculationInputPanel({ structure, language }: { readonly structure: StructureData; readonly language: "es" | "en" }) {
+export function CalculationInputPanel({ structure: whole, selectedId, language }: { readonly structure: StructureData; readonly selectedId?: string; readonly language: "es" | "en" }) {
   const es = language === "es";
-  const crystal = Boolean(structure.cell) && structure.pbc.every(Boolean);
+  const crystal = Boolean(whole.cell) && whole.pbc.every(Boolean);
   const [program, setProgram] = useState<Program>(crystal ? "espresso" : "orca");
   const [task, setTask] = useState<keyof typeof TASKS>("optimize");
   const [methods, setMethods] = useState({ orca: { method: METHODS.orca.method as string, basis: "" }, gaussian: { method: METHODS.gaussian.method as string, basis: METHODS.gaussian.basis as string } });
-  const [charge, setCharge] = useState(() => structure.sites.reduce((sum, site) => sum + (site.formalCharge ?? 0), 0));
+  const [chosenCharge, setCharge] = useState<number>();
+  const [scope, setScope] = useState<"molecule" | "cell">("molecule");
   const [chosenMultiplicity, setMultiplicity] = useState<number>();
   const [solvent, setSolvent] = useState<Solvent | "">("");
   const [processors, setProcessors] = useState(4);
@@ -50,6 +53,11 @@ export function CalculationInputPanel({ structure, language }: { readonly struct
   const [copied, setCopied] = useState("");
 
   const molecular = program === "orca" || program === "gaussian";
+  const moleculeOf = useMemo(() => (molecular && whole.cell ? moleculesOf(whole) : undefined), [molecular, whole]);
+  const chosenId = whole.sites.some((site) => site.id === selectedId) ? selectedId : whole.sites[0]?.id;
+  const molecule = useMemo(() => moleculeOf?.(chosenId), [moleculeOf, chosenId]);
+  const structure = useMemo(() => (molecule && scope === "molecule" ? isolated(whole, molecule) : whole), [whole, molecule, scope]);
+  const charge = chosenCharge ?? structure.sites.reduce((sum, site) => sum + (site.formalCharge ?? 0), 0);
   const electrons = electronCount(structure, charge);
   // Lowest spin possible, unless another value is typed.
   const multiplicity = chosenMultiplicity ?? (multiplicityFits(electrons, 1) ? 1 : 2);
@@ -68,7 +76,12 @@ export function CalculationInputPanel({ structure, language }: { readonly struct
   const file = result.files[Math.min(shown, result.files.length - 1)];
 
   const notes: string[] = [];
-  if (molecular && structure.cell) notes.push(es ? "No se escribe la celda: se calcula como una molécula aislada con los átomos que ves en la lista." : "The cell is not written: the atoms of the list are calculated as an isolated molecule.");
+  if (molecular && structure.cell) notes.push(es ? "No se escribe la celda: todos sus átomos se calculan juntos, como un trozo aislado." : "The cell is not written: all its atoms are calculated together, as an isolated piece.");
+  if (structure !== whole) {
+    notes.push(es ? "La molécula se calcula sola, sin sus vecinas del cristal. Si es un ion, escribe su carga." : "The molecule is calculated alone, without its neighbours in the crystal. If it is an ion, type its charge.");
+    if (electrons % 2) notes.unshift(es ? "Tiene un número impar de electrones: con esta carga sería un radical. Si es un ion, corrige la carga." : "It has an odd number of electrons: with this charge it would be a radical. If it is an ion, correct the charge.");
+  }
+  const missing = (whole.operations ?? []).every((operation) => operation.type === "keep-main-alternative") && whole.warnings.find((warning) => warning.startsWith(MISSING_ATOMS_NOTICE));
   if (program === "orca" && processors > 1) notes.push(es ? "Con más de un proceso, ORCA debe llamarse con su ruta completa y necesita MPI." : "With more than one process, ORCA must be called with its full path and needs MPI.");
   if (molecular && usedTask === "transition-state") notes.push(es ? "Parte de una geometría cercana al estado de transición. Al terminar debe quedar una sola frecuencia imaginaria." : "Start from a geometry close to the transition state. One imaginary frequency must remain at the end.");
   if (structure.sites.some((site) => site.isotopeMassNumber !== undefined)) notes.push(es ? "No se escriben los isótopos: las frecuencias usarán las masas habituales del programa." : "Isotopes are not written: frequencies will use the usual masses of the program.");
@@ -102,6 +115,13 @@ export function CalculationInputPanel({ structure, language }: { readonly struct
       <label>{es ? "Cálculo" : "Task"}<select value={usedTask} onChange={(event) => setTask(event.target.value as keyof typeof TASKS)}>
         {tasks.map((key) => <option key={key} value={key}>{TASKS[key][language]}</option>)}
       </select></label>
+      {molecular && whole.cell && <label>{es ? "Átomos" : "Atoms"}<select value={molecule ? scope : "cell"} onChange={(event) => setScope(event.target.value as typeof scope)}>
+        <option value="molecule" disabled={!molecule}>{es ? "Una molécula" : "One molecule"}{molecule ? `: ${compositionText(molecule)}` : ""}</option>
+        <option value="cell">{es ? "Toda la celda" : "The whole cell"}</option>
+      </select></label>}
+      {molecular && whole.cell && <p className="muted-line">{molecule
+        ? (es ? `Es la del átomo seleccionado (${whole.sites.find((site) => site.id === chosenId)!.label}). Selecciona otro para cambiarla.` : `It is the one with the selected atom (${whole.sites.find((site) => site.id === chosenId)!.label}). Select another to change it.`)
+        : (es ? "El átomo seleccionado no forma una molécula: sus enlaces siguen de celda en celda." : "The selected atom is not in a molecule: its bonds go on from cell to cell.")}</p>}
       {program === "orca" || program === "gaussian" ? <>
         <label>{es ? "Método" : "Method"}<input type="text" list="calculation-methods" value={methods[program].method} onChange={(event) => setMethods({ ...methods, [program]: { ...methods[program], method: event.target.value } })} /></label>
         <label>{es ? "Base" : "Basis set"}<input type="text" list="calculation-bases" value={methods[program].basis} placeholder={es ? "incluida en el método" : "included in the method"} onChange={(event) => setMethods({ ...methods, [program]: { ...methods[program], basis: event.target.value } })} /></label>
@@ -125,6 +145,7 @@ export function CalculationInputPanel({ structure, language }: { readonly struct
     <p role="status">{molecular
       ? `${electrons} ${es ? "electrones" : "electrons"} · ${structure.sites.length} ${es ? "átomos" : "atoms"}`
       : mesh ? `${es ? "Malla de puntos k" : "k-point mesh"} ${mesh.mesh.join(" × ")} · ${structure.sites.length} ${es ? "átomos" : "atoms"}` : ""}</p>
+    {missing && <p className="calculation-error">{localizeStructureWarning(missing, language)}</p>}
     {result.error && <p role="alert" className="calculation-error">{result.error}</p>}
     {file && <>
       {result.files.length > 1 && <div className="calculation-files" role="group" aria-label={es ? "Archivos" : "Files"}>

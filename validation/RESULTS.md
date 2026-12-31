@@ -1,5 +1,20 @@
 # Validation results (2026-12-26)
 
+## One molecule of a crystal, and missing atoms (2026-12-30, not released)
+
+`single_molecules.mjs` writes the ORCA input of every molecule of the 200 COD crystals, ordered first if they declare alternatives, and
+`compare_single_molecules.py` checks them with ASE 3.29.0 and SciPy:
+
+- 774 inputs were written, from 104 crystals. All have the elements of the crystal, with every atom where the crystal has it or whole cells
+  away (5e-9 Å), and are in one piece. No pair of non-metal atoms at bonding distance is split between two molecules.
+- Nine of the 104 crystals were refused before, as other atoms of the cell are partially occupied.
+- 188 molecules were refused: 186 have partial atoms and two have overlapping atoms.
+
+The notice of missing atoms appears in 22 of the 200 crystals, with a tolerance of 2 %. In all of them hydrogens of the published formula
+are not in the atom list, and in one also oxygens.
+
+Not covered: charges are not deduced, and molecules joined by unusually long bonds may be split.
+
 ## Ordered structures from disordered crystals (2026-12-30, version 0.13.0)
 
 Of the 200 COD crystals, 99 have partial atoms and 29 of them declare alternatives. In these 29, `ordered.mjs` keeps the main
@@ -22,8 +37,8 @@ Not covered: no calculation of a whole ordered crystal was run.
 
 ### Molecules of ordered crystals optimized with ORCA (2026-12-30, after version 0.13.0)
 
-`ordered_molecules.mjs` takes one molecule of an ordered crystal and writes its input with the same functions as the window, which
-cannot separate a molecule yet. Three neutral molecules were optimized with ORCA 6.1.1 (r2SCAN-3c, in vacuum; the processes were
+`ordered_molecules.mjs` takes one molecule of an ordered crystal and writes its input with the same functions as the window.
+Three neutral molecules were optimized with ORCA 6.1.1 (r2SCAN-3c, in vacuum; the processes were
 reduced from 4 to 1 by hand), and `compare_ordered_molecules.py` compares the result with the starting geometry:
 
 | Crystal | Atoms (from alternatives) | Energies | RMSD without H | Mean change of bonds without H: alternatives / other atoms |

@@ -409,6 +409,7 @@ export const STRUCTURE_WARNINGS_ES: ReadonlyArray<readonly [string, string]> = [
   ["The file has {count} atoms of unknown element (X); they are not shown.", "El archivo tiene {count} átomos de elemento desconocido (X); no se muestran."],
   ["Some element symbols are missing; they were deduced from the atom names.", "Faltan símbolos de elementos; se dedujeron de los nombres de los átomos."],
   ["Some sites are partially occupied; every listed species is shown at its position.", "Hay sitios con ocupación parcial; cada especie escrita en el archivo se muestra en su posición."],
+  ["The cell has fewer atoms than the formula of the file: {list}. Add those that matter before calculating.", "La celda tiene menos átomos que la fórmula del archivo: {list}. Añade los que importen antes de calcular."],
   ["No unit cell is declared; the model is shown as a non-periodic molecule.", "El archivo no declara celda unitaria; el modelo se muestra como molécula no periódica."],
   ["Cartesian CIF coordinates were converted to fractional coordinates using the declared transform or unit cell.", "Las coordenadas cartesianas del CIF se convirtieron a fraccionarias con la transformación o la celda declaradas."],
   ["No symmetry operators were supplied; only listed atom sites are displayed (the asymmetric unit may be incomplete).", "El archivo no trae operaciones de simetría; solo se muestran los átomos escritos en él."],

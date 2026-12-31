@@ -69,6 +69,15 @@ En **Exportar**, **Preparar un cálculo** escribe la entrada para el programa qu
 - Los valores que aparecen son un punto de partida, no una recomendación para tu sistema.
 - No se puede preparar un cálculo con átomos encimados o con ocupación parcial.
 
+**Una sola molécula de un cristal.** ORCA y Gaussian calculan moléculas sueltas, no cristales. Con un cristal abierto, **Átomos** escribe solo la molécula del átomo seleccionado, en una pieza aunque la celda la corte. Selecciona otro átomo para cambiar de molécula, o elige **Toda la celda**.
+
+![Entrada de ORCA para una molécula de un cristal](images/es/18-one-molecule.png)
+
+- Las moléculas se separan por distancia, como en la vista. En redes, capas y cadenas sin fin solo se ofrece toda la celda.
+- Si la molécula es un ion, escribe su carga. Un aviso sale si el número de electrones es impar, pero no puede reconocer todos los iones.
+- Basta con que la molécula no tenga átomos parciales, aunque el disolvente sí los tenga.
+- Si el archivo trae menos átomos que su fórmula, un aviso dice cuáles faltan. Suelen ser hidrógenos, y sin ellos el cálculo no es válido.
+
 **Cristales desordenados.** Si el CIF declara posiciones alternativas, encima aparece **Cristal desordenado**. El botón **Dejar solo la posición principal** convierte la alternativa más ocupada en una estructura con átomos completos, con la que ya se puede calcular, medir y exportar.
 
 ![Panel para ordenar un cristal desordenado](images/es/17-ordering.png)

@@ -144,6 +144,8 @@ export class StructureInputError extends Error {
   }
 }
 
+/** Start of the notice about atoms that a file declares in its formula and does not list. */
+export const MISSING_ATOMS_NOTICE = "The cell has fewer atoms than the formula of the file";
 export const MAX_INPUT_BYTES = 4 * 1024 * 1024;
 export const MAX_HANDOFF_ARCHIVE_BYTES = 8 * 1024 * 1024;
 export const MAX_HANDOFF_PAYLOAD_BYTES = MAX_INPUT_BYTES;

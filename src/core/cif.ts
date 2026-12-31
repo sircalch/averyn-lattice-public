@@ -721,6 +721,18 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
   }
 
   const formula = scalars.get("_chemical_formula_sum") ?? scalars.get("_chemical_formula.sum") ?? "";
+  // If only the listed atoms are shown, the notices above already say that the cell may be incomplete.
+  const declared = cell && !warnings.some((warning) => /only listed atom sites|Only the listed atoms/.test(warning))
+    ? declaredCellContents(formula, scalar("_cell_formula_units_z", "_cell.formula_units_z") ?? "") : undefined;
+  if (declared) {
+    const present = new Map<string, number>();
+    for (const site of sites) present.set(site.element, (present.get(site.element) ?? 0) + (site.occupancy ?? 1));
+    const missing = [...declared].filter(([element, count]) => count - (present.get(element) ?? 0) > Math.max(0.5, 0.02 * count));
+    const list = missing.map(([element, count]) => `${element} ${Number((present.get(element) ?? 0).toFixed(2))}/${Number(count.toFixed(2))}`).join(", ");
+    // Every element short by the same factor is a different count of formula units, not missing atoms.
+    const factors = [...declared].map(([element, count]) => (present.get(element) ?? 0) / count);
+    if (missing.length && Math.max(...factors) - Math.min(...factors) > 0.02) warnings.push(`The cell has fewer atoms than the formula of the file: ${list}. Add those that matter before calculating.`);
+  }
   const code = scalars.get("_cod_database_code") ?? "";
   const metadataScalar = (...keys: string[]) => keys.map((key) => scalars.get(key)).find((value) => Boolean(value && value !== "." && value !== "?")) ?? "";
   const entryId = metadataScalar("_entry.id");
