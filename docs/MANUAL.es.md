@@ -182,6 +182,18 @@ Por defecto la medida es directa, entre las posiciones que se ven. **Usar imáge
 - En un cristal tal como viene en su CIF, cada hidrógeno del archivo sale una vez, con la operación de simetría del aceptor. En cualquier otra estructura salen todos.
 - Hacen falta los hidrógenos en el archivo, y es un criterio geométrico: no dice nada de la energía. Pulsa una fila para seleccionar su hidrógeno.
 
+**Herramientas → Comparar moléculas** superpone otra molécula sobre la del átomo seleccionado: por ejemplo, la optimizada sobre la del cristal.
+
+![Molécula de un cristal y la misma optimizada](images/es/21-compare-molecules.png)
+
+- **Con un archivo…** abre la otra: CIF, XYZ, PDB, MOL/SDF, POSCAR o una salida de ORCA o Gaussian (su última geometría). **Con otra de este cristal** usa otra molécula independiente del mismo archivo.
+- Los átomos se emparejan por elemento y enlaces, sin importar su orden. Si hay varias formas equivalentes, se elige la de menor RMSD; si son miles, se busca entre las más prometedoras y se avisa.
+- El **RMSD** cuenta los átomos que no son hidrógeno, todos con el mismo peso. Aparte se da con hidrógenos, si son los mismos.
+- La otra molécula se dibuja en magenta. Debajo salen las mayores diferencias; Δ es la otra menos la abierta. **Tabla completa (CSV)** las tiene todas, con las incertidumbres del CIF si las hay.
+- Un cristal con centro de inversión contiene las dos manos de una molécula quiral. Si encaja mejor la otra, se avisa: marca **Su imagen especular**.
+- En un cristal desordenado se compara la posición principal. Las cadenas, capas y redes no se pueden comparar.
+- Si los enlaces por distancia no son los mismos, los átomos se emparejan por su orden en los archivos, y se avisa.
+
 ## 6. Editar
 
 ![Pestaña Editar](images/es/06-edit.png)

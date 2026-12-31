@@ -6,6 +6,7 @@ import { viewAlong } from "../core/viewAngles";
 import { hydrogenBonds } from "../core/hydrogenBonds";
 import { hydrogenBondLines, joinedMolecules } from "../core/hydrogenBondView";
 import type { HydrogenBondChoice } from "./HydrogenBondPanel";
+import type { MoleculeOverlay } from "./MoleculePanel";
 import { measurementText, readUncertainties, type MeasuredPoint } from "../core/uncertainties";
 import { createPortal } from "react-dom";
 import { axisTriad } from "../core/axisTriad";
@@ -40,6 +41,8 @@ interface Props {
   readonly optionsSlot?: HTMLElement | null;
   /** Displacement of every atom of the structure, drawn as an oscillation, as arrows, or both. */
   readonly vibration?: VibrationView | undefined;
+  /** Another molecule drawn over that of the selected atom. */
+  readonly overlay?: MoleculeOverlay | undefined;
   /** Densities or orbitals read with the structure. */
   readonly grids?: readonly VolumetricGrid[] | undefined;
 }
@@ -68,13 +71,17 @@ function readSavedView(): SavedView | undefined {
   }
 }
 
-export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, optionsSlot, grids, vibration }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, optionsSlot, grids, vibration, overlay }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panMode, setPanMode] = useState(false);
-  const [chosen, setRepresentation] = useState<Representation>("ball-and-stick");
+  const [chosenAlone, setChosenAlone] = useState<Representation>("ball-and-stick");
+  // Two superposed molecules are told apart as sticks; balls would hide the differences.
+  const [chosenOverlaid, setChosenOverlaid] = useState<Representation>("wireframe");
+  const chosen = overlay ? chosenOverlaid : chosenAlone;
+  const setRepresentation = overlay ? setChosenOverlaid : setChosenAlone;
   const [rendererMode, setRendererMode] = useState<"instanced" | "svg">(() => typeof window !== "undefined" && typeof window.WebGLRenderingContext !== "undefined" ? "instanced" : "svg");
   const measured = useMemo(() => readDisplacements(fullStructure), [fullStructure]);
   // The choice is kept, but a file without these data is drawn as balls.
@@ -83,7 +90,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const [smallHydrogens, setSmallHydrogens] = useState(true);
   const [contents, setContents] = useState<"cell" | "whole" | "one">("cell");
   // Grids belong to the cell as it is in the file.
-  const arranged = fullStructure.cell && !grids && rendererMode === "instanced" ? contents : "cell";
+  const arranged = fullStructure.cell && !grids && rendererMode === "instanced" ? (overlay ? "one" : contents) : "cell";
   const [showBonds, setShowBonds] = useState(fullStructure.sites.length <= AUTO_BOND_SITES);
   const [metalContacts, setMetalContacts] = useState(false);
   const [completeCell, setCompleteCell] = useState(true);
@@ -105,7 +112,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const main = useMemo(() => disorder && mainAlternative(fullStructure, disorder), [disorder, fullStructure]);
   const canChooseMain = Boolean(main && main.size < fullStructure.sites.length);
   const [mainOnly, setMainOnly] = useState(false);
-  const shownParts = mainOnly && canChooseMain ? main : undefined;
+  const shownParts = (mainOnly || overlay) && canChooseMain ? main : undefined;
   const molecules = useMemo(() => arranged === "cell" ? undefined
     : wholeMolecules(fullStructure, withoutMetalContacts(possibleBonds(fullStructure, disorder))), [arranged, fullStructure, disorder]);
   const chosenMolecule = arranged === "one" ? molecules?.moleculeOf.get(selectedId ?? "") ?? 0 : undefined;
@@ -244,6 +251,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   // With the cell completed, bonds join the atoms that are drawn; otherwise they reach across the faces.
   const allBonds = useMemo(() => !showBonds ? undefined
     : withoutAlternativeBonds(repeated || images.length ? bondsByDistance(drawn.sites) : bondsByDistance(structure.sites, structure.cell, structure.pbc), disorder, (id) => originals.get(id) ?? id), [showBonds, repeated, images, drawn, structure, disorder, originals]);
+  const sticks = useMemo(() => overlay?.sticks.filter(({ elements: ends }) => ends.every((element) => !(hideHydrogens && canHide && element === "H") && !hiddenElements.includes(element))), [overlay, hideHydrogens, canHide, hiddenElements]);
   const contacts = useMemo(() => joined && hydrogenBondLines(joined, drawn.sites, (id) => originals.get(id) ?? id), [joined, drawn, originals]);
   const compoundBonds = useMemo(() => allBonds && withoutMetalContacts(allBonds), [allBonds]);
   const bonds = metalContacts ? allBonds : compoundBonds;
@@ -337,7 +345,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
         : `Drawn as small spheres, because their data are missing or not valid (${withoutEllipsoid.length}): ${withoutEllipsoid.slice(0, 6).join(", ")}${withoutEllipsoid.length > 6 ? "…" : "."}`}</p> : null}
       {selectedAxes ? <p className="option-note" role="status">{`${fullStructure.sites.find((site) => site.id === selectedId)?.label ?? ""}: U`}<sub>eq</sub>{` = ${((selectedAxes.displacement.tensor[0] + selectedAxes.displacement.tensor[1] + selectedAxes.displacement.tensor[2]) / 3).toFixed(4)} Å²`}{selectedAxes.principal && !selectedAxes.displacement.isotropic ? ` · ${es ? "ejes" : "axes"} ${selectedAxes.principal.rms.map((value) => value.toFixed(3)).join(", ")} Å (rms)` : null}</p> : null}
     </> : null}
-    {instanced && fullStructure.cell && !grids ? <label className="option-row"><span>{es ? "Mostrar" : "Show"}</span><select aria-label={es ? "Átomos que se muestran" : "Atoms shown"} value={contents} onChange={(event) => setContents(event.target.value as typeof contents)}><option value="cell">{es ? "Celda" : "Cell"}</option><option value="whole">{es ? "Moléculas enteras" : "Whole molecules"}</option><option value="one">{es ? "Una molécula" : "One molecule"}</option></select></label> : null}
+    {instanced && fullStructure.cell && !grids && !overlay ? <label className="option-row"><span>{es ? "Mostrar" : "Show"}</span><select aria-label={es ? "Átomos que se muestran" : "Atoms shown"} value={contents} onChange={(event) => setContents(event.target.value as typeof contents)}><option value="cell">{es ? "Celda" : "Cell"}</option><option value="whole">{es ? "Moléculas enteras" : "Whole molecules"}</option><option value="one">{es ? "Una molécula" : "One molecule"}</option></select></label> : null}
     {molecules ? <p className="option-note" role="status">{moleculeNote}</p> : null}
     {instanced ? <label className="option-check"><input type="checkbox" checked={showBonds} onChange={(event) => { setShowBonds(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Enlaces por distancia" : "Bonds by distance"}</span></label> : null}
     {instanced && hasMetalContacts ? <label className="option-check option-nested"><input type="checkbox" checked={metalContacts} onChange={(event) => setMetalContacts(event.target.checked)} /><span>{es ? "También entre metales" : "Between metals too"}</span></label> : null}
@@ -347,7 +355,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     {instanced ? <label className="option-check"><input type="checkbox" checked={showPolyhedra} onChange={(event) => { setShowPolyhedra(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Poliedros" : "Polyhedra"}</span></label> : null}
     {instanced ? <label className="option-check"><input type="checkbox" checked={depthCue} onChange={(event) => setDepthCue(event.target.checked)} /><span>{es ? "Profundidad" : "Depth cueing"}</span></label> : null}
     {canHide ? <label className="option-check"><input type="checkbox" checked={hideHydrogens} onChange={(event) => setHideHydrogens(event.target.checked)} /><span>{es ? "Ocultar hidrógenos" : "Hide hydrogens"}</span></label> : null}
-    {canChooseMain ? <label className="option-check"><input type="checkbox" checked={mainOnly} onChange={(event) => setMainOnly(event.target.checked)} /><span>{es ? "Desorden: solo la posición principal" : "Disorder: main position only"}</span></label> : null}
+    {canChooseMain ? <label className="option-check"><input type="checkbox" checked={mainOnly || Boolean(overlay)} disabled={Boolean(overlay)} onChange={(event) => setMainOnly(event.target.checked)} /><span>{es ? "Desorden: solo la posición principal" : "Disorder: main position only"}</span></label> : null}
     {instanced && grids ? <SurfaceOptions language={language} grids={grids} settings={surface} onChange={changeSurface} /> : null}
     {elements.length > 1 ? <fieldset className="element-toggles"><legend>{es ? "Átomos visibles" : "Visible atoms"}</legend>{elements.map((element) => <label key={element}><input type="checkbox" checked={!hiddenElements.includes(element)} disabled={!hiddenElements.includes(element) && elements.length - hiddenElements.length === 1} onChange={() => toggle("atoms", element)} />{colourOf(element)}<span>{element}</span></label>)}</fieldset> : null}
     {instanced && centres.length > 1 ? <fieldset className="element-toggles"><legend>{es ? "Poliedros de" : "Polyhedra of"}</legend>{centres.map((element) => <label key={element}><input type="checkbox" checked={!hiddenPolyhedra.includes(element)} onChange={() => toggle("polyhedra", element)} />{colourOf(element)}<span>{element}</span></label>)}</fieldset> : null}
@@ -424,6 +432,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           bonds={bonds}
           distances={distances}
           contacts={contacts}
+          overlay={sticks}
           angles={angles}
           hiddenElements={hiddenElements}
           names={names}

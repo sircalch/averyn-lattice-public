@@ -583,6 +583,20 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .powder-measured i { width: 14px; height: 2px; background: #d1495b; }
 .powder-controls input[type="checkbox"], .powder-controls input[type="range"] { width: auto; height: auto; padding: 0; }
 .powder-controls input[type="range"] { width: 90px; }
+.molecule-panel { max-height: 46%; overflow: auto; }
+.molecule-panel p { margin: 5px 0; }
+.molecule-panel .powder-controls label input { width: auto; height: auto; }
+.molecule-note { color: var(--muted); }
+.molecule-note[role="alert"] { color: var(--warning-ink); }
+.molecule-result { font-variant-numeric: tabular-nums; }
+.molecule-key { display: inline-flex; align-items: center; gap: 5px; margin-left: 12px; }
+.molecule-key i { width: 14px; height: 3px; background: #c2188b; }
+.molecule-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 20px; }
+.molecule-tables .coordination-table { width: 100%; margin: 0 0 6px; align-self: start; }
+.molecule-tables caption { padding: 4px 0; font-weight: 600; text-align: left; }
+.molecule-tables caption small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.molecule-tables :is(th, td) { padding: 2px 0; }
+.molecule-tables :is(th, td):not(:first-child) { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .powder-footer label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
 .powder-footer label input { width: 44px; height: 24px; padding: 0 5px; border: 1px solid #b9bec3; border-radius: 3px; background: #fff; color: var(--ink); font: 12px var(--display); }
 .mode-picker { display: inline-flex; align-items: center; gap: 2px; }

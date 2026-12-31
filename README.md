@@ -30,6 +30,7 @@ Then follow the [getting started guide](docs/GUIDE.md). Everything else is in th
 - Shows the structure in 3D, with a cell and atom inspector, and draws densities and orbitals as surfaces.
 - Edits atoms, builds supercells, with undo and redo.
 - Measures distances, angles and dihedrals, and describes the environment of each atom: coordination number, τ₄, τ₅, distortion, and tables in CSV. For crystals, with uncertainties from the CIF.
+- Superposes two molecules, such as that of a crystal and the optimised one: RMSD and differences of distances, angles and dihedrals.
 - Finds hydrogen bonds, draws them and writes their table.
 - Draws thermal ellipsoids at the probability you choose, and whole molecules even when the cell cuts them. In disordered crystals it can keep the main position only, also as an ordered structure for calculations.
 - Prepares input files for ORCA, Gaussian, Quantum ESPRESSO and VASP.

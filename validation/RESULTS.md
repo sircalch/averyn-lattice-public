@@ -1,5 +1,19 @@
 # Validation results (2026-12-26)
 
+## Superposition of molecules (2026-12-31, not released)
+
+`compare_molecules.mjs` superposes 187 pairs of molecules from the 200 COD crystals and `compare_molecules.py` repeats them with
+`GetBestRMS` of RDKit 2026.03.5, on the same atoms and bonds, hydrogens left out:
+
+- **151 copies**, with their atoms shuffled, each moved at random by up to 0.6 Å along each axis, and turned: the pairing found is
+  never worse than the one that made the copy.
+- **36 pairs of independent molecules** of the same crystal.
+- RDKit could check 172 of the 187 (up to 100,000 equivalent pairings): the RMSD is the same in all, within 2·10⁻⁸ Å. Ten of them have
+  more than 5,000 pairings, where Lattice does not try all. The other 15 have more than 100,000 and were only checked against the
+  pairing that made the copy, where there is one.
+
+RDKit was told how many hydrogens each atom has, because Lattice does not take atoms that differ in them as equivalent.
+
 ## Hydrogen bonds (2026-12-31, not released)
 
 `hydrogen_bonds.mjs` finds the hydrogen bonds of the 200 COD crystals and `compare_hydrogen_bonds.py` compares them with the 23 tables that

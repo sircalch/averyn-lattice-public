@@ -17,8 +17,7 @@ import { FormalChargeEditor } from "./components/FormalChargeEditor";
 import { ToolTabs, type ToolTab } from "./components/ToolTabs";
 import { parseCif } from "./core/cif";
 import { localizeStructureError, localizeStructureWarning } from "./core/structureMessages";
-import { parsePoscar } from "./core/poscar";
-import { parsePdb } from "./core/pdb";
+import { readStructure } from "./core/readStructure";
 import { parseMolfile } from "./core/mol";
 import { writeMolfile } from "./core/molWriter";
 import { estimateImplicitHydrogenCounts } from "./core/molecularHydrogens";
@@ -31,9 +30,10 @@ import { cartesianToFractional, ensureInputSize, MAX_HANDOFF_ARCHIVE_BYTES, MAX_
 import { parseXyz } from "./core/xyz";
 import { parseVibrations, vibrationsFit, type Vibrations } from "./core/vibrations";
 import type { VibrationView } from "./components/VibrationPanel";
-import { MAX_QC_OUTPUT_BYTES, parseQcOutput } from "./core/qcOutput";
+import { MAX_QC_OUTPUT_BYTES } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
 import { CoordinationPanel } from "./components/CoordinationPanel";
+import type { MoleculeOverlay } from "./components/MoleculePanel";
 import { HydrogenBondPanel, type HydrogenBondChoice } from "./components/HydrogenBondPanel";
 import { RecordSelector } from "./components/RecordSelector";
 import { EnergyPlot } from "./components/EnergyPlot";
@@ -58,6 +58,7 @@ import { MenuBar, type Menu } from "./components/MenuBar";
 const CalculationInputPanel = lazy(() => import("./components/CalculationInputPanel").then((module) => ({ default: module.CalculationInputPanel })));
 const SymmetryPanel = lazy(() => import("./components/SymmetryPanel").then((module) => ({ default: module.SymmetryPanel })));
 const VibrationPanel = lazy(() => import("./components/VibrationPanel").then((module) => ({ default: module.VibrationPanel })));
+const MoleculePanel = lazy(() => import("./components/MoleculePanel").then((module) => ({ default: module.MoleculePanel })));
 const PowderPanel = lazy(() => import("./components/PowderPanel").then((module) => ({ default: module.PowderPanel })));
 const ProteinComparisonPanel = lazy(() =>
   import("./components/ProteinComparisonPanel").then((module) => ({ default: module.ProteinComparisonPanel })),
@@ -216,6 +217,8 @@ export default function App() {
   const moleculeExportDialog = useRef<HTMLDialogElement>(null);
   const text = copy[language];
   const [powderOpen, setPowderOpen] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [overlay, setOverlay] = useState<MoleculeOverlay>();
   // Frequencies of the open output, tied to it by its text like the grids.
   const [vibrationsOf, setVibrationsOf] = useState<{ readonly source: string; readonly data: Vibrations }>();
   const [vibrationsOpen, setVibrationsOpen] = useState(false);
@@ -456,15 +459,8 @@ export default function App() {
       // Program outputs may hold stray non-UTF-8 bytes; only their coordinates are read.
       const sourceText = new TextDecoder("utf-8", { fatal: !isOutput }).decode(sourceBytes);
       if (!isOutput) ensureInputSize(sourceText);
-      const extension = filename.split(".").pop()?.toLowerCase();
-      let parsed: StructureData;
-      if (isOutput) parsed = parseQcOutput(sourceText, filename);
-      else if (extension === "cif" || extension === "mmcif") parsed = parseCif(sourceText, filename);
-      else if (extension === "xyz" || extension === "extxyz") parsed = parseXyz(sourceText, filename);
-      else if (extension === "poscar" || extension === "contcar" || extension === "vasp" || /^(poscar|contcar)(?![a-z])/i.test(filename)) parsed = parsePoscar(sourceText, filename);
-      else if (extension === "pdb" || extension === "ent") parsed = parsePdb(sourceText, filename);
-      else if (extension === "mol" || extension === "sdf") parsed = parseMolfile(sourceText, filename, extension);
-      else throw new StructureInputError(copy[language].unsupportedFile);
+      let parsed = readStructure(sourceText, filename);
+      if (!parsed) throw new StructureInputError(copy[language].unsupportedFile);
       // An output is replaced by the geometries read from it, so its bytes are not the source.
       if (!isOutput) parsed = { ...parsed, sourceBytesBase64: bytesToBase64(sourceBytes) };
       if (parsed.sites.length > MAX_RENDER_SITES) throw new StructureInputError("Structure exceeds the 5,000-site viewport limit.");
@@ -999,7 +995,8 @@ export default function App() {
       { label: es ? "Medir un diedro" : "Measure a dihedral", disabled: !editable, run: () => measure("dihedral") },
       { label: es ? "Entorno de un átomo" : "Atom environment", disabled: !editable, run: () => setToolTab("measure") },
       { label: es ? "Vibraciones y espectro IR" : "Vibrations and IR spectrum", disabled: !editable || !vibrations, run: () => setVibrationsOpen(true) },
-      { label: es ? "Difractograma de polvo" : "Powder pattern", disabled: !editable || !structure?.cell || !structure.pbc.every(Boolean), run: () => setPowderOpen(true) },
+      { label: es ? "Difractograma de polvo" : "Powder pattern", disabled: !editable || !structure?.cell || !structure.pbc.every(Boolean), run: () => { setComparing(false); setPowderOpen(true); } },
+      { label: es ? "Comparar moléculas" : "Compare molecules", disabled: !editable, run: () => { setPowderOpen(false); setComparing(true); } },
       null,
       { label: es ? "Constructor de estructuras" : "Structure builder", disabled: inBuilder, run: () => setWorkspaceMode("builder") },
       { label: es ? "Comparación de proteínas" : "Protein comparison", disabled: workspaceMode === "protein-comparison", run: () => setWorkspaceMode("protein-comparison") },
@@ -1092,9 +1089,10 @@ export default function App() {
                 {overlaps.length ? <p className="overlap-warning" role="alert"><strong>{es
                 ? `Hay ${overlaps.length === 1 ? "un par" : `${overlaps.length} pares`} de átomos encimados (a menos de 0.5 Å).`
                 : `${overlaps.length === 1 ? "One pair" : `${overlaps.length} pairs`} of atoms overlap (closer than 0.5 Å).`}</strong> {overlaps.slice(0, 3).map(({ first, second, distance }) => `${first.label}–${second.label}: ${distance.toFixed(3)} Å`).join("; ")}{overlaps.length > 3 ? "…" : ""} {es ? "Revísalos antes de calcular." : "Check them before any calculation."}</p> : null}
-              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} hydrogenBondChoice={hydrogenBondChoice} onHydrogenBondChoice={setHydrogenBondChoice} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} />
+              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} hydrogenBondChoice={hydrogenBondChoice} onHydrogenBondChoice={setHydrogenBondChoice} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} overlay={overlay} />
               {vibrations && vibrationsOpen ? <Suspense fallback={null}><VibrationPanel key={structure.sourceText.length + structure.filename} vibrations={vibrations} structure={structure} drawable={vibrationsDrawable} language={language} onView={setVibrationView} onShowGeometry={vibrationFrame === undefined ? undefined : () => showFrame(vibrationFrame)} onClose={() => setVibrationsOpen(false)} /></Suspense> : null}
               {structure.metadata.qcProgram && structure.metadata.xyzFrameCount && !(vibrations && vibrationsOpen) ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
+              {comparing ? <Suspense fallback={null}><MoleculePanel key={structure.filename + structure.sourceText.length} structure={structure} selectedId={selectedId} language={language} onView={setOverlay} onClose={() => setComparing(false)} /></Suspense> : null}
               {powderOpen && structure.cell && structure.pbc.every(Boolean) ? <Suspense fallback={null}><PowderPanel structure={structure} language={language} onClose={() => setPowderOpen(false)} /></Suspense> : null}
               </Suspense>
             </section>

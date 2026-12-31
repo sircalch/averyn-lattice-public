@@ -1,5 +1,6 @@
 import type { AtomResidueIdentity, Mat3, PolymerResidueIdentity, StructureData, Vec3 } from "./structure";
 import { StructureInputError } from "./structure";
+import { largestEigenvector4, quaternionMatrix, rotated, rotationOf } from "./superpose";
 
 const AMINO_ACIDS: Readonly<Record<string, string>> = {
   ALA: "A", ARG: "R", ASN: "N", ASP: "D", CYS: "C", GLN: "Q", GLU: "E",
@@ -439,59 +440,6 @@ export function alignProteinChains(chainA: ProteinChain, chainB: ProteinChain): 
   };
 }
 
-function largestEigenvector4(matrix: number[][]): readonly [number, number, number, number] {
-  const values: number[][] = matrix.map((row) => [...row]);
-  const vectors: number[][] = Array.from({ length: 4 }, (_, row) =>
-    Array.from({ length: 4 }, (_, column) => row === column ? 1 : 0),
-  );
-  let converged = false;
-  for (let iteration = 0; iteration < 96; iteration += 1) {
-    let p = 0;
-    let q = 1;
-    let largest = Math.abs(values[p]![q]!);
-    for (let row = 0; row < 4; row += 1) {
-      for (let column = row + 1; column < 4; column += 1) {
-        const candidate = Math.abs(values[row]![column]!);
-        if (candidate > largest) { largest = candidate; p = row; q = column; }
-      }
-    }
-    const scale = Math.max(1, ...values.map((row, index) => Math.abs(row[index]!)));
-    if (largest <= scale * 1e-14) { converged = true; break; }
-    const app = values[p]![p]!;
-    const aqq = values[q]![q]!;
-    const apq = values[p]![q]!;
-    const tau = (aqq - app) / (2 * apq);
-    const t = Math.sign(tau || 1) / (Math.abs(tau) + Math.sqrt(1 + tau * tau));
-    const cosine = 1 / Math.sqrt(1 + t * t);
-    const sine = t * cosine;
-    for (let index = 0; index < 4; index += 1) {
-      if (index !== p && index !== q) {
-        const aip = values[index]![p]!;
-        const aiq = values[index]![q]!;
-        values[index]![p] = values[p]![index] = cosine * aip - sine * aiq;
-        values[index]![q] = values[q]![index] = sine * aip + cosine * aiq;
-      }
-      const vip = vectors[index]![p]!;
-      const viq = vectors[index]![q]!;
-      vectors[index]![p] = cosine * vip - sine * viq;
-      vectors[index]![q] = sine * vip + cosine * viq;
-    }
-    values[p]![p] = app - t * apq;
-    values[q]![q] = aqq + t * apq;
-    values[p]![q] = values[q]![p] = 0;
-  }
-  if (!converged) throw new StructureInputError("Protein rigid-fit eigensolver did not converge.");
-  const largestIndex = values.reduce((best, row, index, all) => row[index]! > all[best]![best]! ? index : best, 0);
-  const vector = vectors.map((row) => row[largestIndex]!) as [number, number, number, number];
-  const norm = Math.hypot(...vector);
-  if (!Number.isFinite(norm) || norm === 0) throw new StructureInputError("Protein rigid-fit rotation is invalid.");
-  return vector.map((value) => value / norm) as unknown as readonly [number, number, number, number];
-}
-
-function applyRotation(rotation: Mat3, position: Vec3): Vec3 {
-  return rotation.map((row) => row.reduce((sum, coefficient, axis) => sum + coefficient * position[axis]!, 0)) as unknown as Vec3;
-}
-
 /** Fits chain B onto chain A using only mapped Cα pairs and a proper rigid rotation. */
 export function fitAlignedProteinChains(
   chainA: ProteinChain,
@@ -538,25 +486,17 @@ export function fitAlignedProteinChains(
       }
     }
   }
-  const [w, x, y, z] = largestEigenvector4([
-    [covariance[0]![0]! + covariance[1]![1]! + covariance[2]![2]!, covariance[1]![2]! - covariance[2]![1]!, covariance[2]![0]! - covariance[0]![2]!, covariance[0]![1]! - covariance[1]![0]!],
-    [covariance[1]![2]! - covariance[2]![1]!, covariance[0]![0]! - covariance[1]![1]! - covariance[2]![2]!, covariance[0]![1]! + covariance[1]![0]!, covariance[2]![0]! + covariance[0]![2]!],
-    [covariance[2]![0]! - covariance[0]![2]!, covariance[0]![1]! + covariance[1]![0]!, -covariance[0]![0]! + covariance[1]![1]! - covariance[2]![2]!, covariance[1]![2]! + covariance[2]![1]!],
-    [covariance[0]![1]! - covariance[1]![0]!, covariance[2]![0]! + covariance[0]![2]!, covariance[1]![2]! + covariance[2]![1]!, -covariance[0]![0]! - covariance[1]![1]! + covariance[2]![2]!],
-  ]);
-  const rotation: Mat3 = [
-    [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-    [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-    [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
-  ];
-  const rotatedCentroid = applyRotation(rotation, centerSource);
+  const best = largestEigenvector4(quaternionMatrix(covariance));
+  if (!best) throw new StructureInputError("Protein rigid-fit eigensolver did not converge.");
+  const rotation: Mat3 = rotationOf(best.vector);
+  const rotatedCentroid = rotated(rotation, centerSource);
   const translation: Vec3 = [
     centerTarget[0] - rotatedCentroid[0],
     centerTarget[1] - rotatedCentroid[1],
     centerTarget[2] - rotatedCentroid[2],
   ];
   const perResidueDisplacement = mapped.map((pair) => {
-    const alignedB = applyRotation(rotation, pair.b.alphaCarbon!).map((value, axis) => value + translation[axis]!) as unknown as Vec3;
+    const alignedB = rotated(rotation, pair.b.alphaCarbon!).map((value, axis) => value + translation[axis]!) as unknown as Vec3;
     return {
       a: pair.a,
       b: pair.b,

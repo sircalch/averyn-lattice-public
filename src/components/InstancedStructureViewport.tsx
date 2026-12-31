@@ -52,6 +52,8 @@ interface Props {
   readonly polyhedra?: readonly Polyhedron[] | undefined;
   /** Hydrogen bonds, drawn as thin dashed lines. */
   readonly contacts?: readonly { readonly from: Vec3; readonly to: Vec3 }[] | undefined;
+  /** Sticks of another molecule, all of one colour so that the two are told apart. */
+  readonly overlay?: readonly { readonly from: Vec3; readonly to: Vec3 }[] | undefined;
   readonly angles?: readonly { readonly from: Vec3; readonly vertex: Vec3; readonly to: Vec3; readonly text: string }[];
   /** Elements not drawn; their atoms are already absent from `structure`. */
   readonly hiddenElements?: readonly string[];
@@ -185,6 +187,9 @@ function alongSegment(first: Vector3, second: Vector3, radius: number): Matrix4 
 }
 
 /** One instanced cylinder per segment: unlike GL lines, they keep their width in large exports. */
+/** Magenta: no common element has it. The panel uses the same one. */
+const OVERLAY_COLOR = 0xc2188b;
+
 function cylinderSegments(segments: readonly (readonly [Vector3, Vector3])[], radius: number, color: number): InstancedMesh {
   const geometry = new CylinderGeometry(1, 1, 1, 16, 1, true);
   const mesh = new InstancedMesh(geometry, new MeshPhongMaterial({ color, specular: 0x222222, shininess: 30 }), segments.length);
@@ -253,7 +258,7 @@ function disposeGroup(root: Group) {
 
 export function InstancedStructureViewport({
   structure, selectedId, representation, ellipsoids, yaw, pitch, zoom, pan, panMode, language,
-  onSelect, onRotate, onPan, onUnavailable, onZoom, imageCount = 0, depthCue = false, captureRef, bonds, distances, names, polyhedra, angles, contacts, hiddenElements,
+  onSelect, onRotate, onPan, onUnavailable, onZoom, imageCount = 0, depthCue = false, captureRef, bonds, distances, names, polyhedra, angles, contacts, overlay, hiddenElements,
   surfaceGrid, isovalue = 0, negativeSurface = false, surfaceColors = "#e8c21a#22a7c4", surfaceOpacity = 0.6,
   motion, motionPlaying = false, motionArrows = false,
 }: Props) {
@@ -488,7 +493,7 @@ export function InstancedStructureViewport({
         }
       }
       for (const [element, segments] of halves) {
-        const radius = representation === "wireframe" ? 0.045 : representation === "ellipsoids" ? 0.055 : 0.1;
+        const radius = representation === "wireframe" ? (overlay?.length ? 0.065 : 0.045) : representation === "ellipsoids" ? 0.055 : 0.1;
         const mesh = cylinderSegments(segments, radius, new Color(elementColor(element)).getHex());
         root.add(mesh);
         runtime.sticks.push({ mesh, radius, ends: ends.get(element)! });
@@ -543,6 +548,16 @@ export function InstancedStructureViewport({
       mesh.frustumCulled = false;
       root.add(mesh);
     });
+    if (overlay?.length) {
+      const radius = 0.065;
+      root.add(cylinderSegments(overlay.map(({ from, to }) => [centred(from), centred(to)] as const), radius, OVERLAY_COLOR));
+      // Round ends, so that the sticks meet.
+      const ends = new Map(overlay.flatMap(({ from, to }) => [from, to]).map((point) => [point.join(), centred(point)]));
+      const joints = new InstancedMesh(new SphereGeometry(radius, 12, 8), new MeshPhongMaterial({ color: OVERLAY_COLOR, specular: 0x222222, shininess: 30 }), ends.size);
+      [...ends.values()].forEach((point, index) => joints.setMatrixAt(index, new Matrix4().makeTranslation(point.x, point.y, point.z)));
+      joints.frustumCulled = false;
+      root.add(joints);
+    }
     if (contacts?.length) {
       const dashes: (readonly [Vector3, Vector3])[] = [];
       for (const { from, to } of contacts) {
@@ -600,7 +615,7 @@ export function InstancedStructureViewport({
     root.add(runtime.halo);
     placeHalo(runtime, selectedIdRef.current);
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length - imageCount);
-  }, [structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, overlay, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -617,7 +632,7 @@ export function InstancedStructureViewport({
     const runtime = runtimeRef.current;
     if (runtime) setDepthCue(runtime, depthCue);
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
-  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, overlay, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   // Declared after the two effects above, so the scene and the view are ready when the motion starts.
   useEffect(() => {
@@ -698,7 +713,7 @@ export function InstancedStructureViewport({
       placeHalo(runtime, selectedIdRef.current);
       render();
     };
-  }, [motion, motionPlaying, motionArrows, structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [motion, motionPlaying, motionArrows, structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, overlay, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     if (!captureRef) return undefined;

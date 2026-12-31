@@ -182,6 +182,18 @@ By default the measurement is direct, between the positions shown. **Use periodi
 - In a crystal as it is in its CIF, each hydrogen of the file appears once, with the symmetry operation of the acceptor. In any other structure all of them appear.
 - The file must have hydrogens, and the criterion is geometric: it says nothing about the energy. Click a row to select its hydrogen.
 
+**Tools → Compare molecules** superposes another molecule on that of the selected atom: for example, the optimised one on that of the crystal.
+
+![Molecule of a crystal and the same one optimised](images/en/21-compare-molecules.png)
+
+- **With a file…** opens the other one: CIF, XYZ, PDB, MOL/SDF, POSCAR or an ORCA or Gaussian output (its last geometry). **With another one of this crystal** uses another independent molecule of the same file.
+- Atoms are paired by element and bonds, whatever their order. If there are several equivalent ways, that with the smallest RMSD is taken; if there are thousands, the most promising ones are searched and a note says so.
+- The **RMSD** counts the atoms that are not hydrogen, all with the same weight. It is also given with hydrogens, if they are the same ones.
+- The other molecule is drawn in magenta. The largest differences are listed below; Δ is the other one minus the open one. **Full table (CSV)** has them all, with the uncertainties of the CIF if there are any.
+- A crystal with an inversion centre holds both hands of a chiral molecule. If the other hand fits better, a note says so: tick **Its mirror image**.
+- In a disordered crystal the main position is compared. Chains, layers and frameworks cannot be compared.
+- If the bonds by distance are not the same, atoms are paired by their order in the files, and a note says so.
+
 ## 6. Editing
 
 ![Edit tab](images/en/06-edit.png)
