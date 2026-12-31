@@ -27,7 +27,7 @@ import { parseProject, serializeProject } from "./core/project";
 import { base64ToBytes, bytesToBase64 } from "./core/sourceIntegrity";
 import { writeEditedStructure } from "./core/xyzWriter";
 import { ELEMENT_SYMBOLS, elementColor } from "./core/elements";
-import { cartesianToFractional, ensureInputSize, MAX_HANDOFF_ARCHIVE_BYTES, MAX_RENDER_SITES, StructureInputError, type Mat3, type StructureData, type StructureOperation, type Vec3 } from "./core/structure";
+import { cartesianToFractional, ensureInputSize, MAX_HANDOFF_ARCHIVE_BYTES, MAX_RENDER_SITES, StructureInputError, type Mat3, type StructureData, type StructureOperation } from "./core/structure";
 import { parseXyz } from "./core/xyz";
 import { parseVibrations, vibrationsFit, type Vibrations } from "./core/vibrations";
 import type { VibrationView } from "./components/VibrationPanel";
@@ -40,7 +40,8 @@ import { isVolumetricFilename, MAX_GRID_FILE_BYTES, parseVolumetric, type Volume
 import { overlappingAtoms } from "./core/bonds";
 import { writePoscar } from "./core/poscarWriter";
 import { writeCif } from "./core/cifWriter";
-import { angleDegrees, dihedralDegrees, dihedralText, distanceAngstrom, minimumImageAngleDegrees, minimumImageDihedralDegrees, minimumImageDistanceAngstrom } from "./core/measurements";
+import { nearestChain } from "./core/measurements";
+import { measurementText, readUncertainties } from "./core/uncertainties";
 import { clearDraft, isDraftStorageAvailable, loadDraft, saveDraft, type DraftRecord } from "./core/draftStorage";
 import referenceFixtureText from "../fixtures/halite.extxyz?raw";
 import copperReferenceFixtureText from "../fixtures/fcc-cu.extxyz?raw";
@@ -350,29 +351,19 @@ export default function App() {
   };
   const toggleGroupSite = (id: string) => setGroupSiteIds((current) => current.includes(id) ? current.filter((siteId) => siteId !== id) : [...current, id]);
   let measurementResult: { value: string; labels: string } | undefined;
+  const uncertainty = useMemo(() => structure && readUncertainties(structure), [structure]);
   let measurementError: string | undefined;
   if (!measurementMode && measurementIds.length >= 2 && measurementIds.length <= 4 && structure) {
     const sites = measurementIds.map((id) => structure.sites.find((site) => site.id === id));
     if (sites.every((site) => site !== undefined)) {
       try {
-        const first = sites[0]!;
-        const second = sites[1]!;
-        if (sites.length === 2) {
-          const value = usePeriodicImages && structure.cell
-            ? minimumImageDistanceAngstrom(first.position, second.position, structure.cell, structure.pbc)
-            : distanceAngstrom(first.position, second.position);
-          measurementResult = { value: `${value.toFixed(3)} Å`, labels: `${first.label} — ${second.label}` };
-        } else if (sites.length === 4) {
-          const points = sites.map((site) => site!.position) as [Vec3, Vec3, Vec3, Vec3];
-          const value = usePeriodicImages && structure.cell ? minimumImageDihedralDegrees(...points, structure.cell, structure.pbc) : dihedralDegrees(...points);
-          measurementResult = { value: dihedralText(value, 2), labels: `${sites.map((site) => site!.label).join(" — ")} · ${language === "es" ? "diedro" : "dihedral"}` };
-        } else {
-          const last = sites[2]!;
-          const value = usePeriodicImages && structure.cell
-            ? minimumImageAngleDegrees(first.position, second.position, last.position, structure.cell, structure.pbc)
-            : angleDegrees(first.position, second.position, last.position);
-          measurementResult = { value: `${value.toFixed(2)}°`, labels: `${first.label} — ${second.label} — ${last.label} · ${language === "es" ? "vértice central" : "middle atom is vertex"}` };
-        }
+        const positions = sites.map((site) => site!.position);
+        const placed = usePeriodicImages && structure.cell ? nearestChain(positions, structure.cell, structure.pbc) : positions;
+        const note = { 2: "", 3: language === "es" ? " · vértice central" : " · middle atom is vertex", 4: language === "es" ? " · diedro" : " · dihedral" }[sites.length];
+        measurementResult = {
+          value: measurementText(sites.map((site, i) => ({ id: site!.id, position: placed[i]! })), uncertainty, sites.length === 2 ? 3 : 2),
+          labels: `${sites.map((site) => site!.label).join(" — ")}${note}`,
+        };
       } catch (caught) {
         measurementError = errorMessage(caught, "Measurement could not be calculated.");
       }
@@ -1181,6 +1172,7 @@ export default function App() {
                   : `Select ${{ distance: "2 atoms", angle: "3 atoms; the second is the vertex", dihedral: "4 atoms in a row; it turns about the middle two" }[measurementMode]} in the view or list (${measurementIds.length}/${MEASURED_ATOMS[measurementMode]}).`}</p>}
                 {measurementError && <p className="coordinate-error" role="alert">{localizeStructureError(measurementError, language)}</p>}
                 {measurementResult && <p className="measurement-result" role="status"><strong>{measurementResult.value}</strong><span>{measurementResult.labels}</span></p>}
+                {measurementResult && /\(\d+\)/.test(measurementResult.value) && <p className="muted-line">{language === "es" ? "Entre paréntesis, la incertidumbre estándar en las últimas cifras, calculada con las del CIF." : "In brackets, the standard uncertainty in the last digits, calculated from those of the CIF."}</p>}
                 {measurementResult && (usePeriodicImages
                   ? <p className="muted-line">{language === "es" ? "Las distancias entre imágenes periódicas no se pueden anotar en la vista." : "Distances between periodic images cannot be drawn on the view."}</p>
                   : <button className="button button-secondary" type="button" onClick={annotateMeasurement}>{language === "es" ? "Anotar en la imagen" : "Label on image"}</button>)}

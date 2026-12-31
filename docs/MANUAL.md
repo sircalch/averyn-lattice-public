@@ -155,6 +155,13 @@ In **Measure**, click **Measure distance** and pick two atoms, **Measure angle**
 
 By default the measurement is direct, between the positions shown. **Use periodic images** takes the shortest distance through the periodic boundaries.
 
+**Uncertainty.** If the CIF gives the uncertainties of the coordinates, the measurement shows its own in brackets, in the last digits: 1.2049(16) Å is 1.2049 ± 0.0016 Å. It also appears in the labels on the image.
+
+![Distance and angle with their uncertainty](images/en/19-uncertainty.png)
+
+- It is calculated from the uncertainties of the atoms and the cell, and takes symmetry into account. The CIF does not give the correlations between atoms, so it can differ somewhat from the one calculated by the refinement program. If the CIF has its own table of distances, publish that one.
+- It does not appear if symmetry fixes the value, if an atom was placed by geometry (most hydrogens), if three atoms are nearly on a line when measuring a dihedral, or if you edited the structure.
+
 **Atom environment** shows the neighbours of the selected atom, also those in neighbouring cells:
 
 ![Environment of a zinc atom](images/en/14-environment.png)
@@ -163,7 +170,7 @@ By default the measurement is direct, between the positions shown. **Use periodi
 - **Distance distortion**: mean of |l − l̄| / l̄. It is 0 when all are equal.
 - **τ₄**, with four neighbours: 1 is a tetrahedron and 0 is square planar. **τ₅**, with five: 1 is a trigonal bipyramid and 0 a square pyramid.
 - **Angle variance**, in an octahedron: how far its 12 angles are from 90°.
-- **Distances (CSV)** and **Angles (CSV)** save the tables for Excel or another program; with **Every atom**, those of the whole structure. They do not include the uncertainties of the CIF.
+- **Distances (CSV)** and **Angles (CSV)** save the tables for Excel or another program; with **Every atom**, those of the whole structure. If the CIF has uncertainties, a column gives them: empty if it cannot be calculated and 0 if symmetry fixes the value.
 
 ## 6. Editing
 

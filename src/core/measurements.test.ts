@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { angleDegrees, dihedralDegrees, dihedralText, distanceAngstrom, minimumImageAngleDegrees, minimumImageDihedralDegrees, minimumImageDisplacement, minimumImageDistanceAngstrom } from "./measurements";
+import { angleDegrees, dihedralDegrees, distanceAngstrom, minimumImageAngleDegrees, minimumImageDihedralDegrees, minimumImageDisplacement, minimumImageDistanceAngstrom, nearestChain } from "./measurements";
 import { cellFromParameters } from "./structure";
 
 describe("Cartesian geometry measurements", () => {
@@ -23,8 +23,12 @@ describe("Cartesian geometry measurements", () => {
     expect(dihedralDegrees([1, 0, 0], [0, 0, 0], [0, 0, 1], [0, -1, 1])).toBeCloseTo(-90, 12);
     expect(dihedralDegrees([1, 0, 0], [0, 0, 0], [0, 0, 1], [1, 0, 1])).toBeCloseTo(0, 12);
     expect(minimumImageDihedralDegrees([1, 0, 0], [0, 0, 0], [0, 0, 9], [0, 1, 9], cellFromParameters([10, 10, 10], [90, 90, 90]), [true, true, true])).toBeCloseTo(-90, 10);
-    expect([-179.999, -0.001, -60].map((value) => dihedralText(value, 2))).toEqual(["180.00°", "0.00°", "-60.00°"]);
     expect(() => dihedralDegrees([0, 0, 0], [0, 0, 1], [0, 0, 2], [0, 1, 2])).toThrow(/on a line/);
+  });
+
+  it("puts each atom in the image nearest to the one before", () => {
+    const cubic = cellFromParameters([10, 10, 10], [90, 90, 90]);
+    expect(nearestChain([[9, 0, 0], [1, 0, 0], [1, 9, 0]], cubic, [true, true, true]).map((point) => point.map((value) => Math.round(value * 1e9) / 1e9 + 0))).toEqual([[9, 0, 0], [11, 0, 0], [11, -1, 0]]);
   });
 
   it("finds the minimum image only along enabled periodic axes", () => {

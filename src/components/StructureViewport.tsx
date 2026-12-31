@@ -3,7 +3,7 @@ import { mainAlternative, possibleBonds, readDisorder, withoutAlternativeBonds }
 import { boundaryImages, boundaryPolyhedra } from "../core/boundaryImages";
 import { coordinationPolyhedra, withoutMetalContacts } from "../core/polyhedra";
 import { viewAlong } from "../core/viewAngles";
-import { angleDegrees, dihedralDegrees, dihedralText, distanceAngstrom } from "../core/measurements";
+import { measurementText, readUncertainties, type MeasuredPoint } from "../core/uncertainties";
 import { createPortal } from "react-dom";
 import { axisTriad } from "../core/axisTriad";
 import type { Representation } from "../core/atomRadii";
@@ -122,19 +122,20 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     }) };
   }, [arrangedStructure, hideHydrogens, canHide, hiddenElements, shownParts, wholeAtoms]);
   const hiddenCount = arrangedStructure.sites.length - structure.sites.length;
+  const textOf = useCallback((atoms: readonly MeasuredPoint[], digits: number) => measurementText(atoms, readUncertainties(fullStructure), digits), [fullStructure]);
   const distances = useMemo(() => (distancePairs ?? []).filter((item) => item.length === 2).flatMap(([firstId, secondId]) => {
     const first = structure.sites.find((site) => site.id === firstId);
     const second = structure.sites.find((site) => site.id === secondId);
-    return first && second ? [{ from: first.position, to: second.position, text: `${distanceAngstrom(first.position, second.position).toFixed(3)} Å` }] : [];
+    return first && second ? [{ from: first.position, to: second.position, text: textOf([first, second], 3) }] : [];
   }).concat((distancePairs ?? []).filter((item) => item.length === 4).flatMap((item) => {
     // A dihedral is drawn as its three arms, with the value on the middle one.
-    const [a, b, c, d] = item.map((id) => structure.sites.find((site) => site.id === id)?.position);
-    return a && b && c && d ? [{ from: a, to: b, text: "" }, { from: b, to: c, text: dihedralText(dihedralDegrees(a, b, c, d), 1) }, { from: c, to: d, text: "" }] : [];
-  })), [distancePairs, structure.sites]);
+    const [a, b, c, d] = item.map((id) => structure.sites.find((site) => site.id === id));
+    return a && b && c && d ? [{ from: a.position, to: b.position, text: "" }, { from: b.position, to: c.position, text: textOf([a, b, c, d], 1) }, { from: c.position, to: d.position, text: "" }] : [];
+  })), [distancePairs, structure.sites, textOf]);
   const angles = useMemo(() => (distancePairs ?? []).filter((item) => item.length === 3).flatMap((item) => {
-    const [from, vertex, to] = item.map((id) => structure.sites.find((site) => site.id === id)?.position);
-    return from && vertex && to ? [{ from, vertex, to, text: `${angleDegrees(from, vertex, to).toFixed(2)}°` }] : [];
-  }), [distancePairs, structure.sites]);
+    const [from, vertex, to] = item.map((id) => structure.sites.find((site) => site.id === id));
+    return from && vertex && to ? [{ from: from.position, vertex: vertex.position, to: to.position, text: textOf([from, vertex, to], 2) }] : [];
+  }), [distancePairs, structure.sites, textOf]);
   const [background, setBackground] = useState<"white" | "transparent">("white");
   const [longSide, setLongSide] = useState(EXPORT_SIZES[EXPORT_SIZES.length - 1]!);
   const [showPolyhedra, setShowPolyhedra] = useState(false);

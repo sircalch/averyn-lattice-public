@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { anglesCsv, coordinationShape, distancesCsv, MAX_ANGLES, MAX_REACH_ANGSTROM, neighbourAngles, neighbourFinder, type Neighbour } from "../core/coordination";
 import { isPartialSite } from "../core/occupancy";
 import type { StructureData } from "../core/structure";
+import { readUncertainties, withUncertainty } from "../core/uncertainties";
 
 interface Props {
   readonly structure: StructureData;
@@ -40,6 +41,8 @@ export function CoordinationPanel({ structure, selectedId, language }: Props) {
     // The shape of a site shared by several species, or partly empty, has no single value.
     return { neighbours: around, angles: between, shape: around.some((item) => isPartialSite(item.site)) ? undefined : coordinationShape(around, between) };
   }, [find, centre, index]);
+  const uncertainty = useMemo(() => readUncertainties(structure), [structure]);
+  const point = ({ site, position }: Neighbour) => ({ id: site.id, position });
   const periodic = Boolean(structure.cell && structure.pbc.some(Boolean));
   const base = structure.filename.replace(/\.[^.]+$/, "");
   const indices = () => everyAtom ? structure.sites.map((_, i) => i) : [index];
@@ -66,18 +69,19 @@ export function CoordinationPanel({ structure, selectedId, language }: Props) {
       </dl>
       {neighbours.length > 0 && <table className="coordination-table">
         <thead><tr><th>{es ? "Vecino" : "Neighbour"}</th><th>{es ? "Distancia (Å)" : "Distance (Å)"}</th></tr></thead>
-        <tbody>{neighbours.slice(0, LISTED).map((item, i) => <tr key={i}><td>{name(item)}</td><td>{decimal(item.distance, 3)}</td></tr>)}</tbody>
+        <tbody>{neighbours.slice(0, LISTED).map((item, i) => <tr key={i}><td>{name(item)}</td><td>{withUncertainty(item.distance, uncertainty?.([centre, point(item)]), 3)}</td></tr>)}</tbody>
       </table>}
+      {uncertainty && neighbours.length > 0 && <p className="muted-line">{es ? "Entre paréntesis, la incertidumbre estándar en las últimas cifras, calculada con las del CIF. No aparece si la fija la simetría o si un átomo se colocó por geometría." : "In brackets, the standard uncertainty in the last digits, calculated from those of the CIF. It is absent if symmetry fixes the value or an atom was placed by geometry."}</p>}
       {angles.length > 0 && <details className="export-details"><summary>{es ? `Ángulos (${angles.length})` : `Angles (${angles.length})`}</summary>
-        <table className="coordination-table"><tbody>{angles.slice(0, LISTED).map((item, i) => <tr key={i}><td>{name(item.first)} — {centre.label} — {name(item.last)}</td><td>{decimal(item.degrees, 2)}°</td></tr>)}</tbody></table>
+        <table className="coordination-table"><tbody>{angles.slice(0, LISTED).map((item, i) => <tr key={i}><td>{name(item.first)} — {centre.label} — {name(item.last)}</td><td>{withUncertainty(item.degrees, uncertainty?.([point(item.first), centre, point(item.last)]), 2)}°</td></tr>)}</tbody></table>
       </details>}
       {Math.max(neighbours.length, angles.length) > LISTED && <p className="muted-line">{es ? `Se muestran ${LISTED} filas; el CSV las tiene todas.` : `${LISTED} rows are shown; the CSV has them all.`}</p>}
       {neighbours.some((item) => isPartialSite(item.site)) && <p className="muted-line" role="alert">{es ? "Hay vecinos con ocupación parcial: se cuenta cada posición escrita en el archivo y no se calculan medias ni índices de forma." : "Some neighbours are partly occupied: every position written in the file is counted, and no mean or shape index is calculated."}</p>}
       {periodic && neighbours.some((item) => item.cell.some(Boolean)) && <p className="muted-line">{es ? "Los números entre paréntesis son la celda vecina del átomo." : "The numbers in brackets are the neighbouring cell of the atom."}</p>}
       <div className="coordination-export">
         <label><input type="checkbox" checked={everyAtom} onChange={(event) => setEveryAtom(event.target.checked)} />{es ? "Todos los átomos" : "Every atom"}</label>
-        <button type="button" className="text-button" onClick={() => save(distancesCsv(structure, indices(), reach), `${base}${suffix}-distances.csv`)}>{es ? "Distancias (CSV)" : "Distances (CSV)"}</button>
-        <button type="button" className="text-button" onClick={() => { const table = anglesCsv(structure, indices(), reach); setTooMany(!table); if (table) save(table, `${base}${suffix}-angles.csv`); }}>{es ? "Ángulos (CSV)" : "Angles (CSV)"}</button>
+        <button type="button" className="text-button" onClick={() => save(distancesCsv(structure, indices(), reach, uncertainty), `${base}${suffix}-distances.csv`)}>{es ? "Distancias (CSV)" : "Distances (CSV)"}</button>
+        <button type="button" className="text-button" onClick={() => { const table = anglesCsv(structure, indices(), reach, uncertainty); setTooMany(!table); if (table) save(table, `${base}${suffix}-angles.csv`); }}>{es ? "Ángulos (CSV)" : "Angles (CSV)"}</button>
       </div>
       {tooMany && <p className="coordinate-error" role="alert">{es ? `Son más de ${MAX_ANGLES} ángulos: usa una distancia menor o un solo átomo.` : `There are more than ${MAX_ANGLES} angles: use a shorter distance or one atom.`}</p>}
     </>}

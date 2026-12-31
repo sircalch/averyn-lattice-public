@@ -108,8 +108,18 @@ function dihedralFromVectors(a: Vec3, b: Vec3, c: Vec3): number {
   return Math.atan2(norm(b) * dot(a, right), dot(left, right)) * (180 / Math.PI);
 }
 
-/** Text of a dihedral; −180° and 180° are the same angle and are written as 180. */
-export function dihedralText(degrees: number, digits: number): string {
-  const text = degrees.toFixed(digits);
-  return `${Number(text) === -180 ? text.slice(1) : Number(text) === 0 ? (0).toFixed(digits) : text}°`;
+/** Positions of the atoms, each in the periodic image nearest to the one before. */
+export function nearestChain(points: readonly Vec3[], cell: Cell, pbc: readonly [boolean, boolean, boolean]): Vec3[] {
+  const chain = points.slice(0, 1);
+  for (const [i, point] of points.slice(1).entries()) {
+    const step = minimumImageDisplacement(points[i]!, point, cell, pbc);
+    chain.push(chain[i]!.map((value, axis) => value + step[axis]!) as unknown as Vec3);
+  }
+  return chain;
+}
+
+/** Distance (Å) of two points, angle (°) of three or dihedral (°) of four. */
+export function measurementOf(points: readonly Vec3[]): number {
+  const [a, b, c, d] = points as [Vec3, Vec3, Vec3?, Vec3?];
+  return d ? dihedralDegrees(a, b, c!, d) : c ? angleDegrees(a, b, c) : distanceAngstrom(a, b);
 }

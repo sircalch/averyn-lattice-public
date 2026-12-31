@@ -15,6 +15,7 @@ import {
   StructureInputError,
   type AtomResidueIdentity,
   type AtomicSite,
+  type Cell,
   type PolymerResidueIdentity,
   type StructureData,
   type Vec3,
@@ -327,7 +328,31 @@ export function parseCif(text: string, filename = "structure.cif", record?: numb
 }
 
 /** What only the views use, by the id of each site that `parseCif` gives for the same text and record. */
-interface SiteDetails { readonly displacements: Map<string, Displacement>; readonly disorder: Map<string, DisorderPart> }
+interface SiteDetails { readonly displacements: Map<string, Displacement>; readonly disorder: Map<string, DisorderPart>; precision?: ListedPrecision }
+
+/** Standard uncertainties written in a CIF, and the symmetry that ties the values they belong to. */
+export interface ListedPrecision {
+  readonly cell: Cell;
+  /** Å for a, b, c and degrees for α, β, γ; 0 if the file gives none. */
+  readonly cellSu: readonly number[];
+  readonly rotations: readonly SymmetryOperation["rotation"][];
+  readonly sites: ReadonlyMap<string, {
+    /** The listed atom, shared by all its images. */
+    readonly row: number;
+    readonly su: readonly (number | undefined)[];
+    /** Placed by geometry in the refinement: on its parent atom (riding), or as part of a rigid group. */
+    readonly placed?: "riding" | "group";
+    /** Rotation that gives this image from the listed atom. */
+    readonly rotation: SymmetryOperation["rotation"];
+    /** Rotations that leave the listed atom where it is. */
+    readonly siteRotations: readonly SymmetryOperation["rotation"][];
+  }>;
+}
+/** 0.0012 for "0.1234(12)", or nothing if the value has no uncertainty. */
+function listedUncertainty(text: string | undefined): number | undefined {
+  const parts = /^[+-]?\d*(?:\.(\d*))?\((\d+)\)$/.exec(text?.trim() ?? "");
+  return parts ? Number(parts[2]) / 10 ** (parts[1]?.length ?? 0) : undefined;
+}
 
 function siteDetails(text: string, record?: number): SiteDetails {
   ensureInputSize(text);
@@ -340,6 +365,7 @@ function siteDetails(text: string, record?: number): SiteDetails {
   return found;
 }
 export const cifDisplacements = (text: string, record?: number): Map<string, Displacement> => siteDetails(text, record).displacements;
+export const cifPrecision = (text: string, record?: number): ListedPrecision | undefined => siteDetails(text, record).precision;
 export const cifDisorder = (text: string, record?: number): Map<string, DisorderPart> => siteDetails(text, record).disorder;
 
 const TENSOR_ORDER = [[1, 1], [2, 2], [3, 3], [2, 3], [1, 3], [1, 2]] as const;
@@ -610,7 +636,9 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
 
   const disorderGroupIndex = columnIndex(atomLoop, "_atom_site_disorder_group");
   const disorderAssemblyIndex = columnIndex(atomLoop, "_atom_site_disorder_assembly");
+  const positionFlagsIndex = [columnIndex(atomLoop, "_atom_site_refinement_flags_posn"), columnIndex(atomLoop, "_atom_site_refinement_flags")].find((index) => index >= 0) ?? -1;
   const displacementOf = details && displacementReader(loops, atomLoop, cell);
+  const precise = new Map<string, NonNullable<ReturnType<ListedPrecision["sites"]["get"]>>>();
   const sites: AtomicSite[] = [];
   for (const [siteIndex, row] of atomRows.entries()) {
     const isValue = (value: string | undefined) => Boolean(value && value !== "." && value !== "?");
@@ -681,6 +709,11 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
         && (site.occupancy ?? 1) + (occupancy ?? 1) > 1.001 && periodicDistance(site.fractional!, fractional, cell) < mergeDistance);
       if (!alreadyPresent) generated.push(...equivalentPositions(fractional, operators, mergeDistance, cell));
     }
+    const su = coordinateIndices.map((index) => listedUncertainty(row[index]));
+    const flags = field(positionFlagsIndex) ?? "";
+    const placedAs = flags.includes("R") ? "riding" as const : flags.includes("G") ? "group" as const : undefined;
+    const siteRotations = details && cell && hasFractionalCoordinates
+      ? operators.filter((operation) => periodicDistance(operation(fractional), fractional, cell) < mergeDistance).map((operation) => operation.rotation) : [];
     if (!cell) {
       if (sites.length >= MAX_RENDER_SITES) throw new StructureInputError("Structures are limited to 5,000 sites in this version.");
       sites.push({
@@ -707,6 +740,7 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
         ...(Object.keys(residue).length ? { residue } : {}),
         ...(occupancy === undefined ? {} : { occupancy }),
       });
+      if (details && hasFractionalCoordinates && rotation) precise.set(`${siteIndex}:${imageIndex}`, { row: siteIndex, su, rotation, siteRotations, ...(placedAs ? { placed: placedAs } : {}) });
       if (displacementOf) {
         // Cartesian tensors can be used only if the atom is where the file puts it.
         const placed = sites[sites.length - 1]!.position;
@@ -718,6 +752,12 @@ function parseBlock(text: string, filename: string, blocks: readonly CifBlock[],
         if (group) details!.disorder.set(`${siteIndex}:${imageIndex}`, { assembly: isValue(assembly) ? assembly! : ".", group, listed: fractionalToCartesian(fractional, cell!) });
       }
     }
+  }
+
+  if (details && cell && [...precise.values()].some(({ su }) => su.some((value) => value))) {
+    const cellSu = ["_cell_length_a", "_cell_length_b", "_cell_length_c", "_cell_angle_alpha", "_cell_angle_beta", "_cell_angle_gamma"]
+      .map((tag) => listedUncertainty(scalars.get(tag) ?? scalars.get(tag.replace("_cell_", "_cell."))) ?? 0);
+    details.precision = { cell, cellSu, rotations: operators.map((operation) => operation.rotation), sites: precise };
   }
 
   const formula = scalars.get("_chemical_formula_sum") ?? scalars.get("_chemical_formula.sum") ?? "";

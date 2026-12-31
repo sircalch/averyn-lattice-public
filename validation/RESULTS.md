@@ -1,5 +1,27 @@
 # Validation results (2026-12-26)
 
+## Uncertainties of distances and angles (2026-12-31, not released)
+
+104 of the 200 COD crystals list distances calculated by their refinement program, almost always SHELXL, which uses the full covariance
+matrix. `compare_uncertainties.py` reads those tables with gemmi and compares them with the values of Lattice (`uncertainties.mjs`),
+which has only the uncertainties written in the CIF:
+
+| | Compared | Median ratio Lattice / published | 5 %–95 % | Equal within one last digit |
+|---|---:|---:|---:|---:|
+| Distances | 5,599 | 1.04 | 0.88–1.30 | 84.2 % |
+| Angles | 10,151 | 0.99 | 0.85–1.19 | 91.1 % |
+| Dihedrals | 6,194 | 1.00 | 0.83–1.23 | 89.5 % |
+
+- Compared are the values equal to the published one within 1.5 units of the last digit or twice its uncertainty, with an uncertainty in both.
+- Lattice gives no uncertainty where the program gave none (6,402 values, most with hydrogens placed by geometry). It also gives none for 142
+  that have one: atoms of rigid groups, angles of 180° and dihedrals of atoms almost on a line.
+- Coordinates are assumed to be correlated only as an equal error in every direction requires on oblique axes. Without that term the
+  distances agree less well (5 %–95 % of 0.89–1.47 instead of 0.89–1.33, for published uncertainties of 5 or more last digits).
+- The largest differences are distances fixed by restraints, where Lattice gives too much (up to 0.04 Å for O–H restrained to 0.0002 Å),
+  and some dihedrals about nearly straight chains, where it gives too little.
+
+Not covered: correlations between atoms, which a CIF does not list, and uncertainties of the coordination indices.
+
 ## One molecule of a crystal, and missing atoms (2026-12-30, version 0.14.0)
 
 `single_molecules.mjs` writes the ORCA input of every molecule of the 200 COD crystals, ordered first if they declare alternatives, and
@@ -102,7 +124,7 @@ With 200 COD crystals:
 - **Published distances**: the CIFs of 104 articles list 8,313 distances. Lattice gives 96.5 % within 0.002 Å and 99.94 %
   within 0.01 Å; the largest difference is 0.015 Å, for a C–H published as 1.02(5) Å.
 
-Not covered: uncertainties are not calculated.
+Uncertainties were added later (first section).
 
 ## Molecules, alternate positions and files with several structures (2026-12-30, version 0.12.0)
 

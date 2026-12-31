@@ -3,6 +3,7 @@ import { angleDegrees } from "./measurements";
 import { isMetal } from "./polyhedra";
 import { cartesianToFractional, fractionalToCartesian, type AtomicSite, type StructureData, type Vec3 } from "./structure";
 import { csvOf } from "./studyExport";
+import type { Uncertainty } from "./uncertainties";
 
 /** Closer than this, two sites are alternatives for one atom, not neighbours. */
 const MINIMUM_ANGSTROM = 0.4;
@@ -98,10 +99,12 @@ export function coordinationShape(neighbours: readonly Neighbour[], angles: read
   return base;
 }
 
+/** Empty when the file does not allow it: 0 means fixed by symmetry. */
+const suText = (su: number | undefined, digits: number) => su === undefined ? "" : su === 0 ? "0" : su.toFixed(digits);
 const cellText = (cell: Vec3) => cell.some(Boolean) ? cell.join(" ") : "";
 
 /** Distances around the chosen atoms. For several atoms, each distance is written once. */
-export function distancesCsv(structure: Geometry, indices: readonly number[], reach?: number): string {
+export function distancesCsv(structure: Geometry, indices: readonly number[], reach?: number, uncertainty?: Uncertainty): string {
   const find = neighbourFinder(structure, reach);
   const done = new Set<string>();
   const rows = indices.flatMap((index) => find(index).flatMap((item) => {
@@ -109,19 +112,19 @@ export function distancesCsv(structure: Geometry, indices: readonly number[], re
     if (done.has(back)) return [];
     done.add([index, item.index, ...item.cell].join());
     const centre = structure.sites[index]!;
-    return [{ atom_1: centre.label, element_1: centre.element, atom_2: item.site.label, element_2: item.site.element, cell_2: cellText(item.cell), distance_angstrom: item.distance.toFixed(4), occupancy_1: centre.occupancy ?? 1, occupancy_2: item.site.occupancy ?? 1 }];
+    return [{ atom_1: centre.label, element_1: centre.element, atom_2: item.site.label, element_2: item.site.element, cell_2: cellText(item.cell), distance_angstrom: item.distance.toFixed(4), ...(uncertainty ? { distance_su: suText(uncertainty([centre, { id: item.site.id, position: item.position }]), 5) } : {}), occupancy_1: centre.occupancy ?? 1, occupancy_2: item.site.occupancy ?? 1 }];
   }));
-  return csvOf(["atom_1", "element_1", "atom_2", "element_2", "cell_2", "distance_angstrom", "occupancy_1", "occupancy_2"], rows);
+  return csvOf(["atom_1", "element_1", "atom_2", "element_2", "cell_2", "distance_angstrom", ...(uncertainty ? ["distance_su"] : []), "occupancy_1", "occupancy_2"], rows);
 }
 
 /** Undefined when there are more than `MAX_ANGLES`, as with a long distance in a large structure. */
-export function anglesCsv(structure: Geometry, indices: readonly number[], reach?: number): string | undefined {
+export function anglesCsv(structure: Geometry, indices: readonly number[], reach?: number, uncertainty?: Uncertainty): string | undefined {
   const find = neighbourFinder(structure, reach);
   const shells = indices.map((index) => [index, find(index)] as const);
   if (shells.reduce((sum, [, { length }]) => sum + length * (length - 1) / 2, 0) > MAX_ANGLES) return undefined;
   const rows = shells.flatMap(([index, neighbours]) => {
     const centre = structure.sites[index]!;
-    return neighbourAngles(centre, neighbours).map(({ first, last, degrees }) => ({ atom_1: first.site.label, cell_1: cellText(first.cell), vertex: centre.label, atom_2: last.site.label, cell_2: cellText(last.cell), angle_degrees: degrees.toFixed(3) }));
+    return neighbourAngles(centre, neighbours).map(({ first, last, degrees }) => ({ atom_1: first.site.label, cell_1: cellText(first.cell), vertex: centre.label, atom_2: last.site.label, cell_2: cellText(last.cell), angle_degrees: degrees.toFixed(3), ...(uncertainty ? { angle_su: suText(uncertainty([{ id: first.site.id, position: first.position }, centre, { id: last.site.id, position: last.position }]), 4) } : {}) }));
   });
-  return csvOf(["atom_1", "cell_1", "vertex", "atom_2", "cell_2", "angle_degrees"], rows);
+  return csvOf(["atom_1", "cell_1", "vertex", "atom_2", "cell_2", "angle_degrees", ...(uncertainty ? ["angle_su"] : [])], rows);
 }

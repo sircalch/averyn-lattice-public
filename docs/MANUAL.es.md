@@ -155,6 +155,13 @@ En **Medir**, pulsa **Medir distancia** y elige dos átomos, **Medir ángulo** y
 
 Por defecto la medida es directa, entre las posiciones que se ven. **Usar imágenes periódicas** toma la distancia más corta a través de los bordes periódicos.
 
+**Incertidumbre.** Si el CIF da las incertidumbres de las coordenadas, la medida lleva la suya entre paréntesis, en las últimas cifras: 1.2049(16) Å es 1.2049 ± 0.0016 Å. También sale en las anotaciones de la imagen.
+
+![Distancia y ángulo con su incertidumbre](images/es/19-uncertainty.png)
+
+- Se calcula con las incertidumbres de los átomos y de la celda, y tiene en cuenta la simetría. El CIF no da las correlaciones entre átomos, así que puede diferir algo de la que calculó el programa de refinamiento. Si el CIF trae su propia tabla de distancias, publica esa.
+- No aparece si la simetría fija el valor, si un átomo se colocó por geometría (la mayoría de los hidrógenos), si tres átomos están casi en línea al medir un diedro, o si editaste la estructura.
+
 **Entorno del átomo** muestra los vecinos del átomo seleccionado, también los de las celdas vecinas:
 
 ![Entorno de un átomo de zinc](images/es/14-environment.png)
@@ -163,7 +170,7 @@ Por defecto la medida es directa, entre las posiciones que se ven. **Usar imáge
 - **Distorsión de distancias**: media de |l − l̄| / l̄. Es 0 si todas son iguales.
 - **τ₄**, con cuatro vecinos: 1 es un tetraedro y 0 un plano cuadrado. **τ₅**, con cinco: 1 es una bipirámide trigonal y 0 una pirámide cuadrada.
 - **Varianza angular**, en un octaedro: desviación de sus 12 ángulos respecto a 90°.
-- **Distancias (CSV)** y **Ángulos (CSV)** guardan las tablas para Excel u otro programa; con **Todos los átomos**, las de la estructura completa. No incluyen las incertidumbres del CIF.
+- **Distancias (CSV)** y **Ángulos (CSV)** guardan las tablas para Excel u otro programa; con **Todos los átomos**, las de la estructura completa. Si el CIF tiene incertidumbres, una columna las da: vacía si no se puede calcular y 0 si la simetría fija el valor.
 
 ## 6. Editar
 
