@@ -1,6 +1,6 @@
 # Validation results (2026-12-26)
 
-## Planes through atoms (2027-01-01, not released)
+## Planes through atoms (2027-01-01, version 0.16.0)
 
 `mean_planes.mjs` fits planes to rings and to groups of 3 to 10 atoms chosen at random in the 200 COD crystals, and `compare_mean_planes.py`
 repeats them with NumPy (singular values) and SciPy. All 1,159 agree:
@@ -12,7 +12,7 @@ repeats them with NumPy (singular values) and SciPy. All 1,159 agree:
 
 The comparison showed 8 groups, as symmetric as a tetrahedron, without a single best plane. They are now refused.
 
-## Voids (2026-12-31, not released)
+## Voids (2026-12-31, version 0.16.0)
 
 `voids.mjs` finds the voids of the 200 COD crystals with a probe of 1.2 Å, and `compare_voids.py` repeats them by another method with SciPy 1.18.1
 and the same radii, taken from ASE: 200,000 random points per cell, points on the spheres and circles of contact, constrained optimisation for the
@@ -29,7 +29,7 @@ probe touches three atoms are now used.
 
 Not compared with PLATON, Mercury or Zeo++, which use other radii by default.
 
-## Lattice planes (2026-12-31, not released)
+## Lattice planes (2026-12-31, version 0.16.0)
 
 `lattice_planes.mjs` takes 20 planes in each of the 200 COD crystals, with indices up to 16, and `compare_lattice_planes.py` repeats them from
 the CIF files with gemmi 0.7.5 and SciPy 1.18.1. All 4,000 agree:
@@ -38,7 +38,7 @@ the CIF files with gemmi 0.7.5 and SciPy 1.18.1. All 4,000 agree:
 - **Sections of the cell**: the same 22,019 polygons, with the same area and perimeter within 10⁻¹¹.
 - **Edge-on view**: the direction is always a translation of the lattice that lies on the plane.
 
-## Contacts between rings (2026-12-31, not released)
+## Contacts between rings (2026-12-31, version 0.16.0)
 
 `ring_contacts.mjs` finds the flat rings of the 200 COD crystals, the stacked ones and the X–H···π contacts. `compare_ring_contacts.py`
 finds them again from the CIF files, with its own bonds (SciPy), rings (RDKit 2026.03.5) and planes (NumPy):
