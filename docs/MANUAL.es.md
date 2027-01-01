@@ -202,6 +202,18 @@ Por defecto la medida es directa, entre las posiciones que se ven. **Usar imáge
 - **De frente** y **De canto** giran la vista. **Solo por** (átomo) deja un único plano, el que pasa por el átomo seleccionado; **Todos** vuelve a la familia.
 - Los índices son los de la celda actual: si creas una supercelda, los planos se quitan. Los que solo tocan una arista o una esquina de la celda no se dibujan.
 
+**Huecos** busca el espacio libre de un cristal: hace rodar una esfera (la sonda) entre los átomos.
+
+![Canales de un cristal (COD 7049458) a lo largo de c](images/es/24-voids.png)
+
+- Escribe el radio de la sonda y pulsa **Calcular**. 1.2 Å es lo usual en cristalografía; para un gas concreto, usa el suyo.
+- Se da el volumen que la sonda llena por celda, en Å³ y en tanto por ciento, y cada hueco por separado: cavidad cerrada, canal (con su dirección), capa o red en las tres direcciones. Los huecos iguales van juntos, con «× 2», por ejemplo.
+- **Esfera** es el diámetro de la mayor que cabe en ese hueco. Debajo están la mayor que cabe en todo el cristal y la mayor que puede atravesarlo sin fin.
+- **Calcular sin** deja fuera las moléculas sueltas que marques, como el disolvente, y así mide el sitio que ocupan. Solo afecta a este cálculo.
+- Los átomos son esferas con el radio de van der Waals de Alvarez (2013). Otros programas usan otros radios, sobre todo en los metales, y dan otros volúmenes: compara solo resultados con los mismos radios.
+- Donde dos huecos se solapan sin que la sonda pueda pasar, cada punto cuenta para el más cercano. Por eso puede haber huecos con menos volumen que la propia sonda.
+- Los átomos con ocupación parcial cuentan como enteros. Si faltan los hidrógenos, los huecos salen mayores. Al cambiar la estructura hay que volver a calcular.
+
 **Herramientas → Comparar moléculas** superpone otra molécula sobre la del átomo seleccionado: por ejemplo, la optimizada sobre la del cristal.
 
 ![Molécula de un cristal y la misma optimizada](images/es/21-compare-molecules.png)

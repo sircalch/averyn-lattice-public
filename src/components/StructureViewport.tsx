@@ -21,6 +21,7 @@ import type { AtomicSite, StructureData, Vec3 } from "../core/structure";
 import { sharedPositionGroups } from "../core/occupancy";
 import { wholeMolecules } from "../core/molecules";
 import { principalAxes, probabilityScale, readDisplacements } from "../core/displacements";
+import type { Voids } from "../core/voids";
 import { suggestedIsovalue, type VolumetricGrid } from "../core/volumetric";
 import type { VibrationView } from "./VibrationPanel";
 import { SurfaceOptions, type SurfaceSettings } from "./SurfaceOptions";
@@ -39,6 +40,8 @@ interface Props {
   readonly hydrogenBondChoice?: HydrogenBondChoice;
   readonly onHydrogenBondChoice?: (choice: HydrogenBondChoice) => void;
   readonly planes?: readonly LatticePlane[];
+  /** Free space of the crystal, drawn in place of the surface of a grid. */
+  readonly voids?: Pick<Voids, "grid" | "level"> | undefined;
   /** Direction to look along, asked for from another panel. A new object turns the view. */
   readonly look?: { readonly direction: Vec3 } | undefined;
   readonly ringsShown?: boolean;
@@ -59,6 +62,8 @@ const MAX_ZOOM = 10;
 /** Above this size the bond search is left for the user to start. */
 const AUTO_BOND_SITES = 2000;
 
+const VOID_COLOR = "#e3b23c";
+
 const FIRST_SURFACE: SurfaceSettings = { shown: true, grid: 0, isovalue: "", opacity: 0.6, negative: true, positiveColor: "#e8c21a", negativeColor: "#22a7c4" };
 
 const labels = {
@@ -78,7 +83,7 @@ function readSavedView(): SavedView | undefined {
   }
 }
 
-export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, planes, look, ringsShown = false, onRingsShown, optionsSlot, grids, vibration, overlay }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, planes, voids, look, ringsShown = false, onRingsShown, optionsSlot, grids, vibration, overlay }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
@@ -280,6 +285,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const contacts = useMemo(() => bondLines || linesOfRings ? [...(bondLines ?? []), ...(linesOfRings ?? [])] : undefined, [bondLines, linesOfRings]);
   const planeCell = drawn.cell;
   const drawnPlanes = useMemo(() => planes?.length && planeCell ? planes.map((plane, index) => ({ color: PLANE_COLORS[index]!, polygons: planePolygons(planeCell, plane) })) : undefined, [planes, planeCell]);
+  const drawnVoids = planeCell ? voids : undefined;
   const compoundBonds = useMemo(() => allBonds && withoutMetalContacts(allBonds), [allBonds]);
   const bonds = metalContacts ? allBonds : compoundBonds;
   const hasMetalContacts = (allBonds?.length ?? 0) > (compoundBonds?.length ?? 0);
@@ -399,6 +405,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
       : es ? `${linesOfRings.length} contactos entre anillos dibujados, donde se ven todos sus átomos. La tabla está en Medir.${linesOfRings.length || arranged === "one" || !fullStructure.cell ? "" : " Para verlos, elige Mostrar: Una molécula."}`
         : `${linesOfRings.length} ring contacts drawn, where all their atoms are visible. The table is in Measure.${linesOfRings.length || arranged === "one" || !fullStructure.cell ? "" : " To see them, choose Show: One molecule."}`}</p> : null}
     {planes?.length && instanced && !drawnPlanes ? <p className="option-note" role="status">{es ? "Los planos (hkl) se ven cuando se muestra la celda." : "The (hkl) planes appear when the cell is shown."}</p> : null}
+    {voids && instanced && !drawnVoids ? <p className="option-note" role="status">{es ? "Los huecos se ven cuando se muestra la celda." : "The voids appear when the cell is shown."}</p> : null}
     {hiddenCount ? <p className="option-note" role="status">{es
       ? `${hiddenCount} ${hiddenElements.length || shownParts ? "átomos" : "hidrógenos"} ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
       : `${hiddenCount} ${hiddenElements.length || shownParts ? "atoms" : "hydrogens"} hidden in the view and image only. Measurements and exports keep them.`}</p> : null}
@@ -474,14 +481,14 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           onUnavailable={disableInstancedRenderer}
           onZoom={zoomBy}
           depthCue={depthCue}
-          surfaceGrid={surfaceGrid}
+          surfaceGrid={drawnVoids ? drawnVoids.grid : surfaceGrid}
           motion={motion}
           motionPlaying={vibration?.playing ?? false}
           motionArrows={vibration?.arrows ?? false}
-          isovalue={isovalue}
-          negativeSurface={surface.negative}
-          surfaceColors={surface.positiveColor + surface.negativeColor}
-          surfaceOpacity={surface.opacity}
+          isovalue={drawnVoids ? drawnVoids.level : isovalue}
+          negativeSurface={!drawnVoids && surface.negative}
+          surfaceColors={drawnVoids ? VOID_COLOR : surface.positiveColor + surface.negativeColor}
+          surfaceOpacity={drawnVoids ? 0.55 : surface.opacity}
         />
         </Suspense>
       ) : <svg

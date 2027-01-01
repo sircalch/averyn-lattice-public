@@ -202,6 +202,18 @@ By default the measurement is direct, between the positions shown. **Use periodi
 - **Face on** and **Edge-on** turn the view. **Only through** (atom) leaves a single plane, the one through the selected atom; **All** returns to the family.
 - The indices are those of the current cell: if you make a supercell, the planes are removed. Those that only touch an edge or a corner of the cell are not drawn.
 
+**Voids** finds the free space of a crystal by rolling a sphere (the probe) between the atoms.
+
+![Channels of a crystal (COD 7049458) along c](images/en/24-voids.png)
+
+- Type the probe radius and press **Calculate**. 1.2 Å is usual in crystallography; for a given gas, use its own.
+- You get the volume that the probe fills per cell, in Å³ and per cent, and each void on its own: closed cavity, channel (with its direction), layer or network in the three directions. Equal voids are listed together, as in “× 2”.
+- **Sphere** is the diameter of the largest one that fits in that void. Below are the largest that fits anywhere in the crystal and the largest that can go through it without end.
+- **Calculate without** leaves out the loose molecules you check, such as the solvent, and so measures the room they take. It affects this calculation only.
+- Atoms are spheres with the van der Waals radius of Alvarez (2013). Other programs use other radii, above all for metals, and give other volumes: compare only results with the same radii.
+- Where two voids overlap but the probe cannot pass, each point counts for the nearest. That is why a void may have less volume than the probe itself.
+- Partly occupied atoms count as whole ones. If the hydrogens are missing, the voids come out larger. After any change of the structure, calculate again.
+
 **Tools → Compare molecules** superposes another molecule on that of the selected atom: for example, the optimised one on that of the crystal.
 
 ![Molecule of a crystal and the same one optimised](images/en/21-compare-molecules.png)

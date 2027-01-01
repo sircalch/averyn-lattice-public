@@ -643,5 +643,12 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .plane-list .swatch { display: inline-block; margin-right: 6px; vertical-align: -1px; }
 .plane-actions { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .plane-actions .text-button { min-height: 22px; padding: 0; }
+.void-total { margin: 0 14px 6px; font-size: 13px; }
+.void-without { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 14px 8px; padding: 0; border: 0; font-size: 12px; }
+.void-without legend { padding: 0; color: var(--muted); }
+.void-without label { display: inline-flex; align-items: center; gap: 5px; }
+.void-spheres { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; margin: 0 14px 8px; font-size: 12px; }
+.void-spheres dt { color: var(--muted); }
+.void-spheres dd { margin: 0; font-variant-numeric: tabular-nums; }
 .coordination-export { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 14px 12px; font-size: 12px; }
 .coordination-export label { display: inline-flex; align-items: center; gap: 5px; }

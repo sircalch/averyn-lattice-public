@@ -1,5 +1,22 @@
 # Validation results (2026-12-26)
 
+## Voids (2026-12-31, not released)
+
+`voids.mjs` finds the voids of the 200 COD crystals with a probe of 1.2 Å, and `compare_voids.py` repeats them by another method with SciPy 1.18.1
+and the same radii, taken from ASE: 200,000 random points per cell, points on the spheres and circles of contact, constrained optimisation for the
+largest sphere, and labelled grids for the channels. 60 crystals have voids.
+
+- **Volume filled by the probe**: mean difference −0.005 % of the cell, largest 0.23 %. The random points alone have an uncertainty of about 0.1 %.
+- **Directions in which the voids run** (cavity, channel, layer or network): the same in all 200.
+- **Largest sphere that fits**: radius equal within 0.001 Å in 192. In the other 8 the difference is at most 0.007 Å, and either method may find the larger one.
+- **Largest sphere that goes through**: its radius was compared with that of a grid of about 0.1 Å, which only brackets it. 198 lie within the bracket,
+  up to 0.13 Å wide; the other two are 0.010 and 0.013 Å below it. It is shown with one decimal for this reason.
+
+The first version lost up to 12 % of the volume of small voids, because a grid is coarse for them. This comparison showed it. The exact points where the
+probe touches three atoms are now used.
+
+Not compared with PLATON, Mercury or Zeo++, which use other radii by default.
+
 ## Lattice planes (2026-12-31, not released)
 
 `lattice_planes.mjs` takes 20 planes in each of the 200 COD crystals, with indices up to 16, and `compare_lattice_planes.py` repeats them from

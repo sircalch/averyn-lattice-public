@@ -37,9 +37,11 @@ import type { MoleculeOverlay } from "./components/MoleculePanel";
 import { PlanePanel } from "./components/PlanePanel";
 import { MAX_PLANES, type LatticePlane } from "./core/latticePlanes";
 import { RingPanel } from "./components/RingPanel";
+import { VoidPanel } from "./components/VoidPanel";
 import { HydrogenBondPanel, type HydrogenBondChoice } from "./components/HydrogenBondPanel";
 import { RecordSelector } from "./components/RecordSelector";
 import { EnergyPlot } from "./components/EnergyPlot";
+import type { Voids } from "./core/voids";
 import { isVolumetricFilename, MAX_GRID_FILE_BYTES, parseVolumetric, type VolumetricFile } from "./core/volumetric";
 import { overlappingAtoms } from "./core/bonds";
 import { writePoscar } from "./core/poscarWriter";
@@ -367,6 +369,10 @@ export default function App() {
   const cellKey = structure?.cell ? `${structure.filename} ${structure.cell.vectors.join()}` : "";
   const planes = cellKey && chosenPlanes.cell === cellKey ? chosenPlanes.planes : NO_PLANES;
   const setPlanes = (next: readonly LatticePlane[]) => setChosenPlanes({ cell: cellKey, planes: next });
+  // Any change of the atoms changes the voids.
+  const [foundVoids, setFoundVoids] = useState<{ of: StructureData; voids: Voids }>();
+  const [voidsShown, setVoidsShown] = useState(true);
+  const voids = structure && foundVoids?.of === structure ? foundVoids.voids : undefined;
   const [hydrogenBondChoice, setHydrogenBondChoice] = useState<HydrogenBondChoice>({ shown: false, weak: false });
   const uncertainty = useMemo(() => structure && readUncertainties(structure), [structure]);
   let measurementError: string | undefined;
@@ -1101,7 +1107,7 @@ export default function App() {
                 {overlaps.length ? <p className="overlap-warning" role="alert"><strong>{es
                 ? `Hay ${overlaps.length === 1 ? "un par" : `${overlaps.length} pares`} de átomos encimados (a menos de 0.5 Å).`
                 : `${overlaps.length === 1 ? "One pair" : `${overlaps.length} pairs`} of atoms overlap (closer than 0.5 Å).`}</strong> {overlaps.slice(0, 3).map(({ first, second, distance }) => `${first.label}–${second.label}: ${distance.toFixed(3)} Å`).join("; ")}{overlaps.length > 3 ? "…" : ""} {es ? "Revísalos antes de calcular." : "Check them before any calculation."}</p> : null}
-              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} hydrogenBondChoice={hydrogenBondChoice} onHydrogenBondChoice={setHydrogenBondChoice} planes={planes} look={look} ringsShown={ringsShown} onRingsShown={setRingsShown} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} overlay={overlay} />
+              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} hydrogenBondChoice={hydrogenBondChoice} onHydrogenBondChoice={setHydrogenBondChoice} planes={planes} voids={voidsShown && voids?.regions.length ? voids : undefined} look={look} ringsShown={ringsShown} onRingsShown={setRingsShown} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} overlay={overlay} />
               {vibrations && vibrationsOpen ? <Suspense fallback={null}><VibrationPanel key={structure.sourceText.length + structure.filename} vibrations={vibrations} structure={structure} drawable={vibrationsDrawable} language={language} onView={setVibrationView} onShowGeometry={vibrationFrame === undefined ? undefined : () => showFrame(vibrationFrame)} onClose={() => setVibrationsOpen(false)} /></Suspense> : null}
               {structure.metadata.qcProgram && structure.metadata.xyzFrameCount && !(vibrations && vibrationsOpen) ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
               {comparing ? <Suspense fallback={null}><MoleculePanel key={structure.filename + structure.sourceText.length} structure={structure} selectedId={selectedId} language={language} onView={setOverlay} onClose={() => setComparing(false)} /></Suspense> : null}
@@ -1194,6 +1200,7 @@ export default function App() {
               {toolTab === "measure" && <HydrogenBondPanel structure={structure} language={language} choice={hydrogenBondChoice} onChoice={setHydrogenBondChoice} onSelect={selectSite} />}
               {toolTab === "measure" && <RingPanel structure={structure} language={language} shown={ringsShown} onShown={setRingsShown} onSelect={selectSite} />}
               {toolTab === "measure" && hasCell(structure) && <PlanePanel structure={structure} selectedId={selectedId} language={language} planes={planes} onPlanes={setPlanes} onLook={(direction) => setLook({ direction })} />}
+              {toolTab === "measure" && hasCell(structure) && structure.pbc.every(Boolean) && <VoidPanel structure={structure} language={language} voids={voids} onVoids={(next) => { setFoundVoids(next && { of: structure, voids: next }); setVoidsShown(true); }} shown={voidsShown} onShown={setVoidsShown} />}
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-export" aria-labelledby="tool-tab-export" hidden={toolTab !== "export"}>
               {structure.sites.some(isPartialSite) && <p className="muted-line" role="alert"><strong>{language === "es"
