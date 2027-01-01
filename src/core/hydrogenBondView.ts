@@ -1,25 +1,26 @@
 import type { HydrogenBond } from "./hydrogenBonds";
 import type { WholeMolecules } from "./molecules";
 import type { AtomicSite, Vec3 } from "./structure";
+import type { MeasuredPoint } from "./uncertainties";
 
 const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const SAME_PLACE_ANGSTROM = 0.05;
 const close = (a: Vec3, b: Vec3) => Math.hypot(...minus(a, b)) < SAME_PLACE_ANGSTROM;
 
-/** Copies of the molecules joined by hydrogen bonds to `molecule`, each where the hydrogen bond needs it. A display aid. */
-export function joinedMolecules(molecule: number, molecules: WholeMolecules, bonds: readonly HydrogenBond[]): { readonly site: AtomicSite; readonly original: string }[] {
+/** Copies of the molecules in contact with `molecule`, each where the contact needs it. Each contact is given by one atom of either side. A display aid. */
+export function joinedMolecules(molecule: number, molecules: WholeMolecules, contacts: readonly (readonly [MeasuredPoint, MeasuredPoint])[]): { readonly site: AtomicSite; readonly original: string }[] {
   const place = new Map(molecules.sites.map((site) => [site.id, site.position]));
   const copies: { of: number; shift: Vec3 }[] = [{ of: molecule, shift: [0, 0, 0] }];
-  const bring = (own: { id: string; position: Vec3 }, other: { id: string; position: Vec3 }) => {
+  const bring = (own: MeasuredPoint, other: MeasuredPoint) => {
     const partner = molecules.moleculeOf.get(other.id)!;
     if (molecules.moleculeOf.get(own.id) !== molecule || molecules.endless.has(partner)) return;
     const shift = minus(plus(place.get(own.id)!, minus(other.position, own.position)), place.get(other.id)!);
     if (!copies.some((copy) => copy.of === partner && close(copy.shift, shift))) copies.push({ of: partner, shift });
   };
-  for (const { points: [, hydrogen, acceptor] } of bonds) {
-    bring(hydrogen, acceptor);
-    bring(acceptor, hydrogen);
+  for (const [first, second] of contacts) {
+    bring(first, second);
+    bring(second, first);
   }
   return copies.slice(1).flatMap(({ of, shift }, index) => molecules.sites.filter((site) => molecules.moleculeOf.get(site.id) === of)
     .map((site) => ({ site: { ...site, id: `${site.id}~h${index + 1}`, position: plus(site.position, shift) }, original: site.id })));

@@ -1,7 +1,7 @@
 import { VAN_DER_WAALS } from "./atomRadii";
 import { forEachPair, type Bond } from "./bonds";
-import { cifPrecision, type ListedPrecision } from "./cif";
 import { cannotBond, possibleBonds, readDisorder } from "./disorder";
+import { composed, fileLabel, inverted, listedAtoms, operationText, toListed } from "./listedCrystal";
 import { angleDegrees } from "./measurements";
 import { cartesianToFractional, type AtomicSite, type StructureData, type Vec3 } from "./structure";
 import { csvOf } from "./studyExport";
@@ -96,26 +96,6 @@ export function hydrogenBonds(structure: StructureData, weak = false): HydrogenB
   return found.sort((a, b) => order.get(a.hydrogen.id)! - order.get(b.hydrogen.id)! || a.hydrogenAcceptor - b.hydrogenAcceptor);
 }
 
-/** The atoms of a CIF as listed, while the structure still has them all where the file puts them. */
-function listedAtoms(structure: StructureData): ListedPrecision | undefined {
-  const operations = structure.operations ?? [];
-  if (structure.format !== "cif" || operations.length > 1 || (operations[0] && operations[0].type !== "keep-main-alternative")) return undefined;
-  try {
-    const listed = cifPrecision(structure.sourceText, structure.metadata.record ? Number(structure.metadata.record) - 1 : undefined);
-    return listed && structure.sites.every((site) => listed.sites.has(site.id)) ? listed : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function translationText(value: number): string {
-  const twelfths = Math.round(value * 12);
-  if (!twelfths) return "";
-  const whole = [1, 2, 3, 4, 6, 12].find((denominator) => twelfths % (12 / denominator) === 0)!;
-  const amount = Math.abs(twelfths) * whole / 12;
-  return `${twelfths > 0 ? "+" : "-"}${amount}${whole > 1 ? `/${whole}` : ""}`;
-}
-
 export interface HydrogenBondRow extends HydrogenBond {
   readonly labels: readonly [string, string, string];
   /** Operation that takes the listed acceptor to the one joined to the listed donor; empty for the listed one itself. */
@@ -131,32 +111,17 @@ export function hydrogenBondTable(structure: StructureData, bonds: readonly Hydr
   if (!listed) {
     return { independent: false, rows: bonds.map((bond) => ({ ...bond, labels: [bond.donor.label, bond.hydrogen.label, bond.acceptor.label], symmetry: "" })) };
   }
-  const fileLabel = (site: AtomicSite) => site.label.replace(/@\d+$/, "");
   const rows = bonds.filter((bond) => bond.hydrogen.id.endsWith(":0")).map((bond) => {
     const own = listed.sites.get(bond.hydrogen.id)!;
     const other = listed.sites.get(bond.acceptor.id)!;
     // Undo the operation that placed this hydrogen, so that the donor is the one of the file.
-    const hydrogen = cartesianToFractional(bond.points[1].position, listed.cell);
-    const acceptor = cartesianToFractional(bond.points[2].position, listed.cell);
-    const inverse = inverseRotation(own.rotation);
-    const turn = inverse.map((row) => [0, 1, 2].map((j) => row.reduce((sum, value, k) => sum + value * other.rotation[k]![j]!, 0)));
-    const difference = acceptor.map((value, i) => value - hydrogen[i]!);
-    const translation = turn.map((row, i) => own.listed[i]! + inverse[i]!.reduce((sum, value, k) => sum + value * difference[k]!, 0) - row.reduce((sum, value, k) => sum + value * other.listed[k]!, 0));
-    const text = turn.map((row, i) => {
-      const terms = row.map((value, k) => Math.abs(value) < 0.01 ? "" : `${value < 0 ? "-" : "+"}${"xyz"[k]}`).join("");
-      return `${terms.replace(/^\+/, "")}${translationText(translation[i]!)}`;
-    }).join(",");
-    return { ...bond, labels: [fileLabel(bond.donor), fileLabel(bond.hydrogen), fileLabel(bond.acceptor)] as const, symmetry: text === "x,y,z" ? "" : text };
+    const symmetry = operationText(composed(
+      toListed(own, cartesianToFractional(bond.points[1].position, listed.cell)),
+      inverted(toListed(other, cartesianToFractional(bond.points[2].position, listed.cell))),
+    ));
+    return { ...bond, labels: [fileLabel(bond.donor), fileLabel(bond.hydrogen), fileLabel(bond.acceptor)] as const, symmetry };
   });
   return { rows, independent: true };
-}
-
-function inverseRotation(rotation: ListedPrecision["rotations"][number]): number[][] {
-  const [a, b, c] = rotation as readonly [Vec3, Vec3, Vec3];
-  const cross = (u: Vec3, v: Vec3): Vec3 => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-  const columns = [cross(b, c), cross(c, a), cross(a, b)];
-  const determinant = a[0] * columns[0]![0] + a[1] * columns[0]![1] + a[2] * columns[0]![2];
-  return [0, 1, 2].map((i) => columns.map((column) => column[i]! / determinant));
 }
 
 /** D–H, H···A, D···A (Å) and D–H···A (degrees), as text with their uncertainties. */

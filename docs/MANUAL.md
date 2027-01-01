@@ -182,6 +182,17 @@ By default the measurement is direct, between the positions shown. **Use periodi
 - In a crystal as it is in its CIF, each hydrogen of the file appears once, with the symmetry operation of the acceptor. In any other structure all of them appear.
 - The file must have hydrogens, and the criterion is geometric: it says nothing about the energy. Click a row to select its hydrogen.
 
+**Ring contacts** looks for stacked rings (π···π) and X–H groups that point at a ring (X–H···π).
+
+![Molecules stacked through their rings](images/en/22-ring-contacts.png)
+
+- **Cg** is the centre of a flat ring of 5 or 6 atoms. The atoms of each one are given below the tables. Aromatic and other unsaturated rings are included; no atom of the ring may have more than three neighbours, metals aside.
+- **Stacked**: distance between centres (up to 4.5 Å), distance from the centre of the second to the plane of the first, lateral offset and angle between planes (up to 20°). The line of centres is within 45° of the perpendicular. The CSV gives the separation and the offset seen from both rings.
+- **X–H···π**, with X = C, N or O: H···Cg up to 3 Å, within 30° of the perpendicular, and an angle at the hydrogen of 110° or more.
+- Click a row to select its atom and tick **Draw**. With **Show: One molecule** the neighbouring molecules appear.
+- In a crystal as it is in its CIF, each contact appears once, with the symmetry operation of its second ring and the uncertainties that the file allows.
+- Two rings bonded to the same metal, as in ferrocene, are not counted, nor are contacts between different alternatives of a disordered crystal. The criterion is geometric: it says nothing about the energy.
+
 **Tools → Compare molecules** superposes another molecule on that of the selected atom: for example, the optimised one on that of the crystal.
 
 ![Molecule of a crystal and the same one optimised](images/en/21-compare-molecules.png)

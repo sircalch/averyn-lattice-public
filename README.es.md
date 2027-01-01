@@ -32,6 +32,7 @@ Sigue la [guía de inicio](docs/GUIA.md). Todo lo demás está en el [manual](do
 - Mide distancias, ángulos y diedros, y describe el entorno de cada átomo: número de coordinación, τ₄, τ₅, distorsión y tablas en CSV. En cristales, con las incertidumbres del CIF.
 - Superpone dos moléculas, como la de un cristal y la optimizada: RMSD y diferencias de distancias, ángulos y diedros.
 - Encuentra los puentes de hidrógeno, los dibuja y escribe su tabla.
+- Encuentra anillos apilados y contactos X–H···π, con sus distancias, desplazamientos y ángulos.
 - Dibuja elipsoides térmicos con la probabilidad que elijas, y moléculas enteras aunque la celda las corte. En cristales desordenados puede dejar solo la posición principal, también como estructura ordenada para calcular.
 - Prepara archivos de entrada para ORCA, Gaussian, Quantum ESPRESSO y VASP.
 - Averigua el grupo espacial de un cristal y exporta el CIF con su simetría o su celda primitiva.

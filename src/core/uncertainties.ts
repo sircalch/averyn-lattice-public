@@ -4,8 +4,11 @@ import { cartesianToFractional, cellFromParameters, type StructureData, type Vec
 
 /** An atom of a measurement, at the position of the periodic image that is measured. */
 export interface MeasuredPoint { readonly id: string; readonly position: Vec3 }
-/** Standard uncertainty (Å or degrees) of a distance, angle or dihedral. Zero if symmetry fixes it; undefined if the file does not allow it. */
-export type Uncertainty = (points: readonly MeasuredPoint[]) => number | undefined;
+/**
+ * Standard uncertainty (Å or degrees) of a distance, angle or dihedral. Zero if symmetry fixes it; undefined if the file does not allow it.
+ * With `value`, that of any other quantity calculated from the positions, such as the distance between two centroids.
+ */
+export type Uncertainty = (points: readonly MeasuredPoint[], value?: (positions: readonly Vec3[]) => number) => number | undefined;
 
 const RADIAN = Math.PI / 180;
 const dot = (a: readonly number[], b: readonly number[]) => a.reduce((sum, value, i) => sum + value * b[i]!, 0);
@@ -111,11 +114,15 @@ function gradients(points: readonly Vec3[]): Vec3[] | undefined {
     const [ga, gb] = [arm(ua, ub, Math.hypot(...a)), arm(ub, ua, Math.hypot(...b))];
     return [ga, ga.map((value, i) => -value - gb[i]!) as unknown as Vec3, gb];
   }
+  return numericGradients(points, (moved) => dihedralDegrees(...moved as [Vec3, Vec3, Vec3, Vec3]), 360);
+}
+
+function numericGradients(points: readonly Vec3[], value: (positions: readonly Vec3[]) => number, period?: number): Vec3[] {
   const step = 1e-5;
   return points.map((_, k) => [0, 1, 2].map((axis) => {
-    const moved = (by: number) => dihedralDegrees(...points.map((point, i) => i === k ? point.map((value, j) => j === axis ? value + by : value) : point) as unknown as [Vec3, Vec3, Vec3, Vec3]);
+    const moved = (by: number) => value(points.map((point, i) => i === k ? point.map((own, j) => j === axis ? own + by : own) as unknown as Vec3 : point));
     const change = moved(step) - moved(-step);
-    return (change - 360 * Math.round(change / 360)) / (2 * step);
+    return (period ? change - period * Math.round(change / period) : change) / (2 * step);
   }) as unknown as Vec3);
 }
 
@@ -158,19 +165,20 @@ function calculator(structure: StructureData): Uncertainty | undefined {
     return more.map((vector, i) => vector.map((value, axis) => (value - less[i]![axis]!) / (2 * step)));
   });
   const blocks = new Map<number, Block | undefined>();
-  const uncertainty: Uncertainty = (points) => {
+  const uncertainty: Uncertainty = (points, value) => {
     const parts = points.map(({ id }) => sites.get(id));
-    if (points.length < 2 || points.length > 4 || parts.some((part) => !part || part.placed === "riding")) return undefined;
+    if (points.length < 2 || (!value && points.length > 4) || parts.some((part) => !part || part.placed === "riding")) return undefined;
     // Within a rigid group the distances and angles were imposed, not measured.
     if (new Set(parts.filter((part) => part!.placed === "group").map((part) => part!.row)).size > 1) return undefined;
-    if (points.length === 4) {
+    if (!value && points.length === 4) {
       // If three atoms may be on a line, the dihedral may have any value.
       for (const arm of [points.slice(0, 3), points.slice(1)]) {
         const bend = angleDegrees(...arm.map((point) => point.position) as [Vec3, Vec3, Vec3]);
         if (Math.min(bend, 180 - bend) < 3 * (uncertainty(arm) ?? Infinity)) return undefined;
       }
     }
-    const slopes = gradients(points.map((point) => point.position));
+    const positions = points.map((point) => point.position);
+    const slopes = value ? numericGradients(positions, value) : gradients(positions);
     if (!slopes) return undefined;
     // Images of the same listed atom share its coordinates, so their changes are added before squaring.
     const perAtom = new Map<number, number[]>();

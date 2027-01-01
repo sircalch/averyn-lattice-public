@@ -79,7 +79,7 @@ describe("hydrogen bonds", () => {
     const alone = molecules.sites.filter((site) => molecules.moleculeOf.get(site.id) === own);
     expect(alone).toHaveLength(3);
     expect(hydrogenBondLines(bonds, alone, (id) => id)).toHaveLength(0);
-    const copies = joinedMolecules(own, molecules, bonds);
+    const copies = joinedMolecules(own, molecules, bonds.map(({ points: [, hydrogen, acceptor] }) => [hydrogen, acceptor]));
     // One that accepts its hydrogen and one that gives it another.
     expect(copies).toHaveLength(6);
     const originals = new Map(copies.map((copy) => [copy.site.id, copy.original]));

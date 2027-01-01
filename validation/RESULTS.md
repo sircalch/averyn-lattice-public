@@ -1,5 +1,22 @@
 # Validation results (2026-12-26)
 
+## Contacts between rings (2026-12-31, not released)
+
+`ring_contacts.mjs` finds the flat rings of the 200 COD crystals, the stacked ones and the X–H···π contacts. `compare_ring_contacts.py`
+finds them again from the CIF files, with its own bonds (SciPy), rings (RDKit 2026.03.5) and planes (NumPy):
+
+- **Fully ordered crystals (101)**: the same 999 rings, 351 stacked pairs and 350 X–H···π contacts per cell.
+- **Crystals with partly occupied atoms (99)**: the same 599 rings. 95 of 99 stacked pairs and 176 of 184 X–H···π contacts; the other 12,
+  in COD 2002973 and 2227076, join different alternatives, which Lattice leaves out on purpose.
+- **Values**: distances agree within 10⁻¹³ Å and angles within 2·10⁻⁶ degrees.
+- **Symmetry**: for 130 of the 133 independent stacked pairs, the printed operation puts the second ring at the printed distance. The other
+  three have a ring on a symmetry element, of which the file lists only part, and were not checked.
+
+The comparison found that a ring centred on a face of the cell could be counted twice. It was corrected before this table.
+
+Not covered: none of these files publishes a table of ring contacts, so there is no comparison with published values. The limits of distance
+and angle are a choice, the same in both programs.
+
 ## Superposition of molecules (2026-12-31, version 0.15.0)
 
 `compare_molecules.mjs` superposes 187 pairs of molecules from the 200 COD crystals and `compare_molecules.py` repeats them with

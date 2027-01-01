@@ -30,7 +30,7 @@ export function HydrogenBondPanel({ structure, language, choice, onChoice, onSel
         <label><input type="checkbox" checked={choice.weak} onChange={(event) => onChoice({ ...choice, weak: event.target.checked })} />{es ? "También C–H···A" : "C–H···A too"}</label>
         {rows.length > 0 && <button type="button" className="text-button" onClick={() => saveCsv(hydrogenBondsCsv(rows, uncertainty), `${structure.filename.replace(/\.[^.]+$/, "")}-hydrogen-bonds.csv`)}>{es ? "Tabla (CSV)" : "Table (CSV)"}</button>}
       </div>
-      {rows.length > 0 ? <table className="coordination-table hydrogen-bond-table">
+      {rows.length > 0 ? <table className="coordination-table contact-table">
         <thead><tr><th>D–H···A</th><th>H···A (Å)</th><th>D···A (Å)</th><th>{es ? "Ángulo (°)" : "Angle (°)"}</th></tr></thead>
         <tbody>{rows.slice(0, LISTED).map((row, i) => {
           const [, ha, da, angle] = hydrogenBondTexts(row, uncertainty);

@@ -182,6 +182,17 @@ Por defecto la medida es directa, entre las posiciones que se ven. **Usar imáge
 - En un cristal tal como viene en su CIF, cada hidrógeno del archivo sale una vez, con la operación de simetría del aceptor. En cualquier otra estructura salen todos.
 - Hacen falta los hidrógenos en el archivo, y es un criterio geométrico: no dice nada de la energía. Pulsa una fila para seleccionar su hidrógeno.
 
+**Contactos entre anillos** busca anillos apilados (π···π) y grupos X–H que apuntan a un anillo (X–H···π).
+
+![Moléculas apiladas por sus anillos](images/es/22-ring-contacts.png)
+
+- **Cg** es el centro de un anillo plano de 5 o 6 átomos. Debajo de las tablas se dice qué átomos forman cada uno. Se incluyen los aromáticos y otros insaturados; ningún átomo del anillo puede tener más de tres vecinos, sin contar metales.
+- **Apilados**: distancia entre centros (hasta 4.5 Å), distancia del centro del segundo al plano del primero, desplazamiento lateral y ángulo entre planos (hasta 20°). La línea entre centros se aparta 45° o menos de la perpendicular. El CSV da la separación y el desplazamiento vistos desde los dos anillos.
+- **X–H···π**, con X = C, N u O: H···Cg de hasta 3 Å, a 30° o menos de la perpendicular, y ángulo en el hidrógeno de 110° o más.
+- Pulsa una fila para seleccionar su átomo y marca **Dibujar**. Con **Mostrar: Una molécula** aparecen las moléculas vecinas.
+- En un cristal tal como viene en su CIF, cada contacto sale una vez, con la operación de simetría del segundo anillo y las incertidumbres que el archivo permita.
+- No se cuentan los dos anillos unidos a un mismo metal, como en el ferroceno, ni los contactos entre alternativas distintas de un cristal desordenado. El criterio es geométrico: no dice nada de la energía.
+
 **Herramientas → Comparar moléculas** superpone otra molécula sobre la del átomo seleccionado: por ejemplo, la optimizada sobre la del cristal.
 
 ![Molécula de un cristal y la misma optimizada](images/es/21-compare-molecules.png)

@@ -5,6 +5,7 @@ import { coordinationPolyhedra, withoutMetalContacts } from "../core/polyhedra";
 import { viewAlong } from "../core/viewAngles";
 import { hydrogenBonds } from "../core/hydrogenBonds";
 import { hydrogenBondLines, joinedMolecules } from "../core/hydrogenBondView";
+import { ringContacts, ringLines } from "../core/rings";
 import type { HydrogenBondChoice } from "./HydrogenBondPanel";
 import type { MoleculeOverlay } from "./MoleculePanel";
 import { measurementText, readUncertainties, type MeasuredPoint } from "../core/uncertainties";
@@ -36,6 +37,8 @@ interface Props {
   readonly language: "es" | "en";
   readonly hydrogenBondChoice?: HydrogenBondChoice;
   readonly onHydrogenBondChoice?: (choice: HydrogenBondChoice) => void;
+  readonly ringsShown?: boolean;
+  readonly onRingsShown?: (shown: boolean) => void;
   readonly distancePairs?: readonly (readonly string[])[];
   /** Where the display options go; without it they stay above the drawing. */
   readonly optionsSlot?: HTMLElement | null;
@@ -71,7 +74,7 @@ function readSavedView(): SavedView | undefined {
   }
 }
 
-export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, optionsSlot, grids, vibration, overlay }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, ringsShown = false, onRingsShown, optionsSlot, grids, vibration, overlay }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
@@ -137,6 +140,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   }, [arrangedStructure, hideHydrogens, canHide, hiddenElements, shownParts, asShown]);
   const weakHydrogenBonds = hydrogenBondChoice?.weak ?? false;
   const joined = useMemo(() => hydrogenBondChoice?.shown && rendererMode === "instanced" ? hydrogenBonds(fullStructure, weakHydrogenBonds) : undefined, [hydrogenBondChoice?.shown, rendererMode, fullStructure, weakHydrogenBonds]);
+  const ringsJoined = useMemo(() => ringsShown && rendererMode === "instanced" ? ringContacts(fullStructure) : undefined, [ringsShown, rendererMode, fullStructure]);
   const [neighbourMolecules, setNeighbourMolecules] = useState(true);
   const hiddenCount = arrangedStructure.sites.length - structure.sites.length;
   const textOf = useCallback((atoms: readonly MeasuredPoint[], digits: number) => measurementText(atoms, readUncertainties(fullStructure), digits), [fullStructure]);
@@ -163,14 +167,19 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const repeated = completeCell && arranged === "cell";
   const images = useMemo(() => {
     if (repeated && structure.cell) return boundaryImages(structure.sites, structure.cell, structure.pbc);
-    if (!joined || !neighbourMolecules || !molecules || chosenMolecule === undefined || molecules.endless.has(chosenMolecule)) return [];
-    // Hydrogen bonds between alternatives that are not drawn bring no molecule.
-    const visible = shownParts ? joined.filter((bond) => bond.points.every((point) => shownParts.has(point.id))) : joined;
+    if (!(joined || ringsJoined) || !neighbourMolecules || !molecules || chosenMolecule === undefined || molecules.endless.has(chosenMolecule)) return [];
+    // Contacts between alternatives that are not drawn bring no molecule.
+    const isShown = (points: readonly MeasuredPoint[]) => !shownParts || points.every((point) => shownParts.has(point.id));
+    const visible: (readonly [MeasuredPoint, MeasuredPoint])[] = [
+      ...(joined ?? []).filter((bond) => isShown(bond.points)).map(({ points: [, hydrogen, acceptor] }) => [hydrogen, acceptor] as const),
+      ...(ringsJoined?.stacked ?? []).filter(({ first, second }) => isShown([...first.points, ...second.points])).map(({ first, second }) => [first.points[0]!, second.points[0]!] as const),
+      ...(ringsJoined?.hydrogens ?? []).filter(({ hydrogen, ring }) => isShown([hydrogen, ...ring.points])).map(({ hydrogen, ring }) => [hydrogen, ring.points[0]!] as const),
+    ];
     return joinedMolecules(chosenMolecule, molecules, visible).flatMap(({ site, original }) => {
       const drawnSite = asShown(site, original);
       return drawnSite ? [{ site: drawnSite, original }] : [];
     });
-  }, [repeated, structure, joined, neighbourMolecules, molecules, chosenMolecule, shownParts, asShown]);
+  }, [repeated, structure, joined, ringsJoined, neighbourMolecules, molecules, chosenMolecule, shownParts, asShown]);
   const originals = useMemo(() => new Map(images.map((item) => [item.site.id, item.original])), [images]);
   const drawn = useMemo((): StructureData => {
     if (arranged === "one") {
@@ -252,7 +261,9 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const allBonds = useMemo(() => !showBonds ? undefined
     : withoutAlternativeBonds(repeated || images.length ? bondsByDistance(drawn.sites) : bondsByDistance(structure.sites, structure.cell, structure.pbc), disorder, (id) => originals.get(id) ?? id), [showBonds, repeated, images, drawn, structure, disorder, originals]);
   const sticks = useMemo(() => overlay?.sticks.filter(({ elements: ends }) => ends.every((element) => !(hideHydrogens && canHide && element === "H") && !hiddenElements.includes(element))), [overlay, hideHydrogens, canHide, hiddenElements]);
-  const contacts = useMemo(() => joined && hydrogenBondLines(joined, drawn.sites, (id) => originals.get(id) ?? id), [joined, drawn, originals]);
+  const bondLines = useMemo(() => joined && hydrogenBondLines(joined, drawn.sites, (id) => originals.get(id) ?? id), [joined, drawn, originals]);
+  const linesOfRings = useMemo(() => ringsJoined && ringLines(ringsJoined, drawn.sites, (id) => originals.get(id) ?? id), [ringsJoined, drawn, originals]);
+  const contacts = useMemo(() => bondLines || linesOfRings ? [...(bondLines ?? []), ...(linesOfRings ?? [])] : undefined, [bondLines, linesOfRings]);
   const compoundBonds = useMemo(() => allBonds && withoutMetalContacts(allBonds), [allBonds]);
   const bonds = metalContacts ? allBonds : compoundBonds;
   const hasMetalContacts = (allBonds?.length ?? 0) > (compoundBonds?.length ?? 0);
@@ -351,7 +362,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     {instanced && hasMetalContacts ? <label className="option-check option-nested"><input type="checkbox" checked={metalContacts} onChange={(event) => setMetalContacts(event.target.checked)} /><span>{es ? "También entre metales" : "Between metals too"}</span></label> : null}
     {instanced && structure.cell && arranged === "cell" ? <label className="option-check"><input type="checkbox" checked={completeCell} onChange={(event) => setCompleteCell(event.target.checked)} /><span>{es ? "Repetir átomos en las caras" : "Repeat atoms on cell faces"}</span></label> : null}
     {instanced && canHide && hydrogenBondChoice && onHydrogenBondChoice ? <label className="option-check"><input type="checkbox" checked={hydrogenBondChoice.shown} onChange={(event) => { onHydrogenBondChoice({ ...hydrogenBondChoice, shown: event.target.checked }); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Puentes de hidrógeno" : "Hydrogen bonds"}</span></label> : null}
-    {joined && arranged === "one" && !endless ? <label className="option-check option-nested"><input type="checkbox" checked={neighbourMolecules} onChange={(event) => setNeighbourMolecules(event.target.checked)} /><span>{es ? "Con las moléculas que unen" : "With the molecules they join"}</span></label> : null}
+    {instanced && onRingsShown ? <label className="option-check"><input type="checkbox" checked={ringsShown} onChange={(event) => { onRingsShown(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Contactos entre anillos" : "Ring contacts"}</span></label> : null}
+    {(joined || ringsJoined) && arranged === "one" && !endless ? <label className="option-check option-nested"><input type="checkbox" checked={neighbourMolecules} onChange={(event) => setNeighbourMolecules(event.target.checked)} /><span>{es ? "Con las moléculas que unen" : "With the molecules they join"}</span></label> : null}
     {instanced ? <label className="option-check"><input type="checkbox" checked={showPolyhedra} onChange={(event) => { setShowPolyhedra(event.target.checked); if (event.target.checked && representation === "space-filling") setRepresentation("ball-and-stick"); }} /><span>{es ? "Poliedros" : "Polyhedra"}</span></label> : null}
     {instanced ? <label className="option-check"><input type="checkbox" checked={depthCue} onChange={(event) => setDepthCue(event.target.checked)} /><span>{es ? "Profundidad" : "Depth cueing"}</span></label> : null}
     {canHide ? <label className="option-check"><input type="checkbox" checked={hideHydrogens} onChange={(event) => setHideHydrogens(event.target.checked)} /><span>{es ? "Ocultar hidrógenos" : "Hide hydrogens"}</span></label> : null}
@@ -362,10 +374,14 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     {bonds && instanced ? <p className="option-note" role="status">{es
       ? `${bonds.length} enlaces dibujados por distancia (radios covalentes + 0.4 Å). No se guardan ni se exportan.`
       : `${bonds.length} bonds drawn by distance (covalent radii + 0.4 Å). They are not saved or exported.`}</p> : null}
-    {contacts && instanced ? <p className="option-note" role="status">{!joined?.length
+    {bondLines && instanced ? <p className="option-note" role="status">{!joined?.length
       ? (es ? "No hay puentes de hidrógeno con los criterios de la pestaña Medir." : "There are no hydrogen bonds with the criteria of the Measure tab.")
-      : es ? `${contacts.length} puentes de hidrógeno dibujados, entre átomos que se ven. La tabla está en Medir.`
-        : `${contacts.length} hydrogen bonds drawn, between visible atoms. The table is in Measure.`}</p> : null}
+      : es ? `${bondLines.length} puentes de hidrógeno dibujados, entre átomos que se ven. La tabla está en Medir.`
+        : `${bondLines.length} hydrogen bonds drawn, between visible atoms. The table is in Measure.`}</p> : null}
+    {linesOfRings && instanced ? <p className="option-note" role="status">{!(ringsJoined!.stacked.length + ringsJoined!.hydrogens.length)
+      ? (es ? "No hay contactos entre anillos con los criterios de la pestaña Medir." : "There are no ring contacts with the criteria of the Measure tab.")
+      : es ? `${linesOfRings.length} contactos entre anillos dibujados, donde se ven todos sus átomos. La tabla está en Medir.${linesOfRings.length || arranged === "one" || !fullStructure.cell ? "" : " Para verlos, elige Mostrar: Una molécula."}`
+        : `${linesOfRings.length} ring contacts drawn, where all their atoms are visible. The table is in Measure.${linesOfRings.length || arranged === "one" || !fullStructure.cell ? "" : " To see them, choose Show: One molecule."}`}</p> : null}
     {hiddenCount ? <p className="option-note" role="status">{es
       ? `${hiddenCount} ${hiddenElements.length || shownParts ? "átomos" : "hidrógenos"} ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
       : `${hiddenCount} ${hiddenElements.length || shownParts ? "atoms" : "hydrogens"} hidden in the view and image only. Measurements and exports keep them.`}</p> : null}
