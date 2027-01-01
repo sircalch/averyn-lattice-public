@@ -34,6 +34,7 @@ import { MAX_QC_OUTPUT_BYTES } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
 import { CoordinationPanel } from "./components/CoordinationPanel";
 import type { MoleculeOverlay } from "./components/MoleculePanel";
+import { CrystalDataPanel } from "./components/CrystalDataPanel";
 import { MeanPlanePanel } from "./components/MeanPlanePanel";
 import { PlanePanel } from "./components/PlanePanel";
 import { MAX_PLANES, type LatticePlane } from "./core/latticePlanes";
@@ -1135,6 +1136,7 @@ export default function App() {
                 {structure.metadata.codId && <div className="meta-line"><span>{text.source}</span><strong>COD {structure.metadata.codId}</strong></div>}
                 {structure.cell && structure.pbc.every(Boolean) && <Suspense fallback={null}><SymmetryPanel structure={structure} language={language} /></Suspense>}
               </section>
+              <CrystalDataPanel structure={structure} language={language} />
 
               {structure.sdProperties?.length ? <details className="panel sdf-properties-panel">
                 <summary><span><strong>{text.sdfProperties}</strong></span><span className="panel-count">{structure.sdProperties.length}</span></summary>

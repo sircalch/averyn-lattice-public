@@ -320,6 +320,16 @@ function structureBlocks(text: string): readonly CifBlock[] {
 /** Name of each structure of a CIF, in the order used by `parseCif`. */
 export const cifRecordNames = (text: string): readonly string[] => structureBlocks(text).map((block) => block.name);
 
+/** Items of a structure of a CIF that have one value, by name in lower case. Tables of one row count too. */
+export function cifItems(text: string, record = 0): ReadonlyMap<string, string> {
+  ensureInputSize(text);
+  const block = structureBlocks(text)[record];
+  const items = new Map(block?.scalars);
+  for (const { tags, rows } of block?.loops ?? []) if (rows.length === 1) tags.forEach((tag, index) => { if (!items.has(tag)) items.set(tag, rows[0]![index]!); });
+  for (const [tag, value] of items) if (/^[?.]?$/.test(value.trim())) items.delete(tag);
+  return items;
+}
+
 /** Read one structure of a CIF: `record`, or the first that can be read. */
 export function parseCif(text: string, filename = "structure.cif", record?: number): StructureData {
   ensureInputSize(text);

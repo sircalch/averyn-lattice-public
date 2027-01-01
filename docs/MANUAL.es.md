@@ -99,6 +99,19 @@ En **Inspeccionar**, **Buscar simetría** averigua el grupo espacial a partir de
 - **CIF con simetría** guarda la celda convencional con su grupo, las operaciones y un átomo de cada conjunto equivalente, colocado exactamente en su posición simétrica. **Celda primitiva (CIF)** guarda la celda más pequeña, útil para calcular más rápido.
 - Funciona con cristales periódicos en los tres ejes, de hasta 2000 átomos por celda.
 
+### Datos del cristal
+
+![Tabla de datos del cristal (COD 2208076)](images/es/26-crystal-data.png)
+
+En **Inspeccionar**, **Datos del cristal** reúne los datos que un artículo o una tesis pone en su tabla cristalográfica: fórmula, celda, grupo espacial, densidad, medida y refinamiento.
+
+- **Copiar tabla** la deja lista para pegar en Word, con subíndices y cursivas. **Tabla (CSV)** la guarda, e indica qué valores son del archivo y cuáles calculados.
+- Los valores se escriben como están en el archivo, con sus incertidumbres. Los textos libres, como el color, no se traducen.
+- Los marcados con † no están en el archivo y se calculan con la fórmula y la celda. Si no hay fórmula, se usan los átomos de la celda.
+- Un aviso señala lo que no cuadra: la masa, la densidad, el volumen, el sistema cristalino o los átomos de la celda frente a los de la fórmula. Muchas veces son hidrógenos o disolvente que no se localizaron; compruébalo antes de calcular o publicar.
+- *μ* y *F*(000) se copian del archivo; no se calculan ni se comprueban.
+- Después de editar la estructura solo se muestran valores calculados, porque los del archivo describen la original.
+
 ### Vibraciones y espectro IR
 
 ![Vibración del agua](images/es/10-vibrations.png)

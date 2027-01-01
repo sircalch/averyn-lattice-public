@@ -653,6 +653,12 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .section-heading button::before { width: 0; height: 0; border: 4px solid transparent; border-right-width: 0; border-left: 5px solid var(--muted); content: ""; }
 .section-heading button[aria-expanded="true"]::before { transform: rotate(90deg); }
 .section-heading button:hover { background: var(--line-soft); }
+.crystal-table { width: calc(100% - 28px); margin: 0 14px 10px; border-collapse: collapse; font-size: 12px; }
+.crystal-table th { padding: 3px 10px 3px 0; color: var(--muted); font-weight: 400; text-align: left; vertical-align: top; }
+.crystal-table td { padding: 3px 0; text-align: right; overflow-wrap: anywhere; }
+.crystal-table tr + tr { border-top: 1px solid var(--line-soft); }
+.crystal-table sub, .crystal-table sup { font-size: 9px; line-height: 0; }
+.crystal-check { margin: 0 14px 8px; padding: 6px 10px; border-left: 3px solid var(--warning-ink); background: var(--line-soft); font-size: 12px; line-height: 1.45; }
 .void-total { margin: 0 14px 6px; font-size: 13px; }
 .void-without { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 14px 8px; padding: 0; border: 0; font-size: 12px; }
 .void-without legend { padding: 0; color: var(--muted); }

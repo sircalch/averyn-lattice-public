@@ -33,6 +33,7 @@ Then follow the [getting started guide](docs/GUIDE.md). Everything else is in th
 - Superposes two molecules, such as that of a crystal and the optimised one: RMSD and differences of distances, angles and dihedrals.
 - Finds hydrogen bonds, draws them and writes their table.
 - Finds stacked rings and X–H···π contacts, with their distances, offsets and angles.
+- Gathers the crystal data in the table that articles ask for, ready to paste in Word, and warns if the mass, the density or the atoms do not agree.
 - Fits planes through atoms: how flat a group is, and the angle between two groups, with uncertainties.
 - Draws lattice planes (hkl), with their spacing and angles, also from a peak of the powder pattern.
 - Finds the voids of a crystal: volume, cavities and channels, and the spheres that fit in it and can go through it.

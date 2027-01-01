@@ -1,5 +1,15 @@
 # Validation results (2026-12-26)
 
+## Table of crystal data (2027-01-01, not released)
+
+`crystal_data.mjs` builds the table of 200 crystals of the COD and `compare_crystal_data.py` reads the same files with gemmi 0.7.5.
+
+- Values of the file: 3,772 compared, all equal. Colour, radiation, threshold, temperature and completeness, whose text is tidied, are not in this comparison.
+- Number of the space group: in 198 files with operations, equal to the group gemmi finds from them. One file (7022486) declares a cubic system with a tetragonal group; the table says so.
+- Molar mass, density and volume, worked out after removing them from the files: largest relative differences with the formula, Z and cell read by gemmi and its atomic weights of 1.6e-4, 5.0e-4 and 2.0e-4, which is the rounding of the table.
+- Notices: 25 files have one. In 24 the atoms of the cell are not those of the formula (hydrogens in all of them, and oxygen in one); one of these also has a density that does not match its formula, and another file has the crystal system above.
+- μ and F(000) are copied, not calculated.
+
 ## Planes through atoms (2027-01-01, version 0.16.0)
 
 `mean_planes.mjs` fits planes to rings and to groups of 3 to 10 atoms chosen at random in the 200 COD crystals, and `compare_mean_planes.py`

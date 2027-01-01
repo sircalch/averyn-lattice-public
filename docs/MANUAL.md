@@ -99,6 +99,19 @@ In **Inspect**, **Find symmetry** works out the space group from the atomic posi
 - **CIF with symmetry** saves the conventional cell with its group, its operations and one atom of each equivalent set, placed exactly on its symmetric position. **Primitive cell (CIF)** saves the smallest cell, useful for faster calculations.
 - It works with crystals periodic along the three axes, up to 2000 atoms per cell.
 
+### Crystal data
+
+![Table of crystal data (COD 2208076)](images/en/26-crystal-data.png)
+
+In **Inspect**, **Crystal data** gathers what an article or a thesis puts in its crystallographic table: formula, cell, space group, density, data collection and refinement.
+
+- **Copy table** leaves it ready to paste in Word, with subscripts and italics. **Table (CSV)** saves it, and says which values are from the file and which are calculated.
+- Values are written as they are in the file, with their uncertainties. Free text, such as the colour, is not translated.
+- Those marked with † are not in the file and are calculated from the formula and the cell. Without a formula, the atoms of the cell are used.
+- A notice points out what does not agree: the mass, the density, the volume, the crystal system, or the atoms of the cell against those of the formula. They are often hydrogens or solvent that were not located; check it before calculating or publishing.
+- *μ* and *F*(000) are copied from the file; they are neither calculated nor checked.
+- After the structure is edited only calculated values are shown, because those of the file describe the original one.
+
 ### Vibrations and IR spectrum
 
 ![Vibration of water](images/en/10-vibrations.png)
