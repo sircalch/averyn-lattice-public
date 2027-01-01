@@ -26,7 +26,7 @@ import { parseProject, serializeProject } from "./core/project";
 import { base64ToBytes, bytesToBase64 } from "./core/sourceIntegrity";
 import { writeEditedStructure } from "./core/xyzWriter";
 import { ELEMENT_SYMBOLS, elementColor } from "./core/elements";
-import { cartesianToFractional, ensureInputSize, MAX_HANDOFF_ARCHIVE_BYTES, MAX_RENDER_SITES, StructureInputError, type Mat3, type StructureData, type StructureOperation } from "./core/structure";
+import { cartesianToFractional, ensureInputSize, MAX_HANDOFF_ARCHIVE_BYTES, MAX_RENDER_SITES, StructureInputError, type Mat3, type StructureData, type StructureOperation, type Cell, type Vec3 } from "./core/structure";
 import { parseXyz } from "./core/xyz";
 import { parseVibrations, vibrationsFit, type Vibrations } from "./core/vibrations";
 import type { VibrationView } from "./components/VibrationPanel";
@@ -34,6 +34,8 @@ import { MAX_QC_OUTPUT_BYTES } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
 import { CoordinationPanel } from "./components/CoordinationPanel";
 import type { MoleculeOverlay } from "./components/MoleculePanel";
+import { PlanePanel } from "./components/PlanePanel";
+import { MAX_PLANES, type LatticePlane } from "./core/latticePlanes";
 import { RingPanel } from "./components/RingPanel";
 import { HydrogenBondPanel, type HydrogenBondChoice } from "./components/HydrogenBondPanel";
 import { RecordSelector } from "./components/RecordSelector";
@@ -59,6 +61,8 @@ import { MenuBar, type Menu } from "./components/MenuBar";
 const CalculationInputPanel = lazy(() => import("./components/CalculationInputPanel").then((module) => ({ default: module.CalculationInputPanel })));
 const SymmetryPanel = lazy(() => import("./components/SymmetryPanel").then((module) => ({ default: module.SymmetryPanel })));
 const VibrationPanel = lazy(() => import("./components/VibrationPanel").then((module) => ({ default: module.VibrationPanel })));
+const NO_PLANES: readonly LatticePlane[] = [];
+const hasCell = (structure: StructureData): structure is StructureData & { cell: Cell } => Boolean(structure.cell);
 const MoleculePanel = lazy(() => import("./components/MoleculePanel").then((module) => ({ default: module.MoleculePanel })));
 const PowderPanel = lazy(() => import("./components/PowderPanel").then((module) => ({ default: module.PowderPanel })));
 const ProteinComparisonPanel = lazy(() =>
@@ -357,6 +361,12 @@ export default function App() {
   const toggleGroupSite = (id: string) => setGroupSiteIds((current) => current.includes(id) ? current.filter((siteId) => siteId !== id) : [...current, id]);
   let measurementResult: { value: string; labels: string } | undefined;
   const [ringsShown, setRingsShown] = useState(false);
+  // Indices belong to one cell: after another file or a supercell they would name other planes.
+  const [chosenPlanes, setChosenPlanes] = useState<{ cell: string; planes: readonly LatticePlane[] }>({ cell: "", planes: [] });
+  const [look, setLook] = useState<{ direction: Vec3 }>();
+  const cellKey = structure?.cell ? `${structure.filename} ${structure.cell.vectors.join()}` : "";
+  const planes = cellKey && chosenPlanes.cell === cellKey ? chosenPlanes.planes : NO_PLANES;
+  const setPlanes = (next: readonly LatticePlane[]) => setChosenPlanes({ cell: cellKey, planes: next });
   const [hydrogenBondChoice, setHydrogenBondChoice] = useState<HydrogenBondChoice>({ shown: false, weak: false });
   const uncertainty = useMemo(() => structure && readUncertainties(structure), [structure]);
   let measurementError: string | undefined;
@@ -1091,11 +1101,11 @@ export default function App() {
                 {overlaps.length ? <p className="overlap-warning" role="alert"><strong>{es
                 ? `Hay ${overlaps.length === 1 ? "un par" : `${overlaps.length} pares`} de átomos encimados (a menos de 0.5 Å).`
                 : `${overlaps.length === 1 ? "One pair" : `${overlaps.length} pairs`} of atoms overlap (closer than 0.5 Å).`}</strong> {overlaps.slice(0, 3).map(({ first, second, distance }) => `${first.label}–${second.label}: ${distance.toFixed(3)} Å`).join("; ")}{overlaps.length > 3 ? "…" : ""} {es ? "Revísalos antes de calcular." : "Check them before any calculation."}</p> : null}
-              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} hydrogenBondChoice={hydrogenBondChoice} onHydrogenBondChoice={setHydrogenBondChoice} ringsShown={ringsShown} onRingsShown={setRingsShown} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} overlay={overlay} />
+              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} hydrogenBondChoice={hydrogenBondChoice} onHydrogenBondChoice={setHydrogenBondChoice} planes={planes} look={look} ringsShown={ringsShown} onRingsShown={setRingsShown} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} overlay={overlay} />
               {vibrations && vibrationsOpen ? <Suspense fallback={null}><VibrationPanel key={structure.sourceText.length + structure.filename} vibrations={vibrations} structure={structure} drawable={vibrationsDrawable} language={language} onView={setVibrationView} onShowGeometry={vibrationFrame === undefined ? undefined : () => showFrame(vibrationFrame)} onClose={() => setVibrationsOpen(false)} /></Suspense> : null}
               {structure.metadata.qcProgram && structure.metadata.xyzFrameCount && !(vibrations && vibrationsOpen) ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
               {comparing ? <Suspense fallback={null}><MoleculePanel key={structure.filename + structure.sourceText.length} structure={structure} selectedId={selectedId} language={language} onView={setOverlay} onClose={() => setComparing(false)} /></Suspense> : null}
-              {powderOpen && structure.cell && structure.pbc.every(Boolean) ? <Suspense fallback={null}><PowderPanel structure={structure} language={language} onClose={() => setPowderOpen(false)} /></Suspense> : null}
+              {powderOpen && structure.cell && structure.pbc.every(Boolean) ? <Suspense fallback={null}><PowderPanel structure={structure} language={language} {...(planes.length < MAX_PLANES ? { onPlane: (hkl: Vec3) => { if (!planes.some((plane) => plane.hkl.join() === hkl.join())) setPlanes([...planes, { hkl }]); } } : {})} onClose={() => setPowderOpen(false)} /></Suspense> : null}
               </Suspense>
             </section>
 
@@ -1183,6 +1193,7 @@ export default function App() {
               {toolTab === "measure" && <CoordinationPanel structure={structure} selectedId={selectedId} language={language} />}
               {toolTab === "measure" && <HydrogenBondPanel structure={structure} language={language} choice={hydrogenBondChoice} onChoice={setHydrogenBondChoice} onSelect={selectSite} />}
               {toolTab === "measure" && <RingPanel structure={structure} language={language} shown={ringsShown} onShown={setRingsShown} onSelect={selectSite} />}
+              {toolTab === "measure" && hasCell(structure) && <PlanePanel structure={structure} selectedId={selectedId} language={language} planes={planes} onPlanes={setPlanes} onLook={(direction) => setLook({ direction })} />}
               </div>
               <div className="tool-panel" role="tabpanel" id="tool-panel-export" aria-labelledby="tool-tab-export" hidden={toolTab !== "export"}>
               {structure.sites.some(isPartialSite) && <p className="muted-line" role="alert"><strong>{language === "es"

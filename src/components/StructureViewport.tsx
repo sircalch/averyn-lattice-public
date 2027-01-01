@@ -5,6 +5,7 @@ import { coordinationPolyhedra, withoutMetalContacts } from "../core/polyhedra";
 import { viewAlong } from "../core/viewAngles";
 import { hydrogenBonds } from "../core/hydrogenBonds";
 import { hydrogenBondLines, joinedMolecules } from "../core/hydrogenBondView";
+import { PLANE_COLORS, planePolygons, type LatticePlane } from "../core/latticePlanes";
 import { ringContacts, ringLines } from "../core/rings";
 import type { HydrogenBondChoice } from "./HydrogenBondPanel";
 import type { MoleculeOverlay } from "./MoleculePanel";
@@ -16,7 +17,7 @@ import { Icon, type IconName } from "./Icon";
 import { Fragment, lazy, Suspense, useCallback, useDeferredValue, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { elementColor } from "../core/elements";
 import { projectStructure } from "../core/viewportProjection";
-import type { AtomicSite, StructureData } from "../core/structure";
+import type { AtomicSite, StructureData, Vec3 } from "../core/structure";
 import { sharedPositionGroups } from "../core/occupancy";
 import { wholeMolecules } from "../core/molecules";
 import { principalAxes, probabilityScale, readDisplacements } from "../core/displacements";
@@ -37,6 +38,9 @@ interface Props {
   readonly language: "es" | "en";
   readonly hydrogenBondChoice?: HydrogenBondChoice;
   readonly onHydrogenBondChoice?: (choice: HydrogenBondChoice) => void;
+  readonly planes?: readonly LatticePlane[];
+  /** Direction to look along, asked for from another panel. A new object turns the view. */
+  readonly look?: { readonly direction: Vec3 } | undefined;
   readonly ringsShown?: boolean;
   readonly onRingsShown?: (shown: boolean) => void;
   readonly distancePairs?: readonly (readonly string[])[];
@@ -74,7 +78,7 @@ function readSavedView(): SavedView | undefined {
   }
 }
 
-export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, ringsShown = false, onRingsShown, optionsSlot, grids, vibration, overlay }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, planes, look, ringsShown = false, onRingsShown, optionsSlot, grids, vibration, overlay }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
@@ -245,6 +249,16 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
     setPitch(angles.pitch);
     setPan({ x: 0, y: 0 });
   };
+  const [lookDone, setLookDone] = useState(look);
+  if (look !== lookDone) {
+    setLookDone(look);
+    if (look) {
+      const turned = viewAlong(look.direction);
+      setYaw(turned.yaw);
+      setPitch(turned.pitch);
+      setPan({ x: 0, y: 0 });
+    }
+  }
   const saveView = () => {
     const view = { yaw, pitch, zoom, pan };
     setSavedView(view);
@@ -264,6 +278,8 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const bondLines = useMemo(() => joined && hydrogenBondLines(joined, drawn.sites, (id) => originals.get(id) ?? id), [joined, drawn, originals]);
   const linesOfRings = useMemo(() => ringsJoined && ringLines(ringsJoined, drawn.sites, (id) => originals.get(id) ?? id), [ringsJoined, drawn, originals]);
   const contacts = useMemo(() => bondLines || linesOfRings ? [...(bondLines ?? []), ...(linesOfRings ?? [])] : undefined, [bondLines, linesOfRings]);
+  const planeCell = drawn.cell;
+  const drawnPlanes = useMemo(() => planes?.length && planeCell ? planes.map((plane, index) => ({ color: PLANE_COLORS[index]!, polygons: planePolygons(planeCell, plane) })) : undefined, [planes, planeCell]);
   const compoundBonds = useMemo(() => allBonds && withoutMetalContacts(allBonds), [allBonds]);
   const bonds = metalContacts ? allBonds : compoundBonds;
   const hasMetalContacts = (allBonds?.length ?? 0) > (compoundBonds?.length ?? 0);
@@ -382,6 +398,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
       ? (es ? "No hay contactos entre anillos con los criterios de la pestaña Medir." : "There are no ring contacts with the criteria of the Measure tab.")
       : es ? `${linesOfRings.length} contactos entre anillos dibujados, donde se ven todos sus átomos. La tabla está en Medir.${linesOfRings.length || arranged === "one" || !fullStructure.cell ? "" : " Para verlos, elige Mostrar: Una molécula."}`
         : `${linesOfRings.length} ring contacts drawn, where all their atoms are visible. The table is in Measure.${linesOfRings.length || arranged === "one" || !fullStructure.cell ? "" : " To see them, choose Show: One molecule."}`}</p> : null}
+    {planes?.length && instanced && !drawnPlanes ? <p className="option-note" role="status">{es ? "Los planos (hkl) se ven cuando se muestra la celda." : "The (hkl) planes appear when the cell is shown."}</p> : null}
     {hiddenCount ? <p className="option-note" role="status">{es
       ? `${hiddenCount} ${hiddenElements.length || shownParts ? "átomos" : "hidrógenos"} ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
       : `${hiddenCount} ${hiddenElements.length || shownParts ? "atoms" : "hydrogens"} hidden in the view and image only. Measurements and exports keep them.`}</p> : null}
@@ -448,6 +465,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           bonds={bonds}
           distances={distances}
           contacts={contacts}
+          planes={drawnPlanes}
           overlay={sticks}
           angles={angles}
           hiddenElements={hiddenElements}

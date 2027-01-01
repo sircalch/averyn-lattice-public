@@ -193,6 +193,15 @@ Por defecto la medida es directa, entre las posiciones que se ven. **Usar imáge
 - En un cristal tal como viene en su CIF, cada contacto sale una vez, con la operación de simetría del segundo anillo y las incertidumbres que el archivo permita.
 - No se cuentan los dos anillos unidos a un mismo metal, como en el ferroceno, ni los contactos entre alternativas distintas de un cristal desordenado. El criterio es geométrico: no dice nada de la energía.
 
+**Planos (hkl)** dibuja hasta cuatro familias de planos cristalinos sobre la celda.
+
+![Planos (1 1 1) y (2 0 0) de la halita](images/es/23-lattice-planes.png)
+
+- Escribe h, k y l y pulsa **Dibujar**. También puedes pulsar un pico del difractograma; si reúne varias familias, se dibuja la primera.
+- De cada familia se da la separación d, el ángulo 2θ para Cu Kα₁, el ángulo con la primera y la distancia del átomo seleccionado al plano más cercano.
+- **De frente** y **De canto** giran la vista. **Solo por** (átomo) deja un único plano, el que pasa por el átomo seleccionado; **Todos** vuelve a la familia.
+- Los índices son los de la celda actual: si creas una supercelda, los planos se quitan. Los que solo tocan una arista o una esquina de la celda no se dibujan.
+
 **Herramientas → Comparar moléculas** superpone otra molécula sobre la del átomo seleccionado: por ejemplo, la optimizada sobre la del cristal.
 
 ![Molécula de un cristal y la misma optimizada](images/es/21-compare-molecules.png)

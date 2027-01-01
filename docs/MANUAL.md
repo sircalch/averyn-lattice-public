@@ -193,6 +193,15 @@ By default the measurement is direct, between the positions shown. **Use periodi
 - In a crystal as it is in its CIF, each contact appears once, with the symmetry operation of its second ring and the uncertainties that the file allows.
 - Two rings bonded to the same metal, as in ferrocene, are not counted, nor are contacts between different alternatives of a disordered crystal. The criterion is geometric: it says nothing about the energy.
 
+**Planes (hkl)** draws up to four families of lattice planes on the cell.
+
+![Planes (1 1 1) and (2 0 0) of halite](images/en/23-lattice-planes.png)
+
+- Type h, k and l and press **Draw**. You can also click a peak of the powder pattern; if it gathers several families, the first is drawn.
+- For each family you get the spacing d, the 2θ angle for Cu Kα₁, the angle with the first one and the distance from the selected atom to the nearest plane.
+- **Face on** and **Edge-on** turn the view. **Only through** (atom) leaves a single plane, the one through the selected atom; **All** returns to the family.
+- The indices are those of the current cell: if you make a supercell, the planes are removed. Those that only touch an edge or a corner of the cell are not drawn.
+
 **Tools → Compare molecules** superposes another molecule on that of the selected atom: for example, the optimised one on that of the crystal.
 
 ![Molecule of a crystal and the same one optimised](images/en/21-compare-molecules.png)

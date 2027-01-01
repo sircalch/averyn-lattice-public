@@ -633,5 +633,15 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .stacking-table .text-button { white-space: nowrap; }
 .stacking-table :is(th, td):not(:first-child) { padding-left: 6px; }
 .contact-table small { display: block; color: var(--muted); font-size: 11px; }
+.plane-form { display: flex; align-items: end; gap: 8px; margin: 0 14px 8px; }
+.plane-form label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
+.plane-form input { width: 46px; height: 26px; padding: 0 5px; border: 1px solid #b9bec3; border-radius: 3px; background: #fff; color: var(--ink); font: 12px var(--display); }
+.plane-form .button { min-height: 26px; margin-left: auto; padding: 0 12px; }
+.plane-list { margin: 0 14px 8px; padding: 0; list-style: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+.plane-list li { padding: 6px 0; border-top: 1px solid var(--line-soft); }
+.plane-list p { margin: 0 0 2px; }
+.plane-list .swatch { display: inline-block; margin-right: 6px; vertical-align: -1px; }
+.plane-actions { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.plane-actions .text-button { min-height: 22px; padding: 0; }
 .coordination-export { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 14px 12px; font-size: 12px; }
 .coordination-export label { display: inline-flex; align-items: center; gap: 5px; }

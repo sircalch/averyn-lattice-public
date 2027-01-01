@@ -33,6 +33,7 @@ Then follow the [getting started guide](docs/GUIDE.md). Everything else is in th
 - Superposes two molecules, such as that of a crystal and the optimised one: RMSD and differences of distances, angles and dihedrals.
 - Finds hydrogen bonds, draws them and writes their table.
 - Finds stacked rings and X–H···π contacts, with their distances, offsets and angles.
+- Draws lattice planes (hkl), with their spacing and angles, also from a peak of the powder pattern.
 - Draws thermal ellipsoids at the probability you choose, and whole molecules even when the cell cuts them. In disordered crystals it can keep the main position only, also as an ordered structure for calculations.
 - Prepares input files for ORCA, Gaussian, Quantum ESPRESSO and VASP.
 - Finds the space group of a crystal and exports a CIF with its symmetry or its primitive cell.

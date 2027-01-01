@@ -1,5 +1,14 @@
 # Validation results (2026-12-26)
 
+## Lattice planes (2026-12-31, not released)
+
+`lattice_planes.mjs` takes 20 planes in each of the 200 COD crystals, with indices up to 16, and `compare_lattice_planes.py` repeats them from
+the CIF files with gemmi 0.7.5 and SciPy 1.18.1. All 4,000 agree:
+
+- **Spacing, 2θ and distance from an atom to the plane**: within 10⁻¹² Å or degrees. **Angle between planes**: within 2·10⁻⁶ degrees.
+- **Sections of the cell**: the same 22,019 polygons, with the same area and perimeter within 10⁻¹¹.
+- **Edge-on view**: the direction is always a translation of the lattice that lies on the plane.
+
 ## Contacts between rings (2026-12-31, not released)
 
 `ring_contacts.mjs` finds the flat rings of the 200 COD crystals, the stacked ones and the X–H···π contacts. `compare_ring_contacts.py`

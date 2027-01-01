@@ -1,10 +1,13 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { readMiller } from "../core/latticePlanes";
 import { parsePattern, powderPeaks, powderProfile, type PowderPeak, type PowderProblem } from "../core/powder";
-import type { StructureData } from "../core/structure";
+import type { StructureData, Vec3 } from "../core/structure";
 
 interface Props {
   readonly structure: StructureData;
   readonly language: "es" | "en";
+  /** Draws the planes of a peak; absent when no more fit. */
+  readonly onPlane?: (hkl: Vec3) => void;
   readonly onClose: () => void;
 }
 
@@ -21,7 +24,7 @@ function save(content: string, type: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function PowderPanel({ structure, language, onClose }: Props) {
+export function PowderPanel({ structure, language, onPlane, onClose }: Props) {
   const es = language === "es";
   const [source, setSource] = useState("1.54056");
   const [custom, setCustom] = useState("1.0000");
@@ -125,7 +128,7 @@ export function PowderPanel({ structure, language, onClose }: Props) {
         {profile ? <path d={path(Array.from(profile.x, (value, index) => [value, profile.y[index]!] as const))} fill="none" stroke="#1f5b99" strokeWidth="1.3" strokeLinejoin="round" /> : null}
         {named.map((peak) => <text key={peak.twoTheta} x={x(peak.twoTheta)} y={y(height(peak.twoTheta)) - 5} textAnchor="middle" fontSize="10">{peak.hkl}</text>)}
         {peaks.filter((peak) => peak.intensity >= 0.1 || peaks.length < 200).map((peak) => <line key={peak.twoTheta} x1={x(peak.twoTheta)} x2={x(peak.twoTheta)} y1={bottom - 6} y2={bottom} stroke={peak === shown ? "#e08a00" : "#1f5b99"} strokeWidth={peak === shown ? 2 : 0.7} />)}
-        <rect x={LEFT} y={TOP} width={right - LEFT} height={bottom - TOP} fill="transparent" onPointerMove={(event) => {
+        <rect x={LEFT} y={TOP} width={right - LEFT} height={bottom - TOP} fill="transparent" style={shown && onPlane ? { cursor: "pointer" } : undefined} onClick={() => { const hkl = shown && readMiller(shown.hkl.split(",")[0]!.trim().split(" ")); if (hkl) onPlane?.(hkl); }} onPointerMove={(event) => {
           const box = event.currentTarget.getBoundingClientRect();
           const at = low + (event.clientX - box.left) / box.width * (high - low);
           // Among the peaks under the pointer, the strongest.
@@ -136,7 +139,7 @@ export function PowderPanel({ structure, language, onClose }: Props) {
     </div>
     <div className="powder-footer">
       <p role="status">{fileError ? (es ? "No se pudo leer: hacen falta dos columnas de números, 2θ creciente e intensidad." : "Could not be read: two columns of numbers are needed, increasing 2θ and intensity.")
-        : shown ? describe(shown) : problem ? "" : es ? `${peaks.length} picos. Pasa el puntero sobre uno para ver sus datos.` : `${peaks.length} peaks. Rest the pointer on one to see its data.`}</p>
+        : shown ? describe(shown) : problem ? "" : es ? `${peaks.length} picos. Pasa el puntero sobre uno para ver sus datos; púlsalo para dibujar sus planos.` : `${peaks.length} peaks. Rest the pointer on one to see its data; click it to draw its planes.`}</p>
       {measured ? <span className="powder-measured"><i aria-hidden="true" />{measured.name} <button type="button" className="text-button" onClick={() => setMeasured(undefined)}>{es ? "Quitar" : "Remove"}</button></span> : null}
       <input ref={picker} className="visually-hidden" type="file" tabIndex={-1} aria-label={es ? "Archivo con el difractograma medido" : "File with the measured pattern"} onChange={(event) => { void open(event.target.files?.[0]); event.target.value = ""; }} />
       <button type="button" className="text-button" onClick={() => picker.current?.click()}>{es ? "Superponer medido…" : "Overlay measured…"}</button>

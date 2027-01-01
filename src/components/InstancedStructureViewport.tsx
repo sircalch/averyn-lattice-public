@@ -38,6 +38,7 @@ import {
 import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
 import type { Bond } from "../core/bonds";
 import { placeLabels } from "../core/labelLayout";
+import type { DrawnPlane } from "../core/latticePlanes";
 import type { Polyhedron } from "../core/polyhedra";
 import { elementColor } from "../core/elements";
 import { sharedPositionGroups } from "../core/occupancy";
@@ -52,6 +53,8 @@ interface Props {
   readonly polyhedra?: readonly Polyhedron[] | undefined;
   /** Hydrogen bonds, drawn as thin dashed lines. */
   readonly contacts?: readonly { readonly from: Vec3; readonly to: Vec3 }[] | undefined;
+  /** Lattice planes, cut by the cell. */
+  readonly planes?: readonly DrawnPlane[] | undefined;
   /** Sticks of another molecule, all of one colour so that the two are told apart. */
   readonly overlay?: readonly { readonly from: Vec3; readonly to: Vec3 }[] | undefined;
   readonly angles?: readonly { readonly from: Vec3; readonly vertex: Vec3; readonly to: Vec3; readonly text: string }[];
@@ -258,7 +261,7 @@ function disposeGroup(root: Group) {
 
 export function InstancedStructureViewport({
   structure, selectedId, representation, ellipsoids, yaw, pitch, zoom, pan, panMode, language,
-  onSelect, onRotate, onPan, onUnavailable, onZoom, imageCount = 0, depthCue = false, captureRef, bonds, distances, names, polyhedra, angles, contacts, overlay, hiddenElements,
+  onSelect, onRotate, onPan, onUnavailable, onZoom, imageCount = 0, depthCue = false, captureRef, bonds, distances, names, polyhedra, angles, contacts, planes, overlay, hiddenElements,
   surfaceGrid, isovalue = 0, negativeSurface = false, surfaceColors = "#e8c21a#22a7c4", surfaceOpacity = 0.6,
   motion, motionPlaying = false, motionArrows = false,
 }: Props) {
@@ -534,6 +537,17 @@ export function InstancedStructureViewport({
         root.add(mesh);
       }
     }
+    for (const { color, polygons } of planes ?? []) {
+      const corners = polygons.map((polygon) => polygon.map(centred));
+      if (!corners.length) continue;
+      const sheet = new BufferGeometry();
+      sheet.setAttribute("position", new Float32BufferAttribute(corners.flatMap((polygon) => polygon.slice(1, -1).flatMap((corner, index) => [polygon[0]!, corner, polygon[index + 2]!].flatMap((point) => point.toArray()))), 3));
+      // The same colour from any side: a shaded sheet would look like a different plane as it turns.
+      const mesh = new Mesh(sheet, new MeshBasicMaterial({ color, transparent: true, opacity: 0.32, side: DoubleSide, depthWrite: false }));
+      mesh.frustumCulled = false;
+      root.add(mesh);
+      root.add(cylinderSegments(corners.flatMap((polygon) => polygon.map((corner, index) => [corner, polygon[(index + 1) % polygon.length]!] as const)), 0.03, new Color(color).getHex()));
+    }
     surfaces.forEach(({ positions, normals, indices }, index) => {
       if (!indices.length) return;
       const geometry = new BufferGeometry();
@@ -615,7 +629,7 @@ export function InstancedStructureViewport({
     root.add(runtime.halo);
     placeHalo(runtime, selectedIdRef.current);
     if (canvasRef.current) canvasRef.current.dataset.renderedAtomCount = String(structure.sites.length - imageCount);
-  }, [structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, overlay, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, planes, overlay, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -632,7 +646,7 @@ export function InstancedStructureViewport({
     const runtime = runtimeRef.current;
     if (runtime) setDepthCue(runtime, depthCue);
     if (runtime) renderRuntime(runtime, yaw, pitch, zoom, pan, selectedId, canvasRef.current);
-  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, overlay, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [yaw, pitch, zoom, pan, depthCue, structure, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, planes, overlay, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   // Declared after the two effects above, so the scene and the view are ready when the motion starts.
   useEffect(() => {
@@ -713,7 +727,7 @@ export function InstancedStructureViewport({
       placeHalo(runtime, selectedIdRef.current);
       render();
     };
-  }, [motion, motionPlaying, motionArrows, structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, overlay, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
+  }, [motion, motionPlaying, motionArrows, structure, imageCount, representation, ellipsoids, bonds, distances, names, polyhedra, angles, contacts, planes, overlay, hiddenElements, surfaces, surfaceColors, surfaceOpacity]);
 
   useEffect(() => {
     if (!captureRef) return undefined;
