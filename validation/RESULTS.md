@@ -1,6 +1,6 @@
 # Validation results (2026-12-26)
 
-## Superposition of molecules (2026-12-31, not released)
+## Superposition of molecules (2026-12-31, version 0.15.0)
 
 `compare_molecules.mjs` superposes 187 pairs of molecules from the 200 COD crystals and `compare_molecules.py` repeats them with
 `GetBestRMS` of RDKit 2026.03.5, on the same atoms and bonds, hydrogens left out:
@@ -14,7 +14,7 @@
 
 RDKit was told how many hydrogens each atom has, because Lattice does not take atoms that differ in them as equivalent.
 
-## Hydrogen bonds (2026-12-31, not released)
+## Hydrogen bonds (2026-12-31, version 0.15.0)
 
 `hydrogen_bonds.mjs` finds the hydrogen bonds of the 200 COD crystals and `compare_hydrogen_bonds.py` compares them with the 23 tables that
 the authors published in the same files, read with gemmi:
@@ -29,7 +29,7 @@ the authors published in the same files, read with gemmi:
 
 Not covered: acceptors such as π systems, and any estimate of strength.
 
-## Uncertainties of distances and angles (2026-12-31, not released)
+## Uncertainties of distances and angles (2026-12-31, version 0.15.0)
 
 104 of the 200 COD crystals list distances calculated by their refinement program, almost always SHELXL, which uses the full covariance
 matrix. `compare_uncertainties.py` reads those tables with gemmi and compares them with the values of Lattice (`uncertainties.mjs`),

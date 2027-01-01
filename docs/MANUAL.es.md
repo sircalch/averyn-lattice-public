@@ -2,7 +2,7 @@
 
 [English](MANUAL.md) · **Español**
 
-Para la versión 0.14.0 beta. ¿Primera vez? Empieza por la [guía de 5 minutos](GUIA.md).
+Para la versión 0.15.0 beta. ¿Primera vez? Empieza por la [guía de 5 minutos](GUIA.md).
 
 Las capturas son de la misma interfaz abierta en un navegador; la ventana instalada puede verse un poco distinta.
 
