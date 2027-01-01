@@ -149,6 +149,8 @@ These change only the drawing and the PNG image. They are not saved or exported 
 
 ## 5. Measuring
 
+The tab has one section for each kind of measurement. Click its title to open or close it; the app remembers how you left it. The number on the right tells how many results there are.
+
 ![Measuring a distance](images/en/04-measure.png)
 
 In **Measure**, click **Measure distance** and pick two atoms, **Measure angle** and pick three (the second is the vertex), or **Measure dihedral** and pick four in a row. Distances are in Å, angles in degrees; a dihedral goes from −180° to 180°.
@@ -192,6 +194,16 @@ By default the measurement is direct, between the positions shown. **Use periodi
 - Click a row to select its atom and tick **Draw**. With **Show: One molecule** the neighbouring molecules appear.
 - In a crystal as it is in its CIF, each contact appears once, with the symmetry operation of its second ring and the uncertainties that the file allows.
 - Two rings bonded to the same metal, as in ferrocene, are not counted, nor are contacts between different alternatives of a disordered crystal. The criterion is geometric: it says nothing about the energy.
+
+**Planes through atoms** tells whether a group of atoms is flat and the angle between two groups.
+
+![Angle between the planes of two rings (COD 7049458)](images/en/25-mean-planes.png)
+
+- Press **Choose atoms**, select three or more in the view or in the list and press **Create plane**. The atoms checked in the list can be used too. There is room for four planes.
+- For each plane you get the distance of each atom (the sign is the side), the root-mean-square distance (rms) and the angle with the first. If you select another atom, its distance to the plane appears too, measured from its closest image.
+- With the uncertainties of the CIF, those of the distances and angles are given.
+- It is the least-squares plane with every atom equally important. A program that weights them, such as SHELXL, may give slightly different figures.
+- If the atoms are on a line, or spread evenly as in a tetrahedron, there is no single plane and the app does not create one.
 
 **Planes (hkl)** draws up to four families of lattice planes on the cell.
 

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { anglesCsv, coordinationShape, distancesCsv, MAX_ANGLES, MAX_REACH_ANGSTROM, neighbourAngles, neighbourFinder, type Neighbour } from "../core/coordination";
 import { isPartialSite } from "../core/occupancy";
 import type { StructureData } from "../core/structure";
+import { PanelSection } from "./PanelSection";
 import { saveCsv } from "./saveCsv";
 import { readUncertainties, withUncertainty } from "../core/uncertainties";
 
@@ -41,8 +42,7 @@ export function CoordinationPanel({ structure, selectedId, language }: Props) {
   const suffix = everyAtom ? "" : `-${centre?.label.replace(/[^\w-]+/g, "_")}`;
   const decimal = (value: number, digits: number) => value.toFixed(digits);
 
-  return <section className="panel coordination-panel" aria-labelledby="coordination-heading">
-    <div className="panel-heading"><div><h2 id="coordination-heading">{es ? "Entorno del átomo" : "Atom environment"}{centre ? ` · ${centre.label}` : ""}</h2></div></div>
+  return <PanelSection id="coordination" className="coordination-panel" title={`${es ? "Entorno del átomo" : "Atom environment"}${centre ? ` · ${centre.label}` : ""}`} openAtFirst>
     <label className="coordination-limit">{es ? "Distancia máxima (Å)" : "Maximum distance (Å)"}
       <input type="text" inputMode="decimal" value={limit} placeholder={es ? "automática" : "automatic"} aria-invalid={invalid} onChange={(event) => setLimit(event.target.value)} /></label>
     {invalid
@@ -77,5 +77,5 @@ export function CoordinationPanel({ structure, selectedId, language }: Props) {
       </div>
       {tooMany && <p className="coordinate-error" role="alert">{es ? `Son más de ${MAX_ANGLES} ángulos: usa una distancia menor o un solo átomo.` : `There are more than ${MAX_ANGLES} angles: use a shorter distance or one atom.`}</p>}
     </>}
-  </section>;
+  </PanelSection>;
 }

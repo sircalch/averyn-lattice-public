@@ -3,6 +3,7 @@ import { isPartialSite } from "../core/occupancy";
 import { HYDROGEN_RING, hydrogenRingsCsv, hydrogenRingTexts, ringContacts, ringTable, STACKING, stackingCsv, stackingTexts, type NamedRing } from "../core/rings";
 import type { StructureData } from "../core/structure";
 import { readUncertainties } from "../core/uncertainties";
+import { PanelSection } from "./PanelSection";
 import { saveCsv } from "./saveCsv";
 
 interface Props {
@@ -28,8 +29,7 @@ export function RingPanel({ structure, language, shown, onShown, onSelect }: Pro
   const atoms = ({ atoms: list }: NamedRing) => list.join(" ");
   const partial = [...stacked.flatMap((row) => [...row.first.sites, ...row.second.sites]), ...hydrogens.flatMap((row) => [row.hydrogen, ...row.ring.sites])].some(isPartialSite);
   const symmetry = [...stacked, ...hydrogens].some((row) => row.symmetry);
-  return <section className="panel ring-panel" aria-labelledby="ring-heading">
-    <div className="panel-heading"><div><h2 id="ring-heading">{es ? "Contactos entre anillos" : "Ring contacts"}</h2></div>{rings.length ? <span className="panel-count">{stacked.length + hydrogens.length}</span> : null}</div>
+  return <PanelSection id="ring" className="ring-panel" title={es ? "Contactos entre anillos" : "Ring contacts"} count={rings.length ? stacked.length + hydrogens.length : undefined}>
     {!rings.length ? <p className="muted-line">{es ? "No hay anillos planos de 5 o 6 átomos." : "There are no flat rings of 5 or 6 atoms."}</p> : <>
       <div className="coordination-export">
         <label><input type="checkbox" checked={shown} onChange={(event) => onShown(event.target.checked)} />{es ? "Dibujar" : "Draw"}</label>
@@ -58,5 +58,5 @@ export function RingPanel({ structure, language, shown, onShown, onSelect }: Pro
         ? (es ? " Bajo cada contacto, la operación de simetría del segundo anillo." : " Under each contact, the symmetry operation of its second ring.") : ""}</p>
       {partial && <p className="muted-line" role="alert">{es ? "Algunos átomos tienen ocupación parcial: esos contactos no están en todo el cristal." : "Some atoms are partly occupied: those contacts are not present throughout the crystal."}</p>}
     </>}
-  </section>;
+  </PanelSection>;
 }

@@ -33,6 +33,7 @@ Sigue la [guía de inicio](docs/GUIA.md). Todo lo demás está en el [manual](do
 - Superpone dos moléculas, como la de un cristal y la optimizada: RMSD y diferencias de distancias, ángulos y diedros.
 - Encuentra los puentes de hidrógeno, los dibuja y escribe su tabla.
 - Encuentra anillos apilados y contactos X–H···π, con sus distancias, desplazamientos y ángulos.
+- Ajusta planos por átomos: si un grupo es plano y qué ángulo forman dos, con incertidumbres.
 - Dibuja planos cristalinos (hkl), con su separación y sus ángulos, también desde un pico del difractograma.
 - Busca los huecos de un cristal: volumen, cavidades y canales, y las esferas que caben y que pueden atravesarlo.
 - Dibuja elipsoides térmicos con la probabilidad que elijas, y moléculas enteras aunque la celda las corte. En cristales desordenados puede dejar solo la posición principal, también como estructura ordenada para calcular.

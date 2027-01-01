@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { braggAngle, directionInPlane, distanceToPlane, MAX_MILLER, MAX_PLANES, PLANE_COLORS, planeAngle, planePosition, planeSpacing, readMiller, reciprocalVector, type LatticePlane } from "../core/latticePlanes";
 import type { Cell, StructureData, Vec3 } from "../core/structure";
+import { PanelSection } from "./PanelSection";
 
 interface Props {
   readonly structure: StructureData & { readonly cell: Cell };
@@ -28,8 +29,7 @@ export function PlanePanel({ structure, selectedId, language, planes, onPlanes, 
     if (hkl && !planes.some((plane) => plane.hkl.join() === hkl.join())) onPlanes([...planes, { hkl }]);
   };
   const replace = (index: number, plane: LatticePlane) => onPlanes(planes.map((item, i) => i === index ? plane : item));
-  return <section className="panel plane-panel" aria-labelledby="plane-heading">
-    <div className="panel-heading"><div><h2 id="plane-heading">{es ? "Planos (hkl)" : "Planes (hkl)"}</h2></div>{planes.length ? <span className="panel-count">{planes.length}</span> : null}</div>
+  return <PanelSection id="plane" className="plane-panel" title={es ? "Planos (hkl)" : "Planes (hkl)"} count={planes.length || undefined}>
     <form className="plane-form" onSubmit={add}>
       {["h", "k", "l"].map((name, i) => <label key={name}><span>{name}</span><input aria-label={`${es ? "Plano" : "Plane"} ${name}`} type="number" min={-MAX_MILLER} max={MAX_MILLER} step="1" value={indices[i]} onChange={(event) => setIndices(indices.map((value, j) => j === i ? event.target.value : value))} /></label>)}
       <button type="submit" className="button button-secondary" disabled={planes.length >= MAX_PLANES}>{es ? "Dibujar" : "Draw"}</button>
@@ -55,5 +55,5 @@ export function PlanePanel({ structure, selectedId, language, planes, onPlanes, 
     <p className="muted-line">{planes.length
       ? (es ? "Se dibujan dentro de la celda, con los índices de la celda actual. 2θ es para Cu Kα₁; que un plano tenga 2θ no significa que dé un pico." : "Drawn inside the cell, with the indices of the current cell. 2θ is for Cu Kα₁; a plane with a 2θ does not always give a peak.")
       : (es ? `Hasta ${MAX_PLANES} familias de planos sobre la celda.` : `Up to ${MAX_PLANES} families of planes on the cell.`)}</p>
-  </section>;
+  </PanelSection>;
 }

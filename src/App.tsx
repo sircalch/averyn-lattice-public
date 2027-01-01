@@ -34,6 +34,7 @@ import { MAX_QC_OUTPUT_BYTES } from "./core/qcOutput";
 import { FrameSelector } from "./components/FrameSelector";
 import { CoordinationPanel } from "./components/CoordinationPanel";
 import type { MoleculeOverlay } from "./components/MoleculePanel";
+import { MeanPlanePanel } from "./components/MeanPlanePanel";
 import { PlanePanel } from "./components/PlanePanel";
 import { MAX_PLANES, type LatticePlane } from "./core/latticePlanes";
 import { RingPanel } from "./components/RingPanel";
@@ -64,6 +65,7 @@ const CalculationInputPanel = lazy(() => import("./components/CalculationInputPa
 const SymmetryPanel = lazy(() => import("./components/SymmetryPanel").then((module) => ({ default: module.SymmetryPanel })));
 const VibrationPanel = lazy(() => import("./components/VibrationPanel").then((module) => ({ default: module.VibrationPanel })));
 const NO_PLANES: readonly LatticePlane[] = [];
+const NO_ATOM_PLANES: readonly (readonly string[])[] = [];
 const hasCell = (structure: StructureData): structure is StructureData & { cell: Cell } => Boolean(structure.cell);
 const MoleculePanel = lazy(() => import("./components/MoleculePanel").then((module) => ({ default: module.MoleculePanel })));
 const PowderPanel = lazy(() => import("./components/PowderPanel").then((module) => ({ default: module.PowderPanel })));
@@ -344,8 +346,15 @@ export default function App() {
     setError(undefined);
   };
 
+  // Planes through atoms belong to one file; the atoms may move, and their planes with them.
+  const [atomPlanes, setAtomPlanes] = useState<{ source: string; planes: readonly (readonly string[])[]; draft?: readonly string[] | undefined }>({ source: "", planes: [] });
+  const ownPlanes = structure && atomPlanes.source === structure.sourceText ? atomPlanes : undefined;
+  const planeDraft = ownPlanes?.draft;
+  const setPlaneDraft = (draft: readonly string[] | undefined) => setAtomPlanes((current) => ({ source: structure?.sourceText ?? "", planes: current.source === structure?.sourceText ? current.planes : [], draft }));
+  const setMeanPlanes = (next: readonly (readonly string[])[]) => setAtomPlanes((current) => ({ ...current, source: structure?.sourceText ?? "", planes: next }));
   const selectSite = (id: string) => {
     setSelectedId(id);
+    if (planeDraft) setPlaneDraft(planeDraft.includes(id) ? planeDraft.filter((other) => other !== id) : [...planeDraft, id]);
     if (!measurementMode) return;
     const needed = MEASURED_ATOMS[measurementMode];
     const next = measurementIds.includes(id) ? measurementIds : [...measurementIds, id].slice(-needed);
@@ -1107,7 +1116,7 @@ export default function App() {
                 {overlaps.length ? <p className="overlap-warning" role="alert"><strong>{es
                 ? `Hay ${overlaps.length === 1 ? "un par" : `${overlaps.length} pares`} de átomos encimados (a menos de 0.5 Å).`
                 : `${overlaps.length === 1 ? "One pair" : `${overlaps.length} pairs`} of atoms overlap (closer than 0.5 Å).`}</strong> {overlaps.slice(0, 3).map(({ first, second, distance }) => `${first.label}–${second.label}: ${distance.toFixed(3)} Å`).join("; ")}{overlaps.length > 3 ? "…" : ""} {es ? "Revísalos antes de calcular." : "Check them before any calculation."}</p> : null}
-              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} hydrogenBondChoice={hydrogenBondChoice} onHydrogenBondChoice={setHydrogenBondChoice} planes={planes} voids={voidsShown && voids?.regions.length ? voids : undefined} look={look} ringsShown={ringsShown} onRingsShown={setRingsShown} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} overlay={overlay} />
+              <StructureViewport structure={structure} selectedId={selectedId} onSelect={selectSite} language={language} distancePairs={annotatedPairs} hydrogenBondChoice={hydrogenBondChoice} onHydrogenBondChoice={setHydrogenBondChoice} planes={planes} atomPlanes={ownPlanes?.planes} voids={voidsShown && voids?.regions.length ? voids : undefined} look={look} ringsShown={ringsShown} onRingsShown={setRingsShown} optionsSlot={optionsSlot} grids={grids} vibration={vibrationsDrawable ? vibrationView : undefined} overlay={overlay} />
               {vibrations && vibrationsOpen ? <Suspense fallback={null}><VibrationPanel key={structure.sourceText.length + structure.filename} vibrations={vibrations} structure={structure} drawable={vibrationsDrawable} language={language} onView={setVibrationView} onShowGeometry={vibrationFrame === undefined ? undefined : () => showFrame(vibrationFrame)} onClose={() => setVibrationsOpen(false)} /></Suspense> : null}
               {structure.metadata.qcProgram && structure.metadata.xyzFrameCount && !(vibrations && vibrationsOpen) ? <EnergyPlot xyz={structure.sourceText} frame={Number(structure.metadata.xyzFrame) - 1} locked={Boolean(structure.operations?.length)} language={language} filename={structure.filename} onChange={showFrame} /> : null}
               {comparing ? <Suspense fallback={null}><MoleculePanel key={structure.filename + structure.sourceText.length} structure={structure} selectedId={selectedId} language={language} onView={setOverlay} onClose={() => setComparing(false)} /></Suspense> : null}
@@ -1180,9 +1189,9 @@ export default function App() {
                 <p className="muted-line">{usePeriodicImages ? (language === "es" ? "Imagen periódica mínima por búsqueda del vector de red más cercano en ejes periódicos." : "Minimum periodic image by closest-lattice-vector search along periodic axes.") : (language === "es" ? "Distancia (Å), ángulo y diedro (°) directos, sin buscar imágenes periódicas." : "Direct distance (Å), angle and dihedral (°), without looking for periodic images.")}</p>
                 <label className="periodic-measure-toggle"><input type="checkbox" checked={usePeriodicImages} disabled={!structure.cell || !structure.pbc.some(Boolean)} onChange={(event) => setUsePeriodicImages(event.target.checked)} />{language === "es" ? "Usar imágenes periódicas" : "Use periodic images"}</label>
                 <div className="measurement-actions">
-                  <button className={`button button-secondary${measurementMode === "distance" ? " active" : ""}`} type="button" aria-pressed={measurementMode === "distance"} onClick={() => { setMeasurementMode("distance"); setMeasurementIds([]); }}>{language === "es" ? "Medir distancia" : "Measure distance"}</button>
-                  <button className={`button button-secondary${measurementMode === "angle" ? " active" : ""}`} type="button" aria-pressed={measurementMode === "angle"} onClick={() => { setMeasurementMode("angle"); setMeasurementIds([]); }}>{language === "es" ? "Medir ángulo" : "Measure angle"}</button>
-                  <button className={`button button-secondary${measurementMode === "dihedral" ? " active" : ""}`} type="button" aria-pressed={measurementMode === "dihedral"} onClick={() => { setMeasurementMode("dihedral"); setMeasurementIds([]); }}>{language === "es" ? "Medir diedro" : "Measure dihedral"}</button>
+                  <button className={`button button-secondary${measurementMode === "distance" ? " active" : ""}`} type="button" aria-pressed={measurementMode === "distance"} onClick={() => { setMeasurementMode("distance"); setMeasurementIds([]); if (planeDraft) setPlaneDraft(undefined); }}>{language === "es" ? "Medir distancia" : "Measure distance"}</button>
+                  <button className={`button button-secondary${measurementMode === "angle" ? " active" : ""}`} type="button" aria-pressed={measurementMode === "angle"} onClick={() => { setMeasurementMode("angle"); setMeasurementIds([]); if (planeDraft) setPlaneDraft(undefined); }}>{language === "es" ? "Medir ángulo" : "Measure angle"}</button>
+                  <button className={`button button-secondary${measurementMode === "dihedral" ? " active" : ""}`} type="button" aria-pressed={measurementMode === "dihedral"} onClick={() => { setMeasurementMode("dihedral"); setMeasurementIds([]); if (planeDraft) setPlaneDraft(undefined); }}>{language === "es" ? "Medir diedro" : "Measure dihedral"}</button>
                   <button className="text-button" type="button" onClick={() => { setMeasurementMode(undefined); setMeasurementIds([]); }}>{language === "es" ? "Limpiar" : "Clear"}</button>
                 </div>
                 {measurementMode && <p className="measurement-prompt" role="status">{language === "es"
@@ -1199,6 +1208,7 @@ export default function App() {
               {toolTab === "measure" && <CoordinationPanel structure={structure} selectedId={selectedId} language={language} />}
               {toolTab === "measure" && <HydrogenBondPanel structure={structure} language={language} choice={hydrogenBondChoice} onChoice={setHydrogenBondChoice} onSelect={selectSite} />}
               {toolTab === "measure" && <RingPanel structure={structure} language={language} shown={ringsShown} onShown={setRingsShown} onSelect={selectSite} />}
+              {toolTab === "measure" && <MeanPlanePanel structure={structure} selectedId={selectedId} checkedIds={groupSiteIds} language={language} planes={ownPlanes?.planes ?? NO_ATOM_PLANES} onPlanes={setMeanPlanes} draft={planeDraft} onDraft={(draft) => { if (draft) { setMeasurementMode(undefined); setMeasurementIds([]); } setPlaneDraft(draft); }} onLook={(direction) => setLook({ direction })} />}
               {toolTab === "measure" && hasCell(structure) && <PlanePanel structure={structure} selectedId={selectedId} language={language} planes={planes} onPlanes={setPlanes} onLook={(direction) => setLook({ direction })} />}
               {toolTab === "measure" && hasCell(structure) && structure.pbc.every(Boolean) && <VoidPanel structure={structure} language={language} voids={voids} onVoids={(next) => { setFoundVoids(next && { of: structure, voids: next }); setVoidsShown(true); }} shown={voidsShown} onShown={setVoidsShown} />}
               </div>

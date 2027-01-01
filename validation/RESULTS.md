@@ -1,5 +1,17 @@
 # Validation results (2026-12-26)
 
+## Planes through atoms (2027-01-01, not released)
+
+`mean_planes.mjs` fits planes to rings and to groups of 3 to 10 atoms chosen at random in the 200 COD crystals, and `compare_mean_planes.py`
+repeats them with NumPy (singular values) and SciPy. All 1,159 agree:
+
+- **Distances of the atoms and rms**: within 3·10⁻¹³ Å. **Angles between planes**: the same as written.
+- **Groups cut by the cell**: every atom is an image by a lattice translation, and the group is as compact as the closest images allow.
+- **Uncertainties**: 1,253 distances compared with the spread of 4,000 random moves of the coordinates. Median ratio 0.99; 95 % between 0.82 and 1.13,
+  which includes the rounding to one or two digits. Those of the angles were not compared.
+
+The comparison showed 8 groups, as symmetric as a tetrahedron, without a single best plane. They are now refused.
+
 ## Voids (2026-12-31, not released)
 
 `voids.mjs` finds the voids of the 200 COD crystals with a probe of 1.2 Å, and `compare_voids.py` repeats them by another method with SciPy 1.18.1

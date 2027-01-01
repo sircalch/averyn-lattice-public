@@ -643,6 +643,16 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .plane-list .swatch { display: inline-block; margin-right: 6px; vertical-align: -1px; }
 .plane-actions { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .plane-actions .text-button { min-height: 22px; padding: 0; }
+.plane-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 14px 8px; }
+.plane-buttons .button { min-height: 26px; padding: 0 12px; }
+.plane-draft { margin: 0 14px 8px; font-size: 12px; overflow-wrap: anywhere; }
+.plane-deviations { margin: 2px 0 6px; padding: 0; list-style: none; columns: 2; column-gap: 18px; }
+.plane-deviations li { display: flex; justify-content: space-between; padding: 1px 0; border: 0; break-inside: avoid; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding-right: 14px; }
+.section-heading button { display: flex; flex: 1; align-items: center; gap: 7px; min-height: 32px; padding: 0 0 0 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.section-heading button::before { width: 0; height: 0; border: 4px solid transparent; border-right-width: 0; border-left: 5px solid var(--muted); content: ""; }
+.section-heading button[aria-expanded="true"]::before { transform: rotate(90deg); }
+.section-heading button:hover { background: var(--line-soft); }
 .void-total { margin: 0 14px 6px; font-size: 13px; }
 .void-without { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 14px 8px; padding: 0; border: 0; font-size: 12px; }
 .void-without legend { padding: 0; color: var(--muted); }

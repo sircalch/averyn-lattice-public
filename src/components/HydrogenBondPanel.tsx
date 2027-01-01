@@ -3,6 +3,7 @@ import { hydrogenBonds, hydrogenBondsCsv, hydrogenBondTable, hydrogenBondTexts, 
 import { isPartialSite } from "../core/occupancy";
 import type { StructureData } from "../core/structure";
 import { readUncertainties } from "../core/uncertainties";
+import { PanelSection } from "./PanelSection";
 import { saveCsv } from "./saveCsv";
 
 export interface HydrogenBondChoice { readonly shown: boolean; readonly weak: boolean }
@@ -22,8 +23,7 @@ export function HydrogenBondPanel({ structure, language, choice, onChoice, onSel
   const hasHydrogen = structure.sites.some((site) => site.element === "H");
   const { rows, independent } = useMemo(() => hydrogenBondTable(structure, hydrogenBonds(structure, choice.weak)), [structure, choice.weak]);
   const uncertainty = useMemo(() => readUncertainties(structure), [structure]);
-  return <section className="panel hydrogen-bond-panel" aria-labelledby="hydrogen-bond-heading">
-    <div className="panel-heading"><div><h2 id="hydrogen-bond-heading">{es ? "Puentes de hidrógeno" : "Hydrogen bonds"}</h2></div>{hasHydrogen ? <span className="panel-count">{rows.length}</span> : null}</div>
+  return <PanelSection id="hydrogen-bond" className="hydrogen-bond-panel" title={es ? "Puentes de hidrógeno" : "Hydrogen bonds"} count={hasHydrogen ? rows.length : undefined}>
     {!hasHydrogen ? <p className="muted-line">{es ? "La estructura no tiene hidrógenos." : "The structure has no hydrogens."}</p> : <>
       <div className="coordination-export">
         <label><input type="checkbox" checked={choice.shown} onChange={(event) => onChoice({ ...choice, shown: event.target.checked })} />{es ? "Dibujar" : "Draw"}</label>
@@ -44,5 +44,5 @@ export function HydrogenBondPanel({ structure, language, choice, onChoice, onSel
         ? (es ? " Bajo cada uno, la operación de simetría del aceptor." : " Under each one, the symmetry operation of the acceptor.") : ""}</p>
       {rows.some((row) => isPartialSite(row.hydrogen) || isPartialSite(row.acceptor)) && <p className="muted-line" role="alert">{es ? "Algunos átomos tienen ocupación parcial: esos puentes no están en todo el cristal." : "Some atoms are partly occupied: those hydrogen bonds are not present throughout the crystal."}</p>}
     </>}
-  </section>;
+  </PanelSection>;
 }

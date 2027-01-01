@@ -149,6 +149,8 @@ Cambian solo el dibujo y la imagen PNG. No se guardan ni se exportan con la estr
 
 ## 5. Medir
 
+La pestaña tiene una sección para cada tipo de medida. Pulsa su título para abrirla o cerrarla; la app recuerda cómo la dejaste. El número de la derecha dice cuántos resultados hay.
+
 ![Medir una distancia](images/es/04-measure.png)
 
 En **Medir**, pulsa **Medir distancia** y elige dos átomos, **Medir ángulo** y elige tres (el segundo es el vértice), o **Medir diedro** y elige cuatro seguidos. Las distancias van en Å y los ángulos en grados; el diedro va de −180° a 180°.
@@ -192,6 +194,16 @@ Por defecto la medida es directa, entre las posiciones que se ven. **Usar imáge
 - Pulsa una fila para seleccionar su átomo y marca **Dibujar**. Con **Mostrar: Una molécula** aparecen las moléculas vecinas.
 - En un cristal tal como viene en su CIF, cada contacto sale una vez, con la operación de simetría del segundo anillo y las incertidumbres que el archivo permita.
 - No se cuentan los dos anillos unidos a un mismo metal, como en el ferroceno, ni los contactos entre alternativas distintas de un cristal desordenado. El criterio es geométrico: no dice nada de la energía.
+
+**Planos por átomos** dice si un grupo de átomos es plano y qué ángulo forman dos grupos.
+
+![Ángulo entre los planos de dos anillos (COD 7049458)](images/es/25-mean-planes.png)
+
+- Pulsa **Elegir átomos**, selecciona tres o más en la vista o en la lista y pulsa **Crear plano**. También sirven los átomos marcados en la lista. Caben cuatro planos.
+- De cada plano se da la distancia de cada átomo (el signo es el lado), la distancia media cuadrática (rms) y el ángulo con el primero. Si seleccionas otro átomo, sale también su distancia al plano, medida desde su imagen más cercana.
+- Con las incertidumbres del CIF, se dan las de las distancias y los ángulos.
+- Es el plano de mínimos cuadrados con todos los átomos igual de importantes. Un programa que los pese, como SHELXL, puede dar cifras algo distintas.
+- Si los átomos están en línea, o repartidos por igual como en un tetraedro, no hay un plano único y la app no lo crea.
 
 **Planos (hkl)** dibuja hasta cuatro familias de planos cristalinos sobre la celda.
 

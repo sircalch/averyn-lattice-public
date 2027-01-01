@@ -21,6 +21,7 @@ import type { AtomicSite, StructureData, Vec3 } from "../core/structure";
 import { sharedPositionGroups } from "../core/occupancy";
 import { wholeMolecules } from "../core/molecules";
 import { principalAxes, probabilityScale, readDisplacements } from "../core/displacements";
+import { meanPlane, MEAN_PLANE_COLORS, meanPlanePolygons } from "../core/meanPlanes";
 import type { Voids } from "../core/voids";
 import { suggestedIsovalue, type VolumetricGrid } from "../core/volumetric";
 import type { VibrationView } from "./VibrationPanel";
@@ -40,6 +41,8 @@ interface Props {
   readonly hydrogenBondChoice?: HydrogenBondChoice;
   readonly onHydrogenBondChoice?: (choice: HydrogenBondChoice) => void;
   readonly planes?: readonly LatticePlane[];
+  /** Atoms of each least-squares plane. */
+  readonly atomPlanes?: readonly (readonly string[])[] | undefined;
   /** Free space of the crystal, drawn in place of the surface of a grid. */
   readonly voids?: Pick<Voids, "grid" | "level"> | undefined;
   /** Direction to look along, asked for from another panel. A new object turns the view. */
@@ -83,7 +86,7 @@ function readSavedView(): SavedView | undefined {
   }
 }
 
-export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, planes, voids, look, ringsShown = false, onRingsShown, optionsSlot, grids, vibration, overlay }: Props) {
+export function StructureViewport({ structure: fullStructure, selectedId, onSelect, language, distancePairs, hydrogenBondChoice, onHydrogenBondChoice, planes, atomPlanes, voids, look, ringsShown = false, onRingsShown, optionsSlot, grids, vibration, overlay }: Props) {
   const [yaw, setYaw] = useState(0.72);
   const [pitch, setPitch] = useState(-0.48);
   const [zoom, setZoom] = useState(1);
@@ -285,6 +288,9 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
   const contacts = useMemo(() => bondLines || linesOfRings ? [...(bondLines ?? []), ...(linesOfRings ?? [])] : undefined, [bondLines, linesOfRings]);
   const planeCell = drawn.cell;
   const drawnPlanes = useMemo(() => planes?.length && planeCell ? planes.map((plane, index) => ({ color: PLANE_COLORS[index]!, polygons: planePolygons(planeCell, plane) })) : undefined, [planes, planeCell]);
+  const fittedPlanes = useMemo(() => atomPlanes?.flatMap((ids) => meanPlane(fullStructure, ids) ?? []), [atomPlanes, fullStructure]);
+  const sheets = useMemo(() => fittedPlanes?.length ? [...drawnPlanes ?? [], ...fittedPlanes.map((plane, index) => ({ color: MEAN_PLANE_COLORS[index]!, polygons: meanPlanePolygons(plane, drawn.sites, (id) => originals.get(id) ?? id) }))] : drawnPlanes, [fittedPlanes, drawnPlanes, drawn, originals]);
+  const cutPlanes = fittedPlanes?.length ? sheets!.slice(drawnPlanes?.length ?? 0).filter(({ polygons }) => !polygons.length).length : 0;
   const drawnVoids = planeCell ? voids : undefined;
   const compoundBonds = useMemo(() => allBonds && withoutMetalContacts(allBonds), [allBonds]);
   const bonds = metalContacts ? allBonds : compoundBonds;
@@ -405,6 +411,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
       : es ? `${linesOfRings.length} contactos entre anillos dibujados, donde se ven todos sus átomos. La tabla está en Medir.${linesOfRings.length || arranged === "one" || !fullStructure.cell ? "" : " Para verlos, elige Mostrar: Una molécula."}`
         : `${linesOfRings.length} ring contacts drawn, where all their atoms are visible. The table is in Measure.${linesOfRings.length || arranged === "one" || !fullStructure.cell ? "" : " To see them, choose Show: One molecule."}`}</p> : null}
     {planes?.length && instanced && !drawnPlanes ? <p className="option-note" role="status">{es ? "Los planos (hkl) se ven cuando se muestra la celda." : "The (hkl) planes appear when the cell is shown."}</p> : null}
+    {cutPlanes && instanced ? <p className="option-note" role="status">{es ? "La celda corta el grupo de átomos de algún plano. Para verlo, elige Mostrar: Una molécula." : "The cell cuts the atoms of some plane. To see it, choose Show: One molecule."}</p> : null}
     {voids && instanced && !drawnVoids ? <p className="option-note" role="status">{es ? "Los huecos se ven cuando se muestra la celda." : "The voids appear when the cell is shown."}</p> : null}
     {hiddenCount ? <p className="option-note" role="status">{es
       ? `${hiddenCount} ${hiddenElements.length || shownParts ? "átomos" : "hidrógenos"} ocultos solo en la vista y en la imagen. Siguen en las medidas y exportaciones.`
@@ -472,7 +479,7 @@ export function StructureViewport({ structure: fullStructure, selectedId, onSele
           bonds={bonds}
           distances={distances}
           contacts={contacts}
-          planes={drawnPlanes}
+          planes={sheets}
           overlay={sticks}
           angles={angles}
           hiddenElements={hiddenElements}

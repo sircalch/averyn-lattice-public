@@ -38,10 +38,10 @@ export interface Ring {
   readonly capped: readonly Vec3[];
 }
 
-const centreOf = (points: readonly Vec3[]): Vec3 => points.reduce<Vec3>(plus, NONE).map((value) => value / points.length) as unknown as Vec3;
+export const centreOf = (points: readonly Vec3[]): Vec3 => points.reduce<Vec3>(plus, NONE).map((value) => value / points.length) as unknown as Vec3;
 
 /** Normal of the least-squares plane, every atom with the same weight. */
-function normalOf(points: readonly Vec3[], centre: Vec3): Vec3 {
+export function normalOf(points: readonly Vec3[], centre: Vec3): Vec3 {
   let [xx, yy, zz, yz, xz, xy] = [0, 0, 0, 0, 0, 0];
   for (const [x, y, z] of points.map((point) => minus(point, centre))) {
     xx += y * y + z * z; yy += x * x + z * z; zz += x * x + y * y;

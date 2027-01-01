@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { isPartialSite } from "../core/occupancy";
 import { cartesianToFractional, type Cell, type StructureData } from "../core/structure";
 import { DEFAULT_PROBE, findVoids, looseKinds, PROBE_LIMITS, voidsCsv, type VoidRegion, type Voids } from "../core/voids";
+import { PanelSection } from "./PanelSection";
 import { saveCsv } from "./saveCsv";
 
 interface Props {
@@ -51,8 +52,7 @@ export function VoidPanel({ structure, language, voids, onVoids, shown, onShown 
     counted.some(isPartialSite) && (es ? "Hay átomos con ocupación parcial: cuentan como si estuvieran todos." : "Some atoms are partly occupied: they count as if they were all there."),
     counted.some((site) => site.element === "C") && !counted.some((site) => site.element === "H") && (es ? "La estructura no tiene hidrógenos: los huecos salen mayores de lo que son." : "The structure has no hydrogens: the voids come out larger than they are."),
   ].filter(Boolean);
-  return <section className="panel void-panel" aria-labelledby="void-heading">
-    <div className="panel-heading"><div><h2 id="void-heading">{es ? "Huecos" : "Voids"}</h2></div>{voids ? <span className="panel-count">{voids.regions.length}</span> : null}</div>
+  return <PanelSection id="void" className="void-panel" title={es ? "Huecos" : "Voids"} count={voids?.regions.length}>
     <form className="plane-form" onSubmit={calculate}>
       <label><span>{es ? "Radio de la sonda (Å)" : "Probe radius (Å)"}</span><input type="text" inputMode="decimal" value={radius} aria-invalid={error} onChange={(event) => setRadius(event.target.value)} /></label>
       <button type="submit" className="button button-secondary" disabled={working || !counted.length}>{working ? (es ? "Calculando…" : "Calculating…") : (es ? "Calcular" : "Calculate")}</button>
@@ -84,5 +84,5 @@ export function VoidPanel({ structure, language, voids, onVoids, shown, onShown 
         ? "Esferas en diámetro. Los átomos tienen su radio de van der Waals (Alvarez, 2013); con otros radios cambian los resultados."
         : "Spheres given as diameters. Atoms have their van der Waals radius (Alvarez, 2013); other radii change the results."}{kinds.length ? (es ? " Lo que marques en «Calcular sin» se quita solo de este cálculo." : " What you check under “Calculate without” is left out of this calculation only.") : ""}</p>
     </> : <p className="muted-line">{es ? "Busca el espacio libre del cristal haciendo rodar una esfera entre los átomos." : "Finds the free space of the crystal by rolling a sphere between the atoms."}</p>}
-  </section>;
+  </PanelSection>;
 }
