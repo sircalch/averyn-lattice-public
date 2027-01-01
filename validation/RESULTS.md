@@ -1,6 +1,6 @@
 # Validation results (2026-12-26)
 
-## Tables for articles (2027-01-01, not released)
+## Tables for articles (2027-01-01, version 0.17.0)
 
 `article_tables.mjs` writes the tables of 200 crystals of the COD and `compare_article_tables.py` checks them with gemmi 0.7.5 and NumPy.
 
@@ -9,7 +9,7 @@
 - Against the distances published in the same files, without hydrogens: 5,459 of 5,743 are in the tables. A review of the rest found metal–metal contacts, contacts longer than a bond (sum of covalent radii + 0.4 Å), bonds between alternatives of disorder, and values rounded in the last digit by the file. Of 10,396 angles, 9,563 are in the tables; most of the others need one of those absent bonds.
 - The tables were opened in Word (Microsoft 365, Windows 11): lines, subscripts, superscripts and italics are kept. Other word processors were not tried.
 
-## Table of crystal data (2027-01-01, not released)
+## Table of crystal data (2027-01-01, version 0.17.0)
 
 `crystal_data.mjs` builds the table of 200 crystals of the COD and `compare_crystal_data.py` reads the same files with gemmi 0.7.5.
 
