@@ -1,5 +1,5 @@
 import { cifPrecision, type ListedPrecision } from "./cif";
-import type { AtomicSite, StructureData, Vec3 } from "./structure";
+import { cartesianToFractional, fractionalToCartesian, type AtomicSite, type StructureData, type Vec3 } from "./structure";
 
 type Rotation = ListedPrecision["rotations"][number];
 /** Symmetry operation on fractional coordinates: rotation · x + translation. */
@@ -18,6 +18,17 @@ export function listedAtoms(structure: StructureData): ListedPrecision | undefin
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Operation that takes the listed atom `id` to `position`, seen after `home` puts another atom in the file: "-x,y+1/2,-z".
+ * Empty if it stays where it is listed, also when a symmetry element passes through it.
+ */
+export function symmetryFrom(home: Operation, { id, position }: { readonly id: string; readonly position: Vec3 }, { sites, cell }: ListedPrecision): string {
+  const site = sites.get(id)!, fractional = cartesianToFractional(position, cell);
+  const away = applied(home, fractional).map((value, i) => value - site.listed[i]!);
+  if (Math.hypot(...fractionalToCartesian(asVec3(away), cell)) < 0.01) return "";
+  return operationText(composed(home, inverted(toListed(site, fractional))));
 }
 
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

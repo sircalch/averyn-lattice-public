@@ -1,7 +1,7 @@
 import { VAN_DER_WAALS } from "./atomRadii";
 import { forEachPair, type Bond } from "./bonds";
 import { cannotBond, possibleBonds, readDisorder } from "./disorder";
-import { composed, fileLabel, inverted, listedAtoms, operationText, toListed } from "./listedCrystal";
+import { fileLabel, listedAtoms, symmetryFrom, toListed } from "./listedCrystal";
 import { angleDegrees } from "./measurements";
 import { cartesianToFractional, type AtomicSite, type StructureData, type Vec3 } from "./structure";
 import { csvOf } from "./studyExport";
@@ -100,6 +100,8 @@ export interface HydrogenBondRow extends HydrogenBond {
   readonly labels: readonly [string, string, string];
   /** Operation that takes the listed acceptor to the one joined to the listed donor; empty for the listed one itself. */
   readonly symmetry: string;
+  /** The same for the donor, when the file lists its hydrogen next to another of its copies. */
+  readonly donorSymmetry: string;
 }
 
 /**
@@ -109,17 +111,16 @@ export interface HydrogenBondRow extends HydrogenBond {
 export function hydrogenBondTable(structure: StructureData, bonds: readonly HydrogenBond[]): { readonly rows: HydrogenBondRow[]; readonly independent: boolean } {
   const listed = structure.cell && listedAtoms(structure);
   if (!listed) {
-    return { independent: false, rows: bonds.map((bond) => ({ ...bond, labels: [bond.donor.label, bond.hydrogen.label, bond.acceptor.label], symmetry: "" })) };
+    return { independent: false, rows: bonds.map((bond) => ({ ...bond, labels: [bond.donor.label, bond.hydrogen.label, bond.acceptor.label], symmetry: "", donorSymmetry: "" })) };
   }
   const rows = bonds.filter((bond) => bond.hydrogen.id.endsWith(":0")).map((bond) => {
     const own = listed.sites.get(bond.hydrogen.id)!;
-    const other = listed.sites.get(bond.acceptor.id)!;
-    // Undo the operation that placed this hydrogen, so that the donor is the one of the file.
-    const symmetry = operationText(composed(
-      toListed(own, cartesianToFractional(bond.points[1].position, listed.cell)),
-      inverted(toListed(other, cartesianToFractional(bond.points[2].position, listed.cell))),
-    ));
-    return { ...bond, labels: [fileLabel(bond.donor), fileLabel(bond.hydrogen), fileLabel(bond.acceptor)] as const, symmetry };
+    // Undo the operation that placed this hydrogen, so that it is the one of the file.
+    const home = toListed(own, cartesianToFractional(bond.points[1].position, listed.cell));
+    return {
+      ...bond, labels: [fileLabel(bond.donor), fileLabel(bond.hydrogen), fileLabel(bond.acceptor)] as const,
+      symmetry: symmetryFrom(home, bond.points[2], listed), donorSymmetry: symmetryFrom(home, bond.points[0], listed),
+    };
   });
   return { rows, independent: true };
 }
@@ -135,8 +136,8 @@ export function hydrogenBondTexts({ points: [donor, hydrogen, acceptor], donorHy
 }
 
 export function hydrogenBondsCsv(rows: readonly HydrogenBondRow[], uncertainty: Uncertainty | undefined): string {
-  return csvOf(["donor", "hydrogen", "acceptor", "symmetry_acceptor", "d_DH_angstrom", "d_HA_angstrom", "d_DA_angstrom", "angle_DHA_degrees"], rows.map((row) => {
+  return csvOf(["donor", "hydrogen", "acceptor", "symmetry_donor", "symmetry_acceptor", "d_DH_angstrom", "d_HA_angstrom", "d_DA_angstrom", "angle_DHA_degrees"], rows.map((row) => {
     const [dh, ha, da, angle] = hydrogenBondTexts(row, uncertainty);
-    return { donor: row.labels[0], hydrogen: row.labels[1], acceptor: row.labels[2], symmetry_acceptor: row.symmetry, d_DH_angstrom: dh, d_HA_angstrom: ha, d_DA_angstrom: da, angle_DHA_degrees: angle };
+    return { donor: row.labels[0], hydrogen: row.labels[1], acceptor: row.labels[2], symmetry_donor: row.donorSymmetry, symmetry_acceptor: row.symmetry, d_DH_angstrom: dh, d_HA_angstrom: ha, d_DA_angstrom: da, angle_DHA_degrees: angle };
   }));
 }

@@ -1,8 +1,11 @@
 import { useMemo } from "react";
+import { hydrogenRingArticle, stackingArticle } from "../core/articleTables";
 import { isPartialSite } from "../core/occupancy";
 import { HYDROGEN_RING, hydrogenRingsCsv, hydrogenRingTexts, ringContacts, ringTable, STACKING, stackingCsv, stackingTexts, type NamedRing } from "../core/rings";
 import type { StructureData } from "../core/structure";
 import { readUncertainties } from "../core/uncertainties";
+import { CopyTableButton } from "./CopyTableButton";
+import { SymmetryNote } from "./SymmetryNote";
 import { PanelSection } from "./PanelSection";
 import { saveCsv } from "./saveCsv";
 
@@ -15,7 +18,6 @@ interface Props {
 }
 
 const LISTED = 40;
-const operation = (text: string) => text ? <small>{text.replaceAll("-", "−").replaceAll(",", ", ")}</small> : null;
 
 /** Stacked rings and X–H···π contacts of the structure. */
 export function RingPanel({ structure, language, shown, onShown, onSelect }: Props) {
@@ -33,21 +35,23 @@ export function RingPanel({ structure, language, shown, onShown, onSelect }: Pro
     {!rings.length ? <p className="muted-line">{es ? "No hay anillos planos de 5 o 6 átomos." : "There are no flat rings of 5 or 6 atoms."}</p> : <>
       <div className="coordination-export">
         <label><input type="checkbox" checked={shown} onChange={(event) => onShown(event.target.checked)} />{es ? "Dibujar" : "Draw"}</label>
+        {stacked.length > 0 && <CopyTableButton language={language} label={es ? "Copiar apilados" : "Copy stacked"} make={() => stackingArticle(table, uncertainty, language)} />}
         {stacked.length > 0 && <button type="button" className="text-button" onClick={() => saveCsv(stackingCsv(table, uncertainty), `${name}-stacked-rings.csv`)}>{es ? "Apilados (CSV)" : "Stacked (CSV)"}</button>}
+        {hydrogens.length > 0 && <CopyTableButton language={language} label={es ? "Copiar X–H···π" : "Copy X–H···π"} make={() => hydrogenRingArticle(table, uncertainty, language)} />}
         {hydrogens.length > 0 && <button type="button" className="text-button" onClick={() => saveCsv(hydrogenRingsCsv(table, uncertainty), `${name}-XH-pi.csv`)}>X–H···π (CSV)</button>}
       </div>
       {stacked.length > 0 ? <table className="coordination-table contact-table stacking-table">
         <thead><tr><th>{es ? "Apilados" : "Stacked"}</th><th>Cg···Cg</th><th>{es ? "Planos" : "Planes"}</th><th>{es ? "Despl." : "Offset"}</th><th>{es ? "Áng. (°)" : "Ang. (°)"}</th></tr></thead>
         <tbody>{stacked.slice(0, LISTED).map((row, i) => {
           const { distance, degrees, separations, offsets } = stackingTexts(row, uncertainty);
-          return <tr key={i}><td><button type="button" className="text-button" onClick={() => onSelect(row.first.sites[0]!.id)}>{row.names.join("···")}</button>{operation(row.symmetry)}</td><td>{distance}</td><td>{separations[0]}</td><td>{offsets[0]}</td><td>{degrees}</td></tr>;
+          return <tr key={i}><td><button type="button" className="text-button" onClick={() => onSelect(row.first.sites[0]!.id)}>{row.names.join("···")}</button><SymmetryNote other={row.symmetry} /></td><td>{distance}</td><td>{separations[0]}</td><td>{offsets[0]}</td><td>{degrees}</td></tr>;
         })}</tbody>
       </table> : <p className="muted-line">{es ? "No hay anillos apilados." : "There are no stacked rings."}</p>}
       {hydrogens.length > 0 ? <table className="coordination-table contact-table">
         <thead><tr><th>X–H···π</th><th>H···Cg (Å)</th><th>X···Cg (Å)</th><th>{es ? "Áng. (°)" : "Ang. (°)"}</th></tr></thead>
         <tbody>{hydrogens.slice(0, LISTED).map((row, i) => {
           const [hydrogen, donor, , angle] = hydrogenRingTexts(row, uncertainty);
-          return <tr key={i}><td><button type="button" className="text-button" onClick={() => onSelect(row.hydrogen.id)}>{`${row.labels[0]}–${row.labels[1]}···${row.labels[2]}`}</button>{operation(row.symmetry)}</td><td>{hydrogen}</td><td>{donor}</td><td>{angle}</td></tr>;
+          return <tr key={i}><td><button type="button" className="text-button" onClick={() => onSelect(row.hydrogen.id)}>{`${row.labels[0]}–${row.labels[1]}···${row.labels[2]}`}</button><SymmetryNote donor={row.donorSymmetry} other={row.symmetry} /></td><td>{hydrogen}</td><td>{donor}</td><td>{angle}</td></tr>;
         })}</tbody>
       </table> : null}
       {Math.max(stacked.length, hydrogens.length) > LISTED && <p className="muted-line">{es ? `Se muestran ${LISTED} filas de cada tabla; los CSV las tienen todas.` : `${LISTED} rows of each table are shown; the CSV files have them all.`}</p>}

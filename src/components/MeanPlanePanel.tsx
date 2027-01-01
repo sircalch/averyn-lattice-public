@@ -1,7 +1,9 @@
 import { useMemo } from "react";
+import { meanPlaneArticle } from "../core/articleTables";
 import { deviationTexts, distanceText, MAX_MEAN_PLANES, MAX_PLANE_ATOMS, meanPlane, meanPlanesCsv, MEAN_PLANE_COLORS, planesAngleText, type MeanPlane } from "../core/meanPlanes";
 import type { StructureData, Vec3 } from "../core/structure";
 import { readUncertainties } from "../core/uncertainties";
+import { CopyTableButton } from "./CopyTableButton";
 import { PanelSection } from "./PanelSection";
 import { saveCsv } from "./saveCsv";
 
@@ -47,6 +49,7 @@ export function MeanPlanePanel({ structure, selectedId, checkedIds, language, pl
     </> : <div className="plane-buttons">
       <button type="button" className="button button-secondary" disabled={full} onClick={() => onDraft([])}>{es ? "Elegir átomos" : "Choose atoms"}</button>
       {checkedIds.length >= 3 ? <button type="button" className="text-button" disabled={full || !possible} onClick={create}>{es ? `Usar los ${checkedIds.length} marcados` : `Use the ${checkedIds.length} checked`}</button> : null}
+      {fitted.length ? <CopyTableButton language={language} make={() => meanPlaneArticle(structure, fitted.map(({ plane }) => plane), uncertainty, language)} /> : null}
       {fitted.length ? <button type="button" className="text-button" onClick={() => saveCsv(meanPlanesCsv(fitted.map(({ plane }) => plane), uncertainty), `${structure.filename.replace(/\.[^.]+$/, "")}-mean-planes.csv`)}>{es ? "Planos (CSV)" : "Planes (CSV)"}</button> : null}
     </div>}
     {fitted.length ? <ul className="plane-list">{fitted.map(({ ids, plane, texts }, index) => {

@@ -187,6 +187,15 @@ Por defecto la medida es directa, entre las posiciones que se ven. **Usar imáge
 - **Varianza angular**, en un octaedro: desviación de sus 12 ángulos respecto a 90°.
 - **Distancias (CSV)** y **Ángulos (CSV)** guardan las tablas para Excel u otro programa; con **Todos los átomos**, las de la estructura completa. Si el CIF tiene incertidumbres, una columna las da: vacía si no se puede calcular y 0 si la simetría fija el valor.
 
+**Copiar tabla** deja cada tabla de esta pestaña lista para pegar en un artículo: distancias y ángulos, puentes de hidrógeno, contactos entre anillos y planos por átomos.
+
+![Tablas copiadas, abiertas en Word (COD 2208076)](images/es/27-article-tables.png)
+
+- En un cristal sin editar, los átomos llevan la etiqueta del archivo y un número romano si son una copia por simetría; la operación de cada uno está al pie.
+- Con **Todos los átomos**, cada distancia independiente sale una vez, sin los hidrógenos. Para incluirlos, usa el CSV o copia la tabla de un solo átomo.
+- En un cristal desordenado no salen los enlaces entre alternativas que nunca están juntas; el CSV sí los tiene.
+- Una tabla de más de 2000 filas solo se guarda en CSV.
+
 **Puentes de hidrógeno**, más abajo, los encuentra y da su tabla D–H···A: distancias, ángulo y, si el CIF las permite, incertidumbres.
 
 ![Puentes de hidrógeno entre moléculas](images/es/20-hydrogen-bonds.png)

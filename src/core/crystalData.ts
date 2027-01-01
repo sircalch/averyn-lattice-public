@@ -1,7 +1,8 @@
 import { atomicMass } from "./atomicMasses";
 import { cifItems } from "./cif";
 import { ELEMENT_SYMBOLS } from "./elements";
-import { formulaPieces, htmlText, plainText, rich, spaceGroupPieces, type Piece } from "./richText";
+import type { ArticleTable } from "./articleTables";
+import { formulaPieces, plainText, rich, spaceGroupPieces, type Piece } from "./richText";
 import { cellFromParameters, type StructureData } from "./structure";
 import { crystalSystem } from "./symmetryFinder";
 
@@ -222,9 +223,4 @@ function threshold(text: string | undefined): string | undefined {
 
 const cellOf = (text: string) => (/[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
 export const crystalCsv = ({ rows }: CrystalData, language: "es" | "en"): string => `\uFEFF${rows.map(({ label, value, calculated }) => [plainText(label[language]), plainText(value[language]), calculated ? (language === "es" ? "calculado" : "calculated") : (language === "es" ? "archivo" : "file")].map(cellOf).join(",")).join("\r\n")}\r\n`;
-export const crystalPlain = ({ rows }: CrystalData, language: "es" | "en"): string => rows.map(({ label, value }) => `${plainText(label[language])}\t${plainText(value[language])}`).join("\r\n");
-/** Table with the three lines of a journal, to paste in a document. */
-export function crystalHtml({ rows }: CrystalData, language: "es" | "en"): string {
-  const line = "1px solid black";
-  return `<table style="border-collapse:collapse;border-top:${line};border-bottom:${line}"><tbody>${rows.map(({ label, value }) => `<tr><td style="padding:1px 16px 1px 4px">${htmlText(label[language])}</td><td style="padding:1px 4px">${htmlText(value[language])}</td></tr>`).join("")}</tbody></table>`;
-}
+export const crystalArticle = ({ rows }: CrystalData, language: "es" | "en"): ArticleTable => ({ rows: rows.map(({ label, value }) => [label[language], value[language]]), notes: [] });

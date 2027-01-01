@@ -187,6 +187,15 @@ By default the measurement is direct, between the positions shown. **Use periodi
 - **Angle variance**, in an octahedron: how far its 12 angles are from 90°.
 - **Distances (CSV)** and **Angles (CSV)** save the tables for Excel or another program; with **Every atom**, those of the whole structure. If the CIF has uncertainties, a column gives them: empty if it cannot be calculated and 0 if symmetry fixes the value.
 
+**Copy table** leaves each table of this tab ready to paste in an article: distances and angles, hydrogen bonds, ring contacts and planes through atoms.
+
+![Copied tables, opened in Word (COD 2208076)](images/en/27-article-tables.png)
+
+- In a crystal that has not been edited, atoms have the label of the file, and a roman number if they are a symmetry copy; the operation of each one is at the foot.
+- With **Every atom**, each independent distance appears once, without hydrogens. To include them, use the CSV or copy the table of a single atom.
+- In a disordered crystal, bonds between alternatives that are never together are left out; the CSV has them.
+- A table of more than 2000 rows is only saved as CSV.
+
 **Hydrogen bonds**, further down, finds them and gives their D–H···A table: distances, angle and, if the CIF allows it, uncertainties.
 
 ![Hydrogen bonds between molecules](images/en/20-hydrogen-bonds.png)

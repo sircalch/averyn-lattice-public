@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { anglesCsv, coordinationShape, distancesCsv, MAX_ANGLES, MAX_REACH_ANGSTROM, neighbourAngles, neighbourFinder, type Neighbour } from "../core/coordination";
+import { geometryArticle } from "../core/articleTables";
 import { isPartialSite } from "../core/occupancy";
 import type { StructureData } from "../core/structure";
+import { CopyTableButton } from "./CopyTableButton";
 import { PanelSection } from "./PanelSection";
 import { saveCsv } from "./saveCsv";
 import { readUncertainties, withUncertainty } from "../core/uncertainties";
@@ -72,6 +74,7 @@ export function CoordinationPanel({ structure, selectedId, language }: Props) {
       {periodic && neighbours.some((item) => item.cell.some(Boolean)) && <p className="muted-line">{es ? "Los números entre paréntesis son la celda vecina del átomo." : "The numbers in brackets are the neighbouring cell of the atom."}</p>}
       <div className="coordination-export">
         <label><input type="checkbox" checked={everyAtom} onChange={(event) => setEveryAtom(event.target.checked)} />{es ? "Todos los átomos" : "Every atom"}</label>
+        <CopyTableButton language={language} make={() => geometryArticle(structure, { indices: indices(), everyAtom, ...(reach ? { reach } : {}) }, uncertainty, language)} />
         <button type="button" className="text-button" onClick={() => saveCsv(distancesCsv(structure, indices(), reach, uncertainty), `${base}${suffix}-distances.csv`)}>{es ? "Distancias (CSV)" : "Distances (CSV)"}</button>
         <button type="button" className="text-button" onClick={() => { const table = anglesCsv(structure, indices(), reach, uncertainty); setTooMany(!table); if (table) saveCsv(table, `${base}${suffix}-angles.csv`); }}>{es ? "Ángulos (CSV)" : "Angles (CSV)"}</button>
       </div>

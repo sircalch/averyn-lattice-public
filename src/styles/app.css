@@ -667,4 +667,5 @@ h2, .panel-heading h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .void-spheres dt { color: var(--muted); }
 .void-spheres dd { margin: 0; font-variant-numeric: tabular-nums; }
 .coordination-export { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 14px 12px; font-size: 12px; }
+.copy-problem { flex-basis: 100%; color: var(--warning-ink); font-size: 12px; }
 .coordination-export label { display: inline-flex; align-items: center; gap: 5px; }

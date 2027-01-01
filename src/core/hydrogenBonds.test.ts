@@ -63,9 +63,9 @@ describe("hydrogen bonds", () => {
     expect(independent).toBe(true);
     expect(rows.map((row) => [...row.labels, row.symmetry])).toEqual([["O1", "H1", "O1", "-x,y+1/2,-z"]]);
     const [header, line] = hydrogenBondsCsv(rows, readUncertainties(chain)).split("\n");
-    expect(header).toBe("donor,hydrogen,acceptor,symmetry_acceptor,d_DH_angstrom,d_HA_angstrom,d_DA_angstrom,angle_DHA_degrees");
+    expect(header).toBe("donor,hydrogen,acceptor,symmetry_donor,symmetry_acceptor,d_DH_angstrom,d_HA_angstrom,d_DA_angstrom,angle_DHA_degrees");
     // The hydrogen has no uncertainty: only the O···O distance does.
-    expect(line).toMatch(/^O1,H1,O1,"-x,y\+1\/2,-z",0\.\d\d,\d\.\d\d,2\.\d+\(\d+\),1\d\d$/);
+    expect(line).toMatch(/^O1,H1,O1,,"-x,y\+1\/2,-z",0\.\d\d,\d\.\d\d,2\.\d+\(\d+\),1\d\d$/);
   });
   it("lists every one in a structure that is no longer that of the file", () => {
     const double = makeSupercell(chain, [1, 2, 1]);

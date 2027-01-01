@@ -1,5 +1,14 @@
 # Validation results (2026-12-26)
 
+## Tables for articles (2027-01-01, not released)
+
+`article_tables.mjs` writes the tables of 200 crystals of the COD and `compare_article_tables.py` checks them with gemmi 0.7.5 and NumPy.
+
+- Symmetry codes: 38,088 distances and angles recalculated from the listed atoms and the operation of each code, all equal to the value written. Of 932 hydrogen bonds, one differs: file 7051071 gives the label H3 to two atoms.
+- This check found 5 hydrogen bonds whose donor was a symmetry copy and was not marked as such. Donors now have their own code, in the table, on screen and in the CSV files.
+- Against the distances published in the same files, without hydrogens: 5,459 of 5,743 are in the tables. A review of the rest found metal–metal contacts, contacts longer than a bond (sum of covalent radii + 0.4 Å), bonds between alternatives of disorder, and values rounded in the last digit by the file. Of 10,396 angles, 9,563 are in the tables; most of the others need one of those absent bonds.
+- The tables were opened in Word (Microsoft 365, Windows 11): lines, subscripts, superscripts and italics are kept. Other word processors were not tried.
+
 ## Table of crystal data (2027-01-01, not released)
 
 `crystal_data.mjs` builds the table of 200 crystals of the COD and `compare_crystal_data.py` reads the same files with gemmi 0.7.5.

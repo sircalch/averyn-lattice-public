@@ -1,7 +1,7 @@
 import type { Bond } from "./bonds";
 import { possibleBonds, readDisorder, type Disorder } from "./disorder";
 import { principalAxes } from "./displacements";
-import { applied, composed, fileLabel, inverted, listedAtoms, operationText, toListed, type Operation } from "./listedCrystal";
+import { applied, composed, fileLabel, inverted, listedAtoms, operationText, symmetryFrom, toListed, type Operation } from "./listedCrystal";
 import { angleDegrees } from "./measurements";
 import { isMetal } from "./polyhedra";
 import { cartesianToFractional, fractionalToCartesian, type AtomicSite, type StructureData, type Vec3 } from "./structure";
@@ -223,7 +223,7 @@ export const offsetOf = (distance: number, separation: number) => Math.sqrt(Math
 
 export interface NamedRing { readonly name: string; readonly atoms: readonly string[]; readonly ring: Ring }
 export interface StackingRow extends RingStacking { readonly names: readonly [string, string]; readonly symmetry: string }
-export interface HydrogenRingRow extends HydrogenRing { readonly labels: readonly [string, string, string]; readonly symmetry: string }
+export interface HydrogenRingRow extends HydrogenRing { readonly labels: readonly [string, string, string]; readonly symmetry: string; readonly donorSymmetry: string }
 export interface RingTable {
   readonly rings: readonly NamedRing[];
   readonly stacked: readonly StackingRow[];
@@ -245,7 +245,7 @@ export function ringTable(structure: StructureData, contacts: RingContacts): Rin
     return {
       independent: false, rings,
       stacked: contacts.stacked.map((item) => ({ ...item, names: [nameOf.get(item.first.sites)!, nameOf.get(item.second.sites)!], symmetry: "" })),
-      hydrogens: contacts.hydrogens.map((item) => ({ ...item, labels: [item.donor.label, item.hydrogen.label, nameOf.get(item.ring.sites)!], symmetry: "" })),
+      hydrogens: contacts.hydrogens.map((item) => ({ ...item, labels: [item.donor.label, item.hydrogen.label, nameOf.get(item.ring.sites)!], symmetry: "", donorSymmetry: "" })),
     };
   }
   const { cell, sites } = listed;
@@ -308,7 +308,7 @@ export function ringTable(structure: StructureData, contacts: RingContacts): Rin
     rings: kinds.map(([, ring], i) => ({ name: `Cg${i + 1}`, atoms: ring.sites.map(fileLabel), ring })),
     stacked,
     hydrogens: contacts.hydrogens.filter(({ hydrogen }) => isListed(hydrogen.id)).map((item) => ({
-      ...item, labels: [fileLabel(item.donor), fileLabel(item.hydrogen), nameOf(item.ring)], symmetry: symmetryOf(item.ring, back(item.hydrogen)),
+      ...item, labels: [fileLabel(item.donor), fileLabel(item.hydrogen), nameOf(item.ring)], symmetry: symmetryOf(item.ring, back(item.hydrogen)), donorSymmetry: symmetryFrom(back(item.hydrogen), item.donorPoint, listed),
     })),
   };
 }
@@ -358,9 +358,9 @@ export function stackingCsv(table: RingTable, uncertainty: Uncertainty | undefin
 
 export function hydrogenRingsCsv(table: RingTable, uncertainty: Uncertainty | undefined): string {
   const atoms = new Map(table.rings.map((ring) => [ring.name, ring.atoms.join(" ")]));
-  return csvOf(["donor", "hydrogen", "ring", "symmetry_ring", "d_H_centroid_angstrom", "d_X_centroid_angstrom", "d_H_plane_angstrom", "angle_XH_centroid_degrees", "atoms_ring"], table.hydrogens.map((row) => {
+  return csvOf(["donor", "hydrogen", "ring", "symmetry_donor", "symmetry_ring", "d_H_centroid_angstrom", "d_X_centroid_angstrom", "d_H_plane_angstrom", "angle_XH_centroid_degrees", "atoms_ring"], table.hydrogens.map((row) => {
     const [hydrogen, donor, plane, angle] = hydrogenRingTexts(row, uncertainty);
-    return { donor: row.labels[0], hydrogen: row.labels[1], ring: row.labels[2], symmetry_ring: row.symmetry, d_H_centroid_angstrom: hydrogen, d_X_centroid_angstrom: donor, d_H_plane_angstrom: plane, angle_XH_centroid_degrees: angle, atoms_ring: atoms.get(row.labels[2]) };
+    return { donor: row.labels[0], hydrogen: row.labels[1], ring: row.labels[2], symmetry_donor: row.donorSymmetry, symmetry_ring: row.symmetry, d_H_centroid_angstrom: hydrogen, d_X_centroid_angstrom: donor, d_H_plane_angstrom: plane, angle_XH_centroid_degrees: angle, atoms_ring: atoms.get(row.labels[2]) };
   }));
 }
 

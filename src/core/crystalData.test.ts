@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { parseCif } from "./cif";
-import { crystalCsv, crystalData, crystalHtml, crystalPlain, readFormula } from "./crystalData";
+import { articleHtml, articlePlain } from "./articleTables";
+import { crystalArticle, crystalCsv, crystalData, readFormula } from "./crystalData";
 import { htmlText, plainText, rich, spaceGroupPieces } from "./richText";
 import { parseXyz } from "./xyz";
 
@@ -56,7 +57,7 @@ it("leaves the data of the file out after an edit, and has no table without a cr
 
 it("writes the table to paste and to save", () => {
   const data = crystalData(parseCif(readFileSync("fixtures/cod-9008678.cif", "utf8"), "halite.cif"))!;
-  expect(crystalPlain(data, "es")).toContain("Grupo espacial\tFm-3m (225)");
-  expect(crystalHtml(data, "en")).toContain("Na");
+  expect(articlePlain(crystalArticle(data, "es"))).toContain("Grupo espacial\tFm-3m (225)");
+  expect(articleHtml(crystalArticle(data, "en"))).toContain("Na");
   expect(crystalCsv(data, "es")).toMatch(/^\uFEFFFórmula,Cl Na,archivo\r\n/);
 });
